@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { SdfGrid } from '@snails/core';
 import { DirtyChunkQueue, type ChunkJob } from './dirty-chunk-queue.js';
 import { isChunkTrivial, selectLodStep, type LodStep } from './chunk-lod.js';
+import { bakeAmbientOcclusion } from './terrain-ao.js';
 import { extractChunkInput } from './marching-cubes.js';
 import { requestTransferables, type MeshResponse } from './mesh-protocol.js';
 import type { MeshTransport } from './mesh-transport.js';
@@ -37,6 +38,8 @@ export interface TerrainMeshManagerOptions {
   readonly lodDistance?: number;
   /** Chunks cast and receive shadows (default false). */
   readonly shadows?: boolean;
+  /** Baked vertex AO: 'full' (3 probes), 'cheap' (2 probes, also for coarse LOD) or 'off'. */
+  readonly ambientOcclusion?: 'full' | 'cheap' | 'off';
 }
 
 /**
@@ -253,10 +256,12 @@ export class TerrainMeshManager {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
-    geo.setAttribute(
-      'aMatW',
-      new THREE.BufferAttribute(materialWeights(this.opts.grid, positions, normals), 4),
-    );
+    const matW = materialWeights(this.opts.grid, positions, normals);
+    const ao = this.opts.ambientOcclusion ?? 'full';
+    if (ao !== 'off') {
+      bakeAmbientOcclusion(this.opts.grid, positions, normals, matW, ao === 'cheap' || step === 2);
+    }
+    geo.setAttribute('aMatW', new THREE.BufferAttribute(matW, 4));
     geo.setIndex(new THREE.BufferAttribute(indices, 1));
     geo.computeBoundingSphere();
     if (existing) {

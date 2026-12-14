@@ -279,6 +279,11 @@ function scatterPass(c: PlanContext, budget: number): void {
         y === null ? 0 : 1 - smooth(0, SHORE_BAND, y - c.opts.waterLevel - WATER_MARGIN);
       keep = Math.max(keep, SHORE_KEEP * shore);
     }
+    if (kind.file.startsWith('flower')) {
+      // Flowers grow in meadow drifts, not as a uniform sprinkle.
+      const drift = smooth(0.56, 0.7, clusterNoise(c.seedB + 977, x, z, 5));
+      keep = Math.min(keep, 0.04 + 0.96 * drift);
+    }
     if (keepRoll > keep) continue;
     if (kind.patchy && keepRoll > mushroomPatch * 0.6) continue;
     placeAt(c, x, z, kindIndex);

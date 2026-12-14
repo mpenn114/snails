@@ -114,6 +114,10 @@ interface Built {
   removers: (() => void)[];
 }
 
+function aoMode(detail: boolean): 'full' | 'cheap' {
+  return detail ? 'full' : 'cheap';
+}
+
 /**
  * Facade composing view, terrain, snails, projectiles, explosions and camera into one object
  * driven purely by data: `init`, `pushSnapshot` and `handleEvents`.
@@ -191,12 +195,11 @@ export class MatchRenderer {
       ...(this.deps.terrainTextures ? { textures: this.deps.terrainTextures } : {}),
     });
     const terrain = new TerrainMeshManager({
-      grid,
-      transport,
-      material,
+      ...{ grid, transport, material },
       budgetMs: q.chunkBudgetMs,
       lodDistance: q.terrainLodDistance,
       shadows: q.shadows,
+      ambientOcclusion: aoMode(q.terrainDetail),
     });
     terrain.markAllDirty();
     view.roots.terrain.add(terrain.group);
