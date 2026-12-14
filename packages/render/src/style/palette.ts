@@ -6,7 +6,7 @@
 /** Named palette colours grouped by role. */
 export const PALETTE = {
   skyTop: 0x7fb4e6,
-  skyMid: 0xb4d6f0,
+  skyMid: 0x9ccaf0,
   skyHorizon: 0xffe2b8,
   haze: 0xf6d9b4,
   sunLight: 0xffd9a0,

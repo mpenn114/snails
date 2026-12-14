@@ -14,7 +14,7 @@ Terrain is muted and earthy; shells and UI accents are the saturated things on s
 | Role | Name | Hex |
 | --- | --- | --- |
 | Sky | `skyTop` | `#7fb4e6` |
-| Sky | `skyMid` | `#b4d6f0` |
+| Sky | `skyMid` | `#9ccaf0` |
 | Sky | `skyHorizon` | `#ffe2b8` |
 | Haze (fog) | `haze` | `#f6d9b4` |
 | Sun light | `sunLight` | `#ffd9a0` |

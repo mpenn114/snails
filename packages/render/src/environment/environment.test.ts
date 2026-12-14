@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { createEnvironment } from './environment.js';
 import { createLighting, fitShadowFrustum, shadowMapSize } from './lighting.js';
+import { WATER_FRAG } from './water-shader.js';
+import { defaultSunDirection } from './sky.js';
 import { buildWaterGeometry, createWater, waterGridLines } from './water.js';
 
 const bounds = { min: new THREE.Vector3(0, 0, 0), max: new THREE.Vector3(48, 24, 48) };
@@ -76,6 +78,20 @@ describe('water', () => {
     const low = createWater({ tier: 'low', bounds, level: 4 });
     expect(low.material.defines).not.toHaveProperty('RIPPLES');
     expect(low.material.uniforms['uSkyTop']).toBeDefined();
+    expect(low.material.uniforms['uSunDir']).toBeDefined();
+  });
+});
+
+describe('water shader', () => {
+  it('keeps cliff-base foam, sun-aware fresnel and the horizon blend in the shader source', () => {
+    expect(WATER_FRAG).toContain('shoreCloseness');
+    expect(WATER_FRAG).toContain('uSunDir');
+    expect(WATER_FRAG).toContain('graze');
+  });
+  it('points the water sun uniform at the art-direction sun', () => {
+    const w = createWater({ tier: 'high', bounds, level: 4 });
+    const u = w.material.uniforms['uSunDir']?.value as THREE.Vector3;
+    expect(u.distanceTo(defaultSunDirection())).toBeLessThan(1e-6);
   });
 });
 
