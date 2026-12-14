@@ -20,9 +20,11 @@ describe('sun direction', () => {
 });
 
 describe('sky', () => {
-  it('has clouds only on the high tier', () => {
-    expect(skyConfig('high').clouds).toBeGreaterThan(0);
-    for (const t of ['medium', 'low', 'mobile'] as const) {
+  it('has most clouds on high, fewer on medium, none below', () => {
+    expect(skyConfig('high').clouds).toBeGreaterThan(skyConfig('medium').clouds);
+    expect(skyConfig('medium').clouds).toBeGreaterThan(0);
+    expect(createSky({ tier: 'medium' }).clouds).toHaveLength(skyConfig('medium').clouds);
+    for (const t of ['low', 'mobile'] as const) {
       expect(skyConfig(t).clouds).toBe(0);
       expect(createSky({ tier: t }).clouds).toHaveLength(0);
     }

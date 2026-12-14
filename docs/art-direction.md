@@ -14,6 +14,7 @@ Terrain is muted and earthy; shells and UI accents are the saturated things on s
 | Role | Name | Hex |
 | --- | --- | --- |
 | Sky | `skyTop` | `#7fb4e6` |
+| Sky | `skyMid` | `#b4d6f0` |
 | Sky | `skyHorizon` | `#ffe2b8` |
 | Haze (fog) | `haze` | `#f6d9b4` |
 | Sun light | `sunLight` | `#ffd9a0` |
@@ -61,7 +62,7 @@ Pattern and decal channels in [snail-visuals.md](snail-visuals.md) remain the se
 | Sun elevation / azimuth | 32 degrees above horizon / 235 degrees (clockwise from +Z towards +X), so shadows fall long to the north-east |
 | Hemisphere sky / ground / intensity | `#bcd8f0` / `#6b5a3c` / 1.1 |
 | Tone mapping | AgX (`THREE.AgXToneMapping`), exposure 1.0 |
-| Fog (haze) colour | `#f6d9b4`, linear, start 0.45 and end 1.0 of camera far |
+| Fog (haze) colour | `#f6d9b4`, linear, start 0.22 and end 0.85 of camera far |
 
 Shadow softness (PCF radius in texels, map size): High 3 / 2048, Medium 2 / 1024, Low 1 / 512,
 Mobile none (use a cheap blob shadow decal under each snail). Shadows are tinted by the hemisphere

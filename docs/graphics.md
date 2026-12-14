@@ -182,3 +182,10 @@ Phone follow camera: a three-quarter view (about 40 degrees to the side, pitch 0
 3. Port custom shaders (triplanar terrain, shell cracks, water) to TSL node materials, which compile to both WGSL and GLSL.
 4. Move marching cubes to a compute shader when WebGPU is the default; the worker mesher stays as fallback.
 5. Switch default once Electron's Chromium and target browsers support it reliably and visual parity tests pass.
+
+## Sky, haze and horizon
+
+- The sky dome (`environment/sky.ts`) is one gradient shader: `skyTop` to `skyMid` to a warm `skyHorizon` band on the sun side, a sun glow and disc, and pure `haze` at and below the horizon. It deliberately skips tone mapping so its horizon band equals the scene fog colour exactly.
+- Scene fog (`LIGHTING.fogStart/EndFraction` of the camera far plane) fades the sea and terrain into that same haze colour, so the horizon is soft rather than a hard line.
+- Clouds are merged clusters of flat-shaded low-poly puffs (one draw call each) in two altitude layers with different drift speeds, banded lit/shade tones and a fade into the haze near the horizon. No textures.
+- Tiers (`skyConfig`): High 14 clusters of 6 puffs; Medium 6 clusters of 4 puffs; Low and Mobile keep only the gradient, haze and glow (no extra draw calls).
