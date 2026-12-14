@@ -6,6 +6,7 @@
 /** Named palette colours grouped by role. */
 export const PALETTE = {
   skyTop: 0x7fb4e6,
+  skyMid: 0xb4d6f0,
   skyHorizon: 0xffe2b8,
   haze: 0xf6d9b4,
   sunLight: 0xffd9a0,
@@ -84,9 +85,9 @@ export const LIGHTING = {
   /** Tone mapper name; maps to THREE.AgXToneMapping. */
   toneMapping: 'agx',
   /** Fog start as a fraction of the camera far plane. */
-  fogStartFraction: 0.45,
+  fogStartFraction: 0.22,
   /** Fog end as a fraction of the camera far plane. */
-  fogEndFraction: 1.0,
+  fogEndFraction: 0.85,
   fogColor: PALETTE.haze,
 } as const;
 
