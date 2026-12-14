@@ -46,7 +46,7 @@ Scene rendering uses an HDR (half-float) render target; tone mapping happens at 
 | Tone mapping (ACES Filmic or AgX) | HDR to display range | All |
 | DOF (bokeh) | Only during aiming/cinematic cams to isolate the active snail | High |
 | FXAA/SMAA | Anti-aliasing | SMAA High, FXAA Medium, none Low (use MSAA 4x on low-res target if affordable) |
-| Vignette / colour grade LUT | Art direction | High |
+| Colour grade (warm highlights, cool shadows, mild contrast/saturation) and gentle vignette | Art direction; one merged effect with AgX (`post-config.ts` `warm`/`grade`/`vignette`) | High |
 
 DOF is driven by the camera system: focus distance tracks the active snail, aperture eases in over 300 ms when the aim camera engages and out when a projectile flies.
 
@@ -202,3 +202,9 @@ Phone follow camera: a three-quarter view (about 40 degrees to the side, pitch 0
 - Scene fog (`LIGHTING.fogStart/EndFraction` of the camera far plane) fades the sea and terrain into that same haze colour, so the horizon is soft rather than a hard line.
 - Clouds are merged clusters of flat-shaded low-poly puffs (one draw call each) in two altitude layers with different drift speeds, banded lit/shade tones and a fade into the haze near the horizon. No textures.
 - Tiers (`skyConfig`): High 14 clusters of 6 puffs; Medium 6 clusters of 4 puffs; Low and Mobile keep only the gradient, haze and glow (no extra draw calls).
+
+## Lighting balance, snail skin and grounding
+
+- **Warm sun / cool fill**: the sun is warm and slightly stronger, the hemisphere ambient lower, and a shadowless cool-blue directional fill (`LOOK` in `style/palette.ts`, built in `environment/lighting.ts`) comes from the side opposite the sun. It lifts the shadow side with sky blue and acts as a rim light on snail silhouettes. All tiers get it (one cheap extra light).
+- **Snail skin finish** (`snail/body-sheen.ts`): High adds a toon-hard sun specular highlight, a fresnel sheen, procedural object-space speckle on the back and a warm translucency at grazing angles. Medium keeps the specular and fresnel sheen but drops the speckle. Low and Mobile keep the plain toon skin.
+- **Contact shadow** (`snail/contact-shadow.ts`): a soft dark blob under every snail (all tiers, including Mobile where real shadows are off). It lies in the tilt group so it follows the ground normal, rotates with facing and hides while airborne or dead.

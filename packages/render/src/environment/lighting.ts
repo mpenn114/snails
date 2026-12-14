@@ -1,4 +1,4 @@
-import { LIGHTING, SHADOW_SOFTNESS } from '../style/palette.js';
+import { LIGHTING, LOOK, SHADOW_SOFTNESS } from '../style/palette.js';
 import { defaultSunDirection } from './sky.js';
 import * as THREE from 'three';
 import { tierProfile, type QualityTier } from '../quality.js';
@@ -61,6 +61,8 @@ export interface Lighting {
   group: THREE.Group;
   hemisphere: THREE.HemisphereLight;
   sun: THREE.DirectionalLight;
+  /** Cool shadowless fill / rim light opposite the sun. */
+  fill: THREE.DirectionalLight;
   fogColor: THREE.Color;
   /** Applies distance haze (the sky dome is a separate mesh) to a scene. */
   applyTo(scene: THREE.Scene): void;
@@ -81,9 +83,15 @@ export function createLighting(opts: LightingOptions): Lighting {
   const hemisphere = new THREE.HemisphereLight(
     LIGHTING.hemiSkyColor,
     LIGHTING.hemiGroundColor,
-    LIGHTING.hemiIntensity,
+    LIGHTING.hemiIntensity * LOOK.hemiScale,
   );
-  const sun = new THREE.DirectionalLight(LIGHTING.sunColor, LIGHTING.sunIntensity);
+  const sun = new THREE.DirectionalLight(LIGHTING.sunColor, LIGHTING.sunIntensity * LOOK.sunScale);
+  // Cool shadowless fill from the side opposite the sun: lifts the shadow side with sky blue and
+  // rims silhouettes (warm sun / cool fill balance).
+  const fill = new THREE.DirectionalLight(LOOK.fillColor, LOOK.fillIntensity);
+  const sd = (opts.sunDirection ?? defaultSunDirection()).clone().normalize();
+  fill.position.set(-sd.x, Math.max(0.25, sd.y * 0.6), -sd.z).multiplyScalar(40);
+  fill.name = 'cool-fill';
   const frustum = fitShadowFrustum(opts.bounds, opts.sunDirection ?? defaultSunDirection());
   sun.position.copy(frustum.position);
   sun.target.position.copy(frustum.target);
@@ -103,11 +111,12 @@ export function createLighting(opts: LightingOptions): Lighting {
     sun.shadow.bias = -0.0005;
     sun.shadow.normalBias = 0.05;
   }
-  group.add(hemisphere, sun, sun.target);
+  group.add(hemisphere, sun, sun.target, fill);
   return {
     group,
     hemisphere,
     sun,
+    fill,
     fogColor,
     applyTo(scene) {
       scene.background = null;

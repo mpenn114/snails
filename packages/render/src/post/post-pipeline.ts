@@ -39,8 +39,18 @@ export interface PostPipelineDeps {
 
 const WARM_GRADE_FRAGMENT = /* glsl */ `
 uniform vec3 uWarm;
+uniform vec3 uShadowTint;
+uniform vec3 uGrade; // x contrast, y saturation
 void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
-  outputColor = vec4(inputColor.rgb * uWarm, inputColor.a);
+  vec3 c = inputColor.rgb * uWarm;
+  float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  // Cool the shadows, keep the sunlit values warm.
+  c *= mix(vec3(1.0), uShadowTint, 1.0 - smoothstep(0.02, 0.45, lum));
+  // Contrast around linear mid grey, then saturation.
+  c = 0.18 * pow(max(c, vec3(1e-4)) / 0.18, vec3(uGrade.x));
+  float l2 = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c = mix(vec3(l2), c, uGrade.y);
+  outputColor = vec4(c, inputColor.a);
 }`;
 
 type Pp = PostModules['postprocessing'];
@@ -74,7 +84,12 @@ function buildEffects(cfg: PostConfig, pp: Pp): InstanceType<Pp['Effect']>[] {
     );
   }
   if (cfg.warm) {
-    const uniforms = new Map([['uWarm', new Uniform(new Vector3(...cfg.warm))]]);
+    const g = cfg.grade;
+    const uniforms = new Map([
+      ['uWarm', new Uniform(new Vector3(...cfg.warm))],
+      ['uShadowTint', new Uniform(new Vector3(...(g?.shadowTint ?? [1, 1, 1])))],
+      ['uGrade', new Uniform(new Vector3(g?.contrast ?? 1, g?.saturation ?? 1, 0))],
+    ]);
     effects.push(new pp.Effect('WarmGradeEffect', WARM_GRADE_FRAGMENT, { uniforms }));
   }
   effects.push(new pp.ToneMappingEffect({ mode: pp.ToneMappingMode.AGX }));
