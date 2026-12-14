@@ -35,6 +35,14 @@ Three independent channels so teams stay distinguishable for colour-blind player
 
 A team name tag floats above the active snail only; other snails rely on shells.
 
+### Labels and health bars
+
+- **Size:** labels scale with camera distance (`labelScaleForDistance`: distance / 16 m, clamped to 0.6 to 5x) so they stay readable on a 1080p TV across a room.
+- **Bar:** thick fill on a dark track inside a team-coloured frame. Fill colour steps green, amber, red at 50% and 25% health (length carries the value too).
+- **Team cue beyond hue:** a team shape pip (circle, square, triangle, diamond, star, hexagon by team slot) sits left of the bar in the team colour with a dark outline.
+- **Active snail:** a light halo behind its bar plus the name tag, a dark backing plate with a team-coloured edge and an outlined white name.
+- **Declutter:** label stacks are measured at their scaled size (`SnailLayer.declutter`) so nearer snails keep their slot and farther ones lift or lose the name tag.
+
 ## Upgrade tiers
 
 Techs from the Shell branch change the material; other branches add attachments
