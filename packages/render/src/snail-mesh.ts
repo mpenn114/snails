@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { MAX_TILT, dampTilt, tiltQuaternion } from './snail/terrain-tilt.js';
 import {
   BAR_WIDTH,
+  barColourFor,
+  PIP_SHAPE_COUNT,
   SnailAssets,
   canvasLabelFactory,
   type LabelTextureFactory,
@@ -70,9 +72,25 @@ export class SnailMesh {
   /** Animation hooks (named child objects of the rig). */
   readonly rig: SnailRig;
   readonly barFill: THREE.Mesh;
+  /** Light halo behind the bar, visible for the active snail. */
+  readonly barHalo: THREE.Mesh;
+  /** Team shape pip beside the bar (colour-blind-safe team cue). */
+  readonly pip: THREE.Mesh;
+  private readonly pipOutline: THREE.Mesh;
+  private readonly barFillMat = new THREE.MeshBasicMaterial({
+    depthTest: false,
+    transparent: true,
+  });
+  private readonly barFrameMat = new THREE.MeshBasicMaterial({
+    depthTest: false,
+    transparent: true,
+  });
+  private readonly pipMat = new THREE.MeshBasicMaterial({ depthTest: false, transparent: true });
+  private pipIndex = -1;
+  private labelTexColour = -1;
   readonly highlight: THREE.Mesh;
   readonly nameTag: THREE.Sprite;
-  private readonly nameMaterial = new THREE.SpriteMaterial({ depthTest: false });
+  private readonly nameMaterial = new THREE.SpriteMaterial({ depthTest: false, toneMapped: false });
   private readonly assets: SnailAssets;
   /** Body animation state (crawl, idle, aim, jump, hurt, retreat). */
   readonly animator: SnailAnimator;
@@ -138,13 +156,25 @@ export class SnailMesh {
     this.highlight.rotation.x = -Math.PI / 2;
     this.highlight.position.y = 0.02;
     this.highlight.visible = false;
-    this.barFill = new THREE.Mesh(assets.barFill, assets.barFillMat);
-    const barBack = new THREE.Mesh(assets.barBack, assets.barBackMat);
+    this.barFill = new THREE.Mesh(assets.barFill, this.barFillMat);
+    this.pip = new THREE.Mesh(assets.pips[0]!, this.pipMat);
+    this.pipOutline = new THREE.Mesh(assets.pips[0]!, assets.pipMat);
+    const track = new THREE.Mesh(assets.barTrack, assets.barTrackMat);
+    const frame = new THREE.Mesh(assets.barFrame, this.barFrameMat);
+    const halo = new THREE.Mesh(assets.barHalo, assets.haloMat);
+    this.barHalo = halo;
+    halo.visible = false;
     // Quads are left-anchored; shift them so the billboard pivot is the bar centre.
-    barBack.position.x = this.barFill.position.x = -BAR_WIDTH / 2;
-    barBack.renderOrder = 1000;
+    for (const m of [halo, frame, track, this.barFill]) m.position.x = -BAR_WIDTH / 2;
+    halo.renderOrder = 998;
+    frame.renderOrder = 999;
+    track.renderOrder = 1000;
     this.barFill.renderOrder = 1001;
-    this.barGroup.add(barBack, this.barFill);
+    this.barGroup.add(halo, frame, track, this.barFill, this.pipOutline, this.pip);
+    this.pip.position.x = this.pipOutline.position.x = -BAR_WIDTH / 2 - 0.42;
+    this.pipOutline.scale.setScalar(1.3);
+    this.pipOutline.renderOrder = 1000;
+    this.pip.renderOrder = 1001;
     this.barGroup.updateMatrixWorld = (force?: boolean): void => {
       this.billboard?.();
       THREE.Object3D.prototype.updateMatrixWorld.call(this.barGroup, force);
@@ -236,8 +266,8 @@ export class SnailMesh {
     this.labelFactor = factor;
     this.barGroup.scale.setScalar(factor);
     this.barGroup.position.y = LABEL_BASE_Y + 0.1 * factor + this.labelLiftM;
-    this.nameTag.scale.set(2.4 * factor, 0.6 * factor, 1);
-    this.nameTag.position.y = this.barGroup.position.y + 0.35 * factor;
+    this.nameTag.scale.set(2.8 * factor, 0.7 * factor, 1);
+    this.nameTag.position.y = this.barGroup.position.y + 0.55 * factor;
   }
 
   /**
@@ -429,7 +459,17 @@ export class SnailMesh {
     const frac = v.maxHealth > 0 ? Math.min(1, Math.max(0, v.health / v.maxHealth)) : 0;
     this.barFill.scale.x = Math.max(frac, 1e-4);
     this.barFill.visible = frac > 0;
-    this.setName(v.name);
+    this.barFillMat.color.setHex(barColourFor(frac));
+    this.barFrameMat.color.setHex(v.colour);
+    this.pipMat.color.setHex(v.colour);
+    this.barHalo.visible = v.alive && v.isActive;
+    const shape = ((v.teamIndex % PIP_SHAPE_COUNT) + PIP_SHAPE_COUNT) % PIP_SHAPE_COUNT;
+    if (shape !== this.pipIndex) {
+      this.pipIndex = shape;
+      this.pip.geometry = this.assets.pips[shape]!;
+      this.pipOutline.geometry = this.assets.pips[shape]!;
+    }
+    this.setName(v.name, v.colour);
     this.applyResearch(v);
   }
 
@@ -462,11 +502,12 @@ export class SnailMesh {
     return this.extras;
   }
 
-  private setName(name: string): void {
-    if (name === this.labelText) return;
+  private setName(name: string, colour: number): void {
+    if (name === this.labelText && colour === this.labelTexColour) return;
     this.labelText = name;
+    this.labelTexColour = colour;
     this.labelTexture?.dispose();
-    this.labelTexture = this.labelFactory(name);
+    this.labelTexture = this.labelFactory(name, colour);
     this.nameMaterial.map = this.labelTexture;
     this.nameMaterial.needsUpdate = true;
   }
@@ -479,6 +520,9 @@ export class SnailMesh {
   /** Frees per-snail resources; shared assets are freed by their owner. */
   dispose(): void {
     this.nameMaterial.dispose();
+    this.barFillMat.dispose();
+    this.barFrameMat.dispose();
+    this.pipMat.dispose();
     this.ownShell?.dispose();
     this.extras?.dispose();
     this.labelTexture?.dispose();

@@ -20,11 +20,11 @@ import { groundNormalAt } from './snail/terrain-tilt.js';
 import { snailViewsFromSnapshot, type SnailView } from './snail-view.js';
 
 /** Camera distance (m) at which labels have their base size. */
-export const LABEL_REF_DISTANCE = 24;
+export const LABEL_REF_DISTANCE = 16;
 /** Largest label scale factor (caps size for very distant snails). */
-export const LABEL_MAX_SCALE = 3;
+export const LABEL_MAX_SCALE = 5;
 /** Smallest label scale factor (keeps close-up labels from vanishing). */
-export const LABEL_MIN_SCALE = 0.25;
+export const LABEL_MIN_SCALE = 0.6;
 
 /** Label scale giving a roughly constant on-screen size: proportional to distance (clamped). */
 export function labelScaleForDistance(distance: number): number {
@@ -287,8 +287,8 @@ export class SnailLayer {
       const d = cam.position.distanceTo(tmp);
       const ndc = tmp.project(cam);
       const unit = 1 / (d * tanHalf); // world metres -> NDC height
-      const wide = (tag ? 2.4 : BAR_WIDTH + 0.06) * f;
-      const high = (tag ? 0.8 : 0.26) * f;
+      const wide = (tag ? 2.8 : BAR_WIDTH + 1.0) * f;
+      const high = (tag ? 1.2 : 0.5) * f;
       boxes.push({
         id,
         x: ndc.x,

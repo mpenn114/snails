@@ -172,9 +172,9 @@ describe('SnailLayer', () => {
     ]);
     const a = layer.get('a')!;
     const b = layer.get('b')!;
-    // Exactly one bar (back + fill) and one name tag per snail, however often we sync.
+    // Exactly one bar (halo, frame, track, fill, pip outline, pip) and one name tag per snail.
     for (let i = 0; i < 3; i++) layer.sync([view('a', { position: { x: 0, y: 0, z: 0 } })]);
-    expect(a.barGroup.children).toHaveLength(2);
+    expect(a.barGroup.children).toHaveLength(6);
     expect(a.group.children.filter((o) => o === a.nameTag)).toHaveLength(1);
     layer.sync([
       view('a', { position: { x: 0, y: 0, z: 0 } }),
@@ -189,7 +189,7 @@ describe('SnailLayer', () => {
     expect(near.labelLift).toBe(0);
     expect(far.labelLift).toBeGreaterThan(0);
     expect(far.barGroup.position.y - near.barGroup.position.y).toBeGreaterThanOrEqual(
-      0.26 * far.labelScale - 1e-6,
+      0.5 * far.labelScale - 1e-6,
     );
   });
 
@@ -229,9 +229,25 @@ describe('team colours', () => {
 describe('label scaling', () => {
   it('keeps base size up close, grows with distance and caps', () => {
     expect(labelScaleForDistance(0.1)).toBe(LABEL_MIN_SCALE);
-    expect(labelScaleForDistance(24)).toBeCloseTo(1);
-    expect(labelScaleForDistance(48)).toBeCloseTo(2);
+    expect(labelScaleForDistance(16)).toBeCloseTo(1);
+    expect(labelScaleForDistance(32)).toBeCloseTo(2);
     expect(labelScaleForDistance(1e6)).toBe(LABEL_MAX_SCALE);
+  });
+  it('colours the bar frame and pip by team, shapes pips by slot, halos the active snail', () => {
+    const { layer } = makeLayer();
+    layer.sync([
+      view('a', { teamIndex: 0, colour: 0x112233, isActive: true }),
+      view('b', { teamIndex: 1, colour: 0x445566, isActive: false, health: 20 }),
+    ]);
+    const a = layer.get('a')!;
+    const b = layer.get('b')!;
+    expect((a.pip.material as THREE.MeshBasicMaterial).color.getHex()).toBe(0x112233);
+    expect(a.pip.geometry).not.toBe(b.pip.geometry);
+    expect(a.barHalo.visible).toBe(true);
+    expect(b.barHalo.visible).toBe(false);
+    expect((b.barFill.material as THREE.MeshBasicMaterial).color.getHex()).not.toBe(
+      (a.barFill.material as THREE.MeshBasicMaterial).color.getHex(),
+    );
   });
   it('scales tag and bar of far snails', () => {
     const { layer } = makeLayer();
