@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { LIGHTING, SHADOW_SOFTNESS } from '../style/palette.js';
+import { LIGHTING, LOOK, SHADOW_SOFTNESS } from '../style/palette.js';
 import { createLighting } from './lighting.js';
 import { createSky, defaultSunDirection, skyConfig, sunDirectionFromAngles } from './sky.js';
 
@@ -47,8 +47,8 @@ describe('sky', () => {
 describe('lighting constants', () => {
   it('applies art-direction sun, fill and shadow softness', () => {
     const l = createLighting({ tier: 'high', bounds });
-    expect(l.sun.intensity).toBe(LIGHTING.sunIntensity);
-    expect(l.hemisphere.intensity).toBe(LIGHTING.hemiIntensity);
+    expect(l.sun.intensity).toBeCloseTo(LIGHTING.sunIntensity * LOOK.sunScale);
+    expect(l.hemisphere.intensity).toBeCloseTo(LIGHTING.hemiIntensity * LOOK.hemiScale);
     expect(l.sun.shadow.radius).toBe(SHADOW_SOFTNESS.high.radius);
     expect(l.sun.shadow.mapSize.x).toBe(SHADOW_SOFTNESS.high.mapSize);
     const rel = l.sun.position.clone().sub(l.sun.target.position).normalize();

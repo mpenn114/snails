@@ -11,7 +11,14 @@ describe('post config', () => {
     expect(high?.warm).not.toBeNull();
     expect(high?.vignette).not.toBeNull();
     const med = postConfigForTier('medium');
-    expect(med).toMatchObject({ mode: 'basic', ao: null, bloom: null, warm: null, vignette: null });
+    expect(med).toMatchObject({
+      mode: 'basic',
+      ao: null,
+      bloom: null,
+      warm: null,
+      grade: null,
+      vignette: null,
+    });
     expect(postConfigForTier('low')).toBeNull();
     expect(postConfigForTier('mobile')).toBeNull();
   });
@@ -26,5 +33,10 @@ describe('post config', () => {
     expect(full.bloom?.intensity).toBeLessThanOrEqual(0.4);
     for (const c of full.warm ?? []) expect(Math.abs(c - 1)).toBeLessThanOrEqual(0.1);
     expect(full.vignette?.darkness).toBeLessThanOrEqual(0.5);
+    const g = full.grade;
+    expect(g?.contrast).toBeGreaterThan(1);
+    expect(g?.contrast).toBeLessThanOrEqual(1.2);
+    expect(g?.saturation).toBeLessThanOrEqual(1.2);
+    for (const c of g?.shadowTint ?? []) expect(Math.abs(c - 1)).toBeLessThanOrEqual(0.12);
   });
 });

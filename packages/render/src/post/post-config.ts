@@ -10,6 +10,15 @@ export interface PostConfig {
   bloom: { intensity: number; threshold: number; smoothing: number } | null;
   /** Warm colour grade: linear RGB multiplier applied before tone mapping, `full` only. */
   warm: readonly [number, number, number] | null;
+  /** Split-tone / contrast / saturation grade merged into the warm effect, `full` only. */
+  grade: {
+    /** Linear RGB multiplier applied to the shadows (cool teal-blue). */
+    shadowTint: readonly [number, number, number];
+    /** Power-curve contrast around mid grey (1 = none). */
+    contrast: number;
+    /** Saturation multiplier (1 = none). */
+    saturation: number;
+  } | null;
   /** Vignette, `full` only. */
   vignette: { offset: number; darkness: number } | null;
 }
@@ -21,9 +30,10 @@ export const POST_CONFIGS: Readonly<Record<Exclude<PostMode, 'none'>, PostConfig
     ao: { radius: 1.2, distanceFalloff: 1.0, intensity: 2.2 },
     bloom: { intensity: 0.22, threshold: 0.85, smoothing: 0.4 },
     warm: [1.04, 1.0, 0.93],
-    vignette: { offset: 0.35, darkness: 0.4 },
+    grade: { shadowTint: [0.88, 0.97, 1.1], contrast: 1.16, saturation: 1.14 },
+    vignette: { offset: 0.32, darkness: 0.46 },
   },
-  basic: { mode: 'basic', ao: null, bloom: null, warm: null, vignette: null },
+  basic: { mode: 'basic', ao: null, bloom: null, warm: null, grade: null, vignette: null },
 };
 
 /** Returns the post chain for a tier, or null when the tier renders straight to the canvas. */

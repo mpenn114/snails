@@ -20,6 +20,10 @@ state ([graphics.md](graphics.md)); everything here is derived from `SnailState`
 - **Aperture:** the opening where the body emerges. Used as a pivot for the retreat animation.
 - **Slime trail:** a thin translucent decal strip behind the snail.
 
+## Skin finish and grounding
+
+The body material adds a procedural wet finish (sun specular, fresnel sheen, speckle, warm translucency) per quality tier, and each snail carries a soft ground blob. See `snail/body-sheen.ts`, `snail/contact-shadow.ts` and the lighting section of [graphics.md](graphics.md).
+
 ## Team identity
 
 Three independent channels so teams stay distinguishable for colour-blind players and at distance:

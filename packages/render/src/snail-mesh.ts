@@ -71,6 +71,8 @@ export class SnailMesh {
   readonly rig: SnailRig;
   readonly barFill: THREE.Mesh;
   readonly highlight: THREE.Mesh;
+  /** Soft blob on the ground under the snail (follows the ground tilt, hidden when dead). */
+  readonly contactShadow: THREE.Mesh;
   readonly nameTag: THREE.Sprite;
   private readonly nameMaterial = new THREE.SpriteMaterial({ depthTest: false });
   private readonly assets: SnailAssets;
@@ -152,7 +154,10 @@ export class SnailMesh {
     this.nameTag = new THREE.Sprite(this.nameMaterial);
     this.nameTag.renderOrder = 1002;
     this.setLabelScale(1);
-    this.tiltGroup.add(this.bodyGroup, this.highlight);
+    this.contactShadow = new THREE.Mesh(assets.contactGeometry, assets.contactMat);
+    this.contactShadow.name = 'contact-shadow';
+    this.contactShadow.renderOrder = 1;
+    this.tiltGroup.add(this.contactShadow, this.bodyGroup, this.highlight);
     this.group.add(this.tiltGroup, this.barGroup, this.nameTag);
   }
 
@@ -423,6 +428,8 @@ export class SnailMesh {
     if (v.colour !== this.baseColour) this.setColour(v.colour);
     this.setPattern(v.teamIndex);
     this.bodyGroup.visible = true;
+    this.contactShadow.rotation.y = v.facing;
+    this.contactShadow.visible = v.alive && v.grounded !== false;
     this.barGroup.visible = v.alive;
     this.nameTag.visible = v.alive && v.isActive;
     this.highlight.visible = v.alive && v.isActive;

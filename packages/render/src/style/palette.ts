@@ -188,3 +188,23 @@ export function simulateCvd(hex: number, kind: CvdKind): number {
   }
   return out;
 }
+
+/**
+ * Warm-sun / cool-fill balance, snail body finish and contact shadow (task 5 of issue #22).
+ * Multipliers apply on top of {@link LIGHTING}; the cool fill is a shadowless directional light
+ * from the side opposite the sun that doubles as a rim light on snail silhouettes.
+ */
+export const LOOK = {
+  /** Scale on the sun intensity (higher contrast against the fill). */
+  sunScale: 1.18,
+  /** Scale on the hemisphere ambient. */
+  hemiScale: 0.72,
+  /** Cool sky-blue tint of the fill/rim light. */
+  fillColor: 0x8fb6ff,
+  fillIntensity: 0.85,
+  /** Wet-skin sheen colour (sky bounce) and strength per tier row. */
+  skinSheenColor: 0xfff4dc,
+  /** Contact shadow under each snail: colour, centre opacity. */
+  contactColor: 0x2a2018,
+  contactOpacity: 0.75,
+} as const;

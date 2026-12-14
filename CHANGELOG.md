@@ -9,6 +9,7 @@ pushed tag `vX.Y.Z` as the release notes.
 
 ### Changed
 
+- Snail bodies get a wet sheen, speckle and warm translucency (tiered), every snail gets a soft contact shadow, lighting gains a cool fill/rim light against a stronger warm sun, and the High post chain adds a split-tone colour grade with a slightly stronger vignette.
 - Default turn time is now 45 s.
 - Aiming: drag sets direction only; press and hold Fire to charge power with a large gauge, then
   release to shoot.

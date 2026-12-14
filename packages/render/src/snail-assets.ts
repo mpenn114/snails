@@ -1,4 +1,9 @@
 import { createToonMaterial } from './style/materials.js';
+import { applySkinFinish, skinFinishForTier } from './snail/body-sheen.js';
+import {
+  createContactShadowGeometry,
+  createContactShadowMaterial,
+} from './snail/contact-shadow.js';
 import { PALETTE } from './style/palette.js';
 import { buildSnailBody, type SnailBodyParts } from './snail/body-geometry.js';
 import { buildShellGeometry, shellParamsFromSeed, type ShellLod } from './snail/shell-geometry.js';
@@ -60,6 +65,9 @@ export class SnailAssets {
     -0.001,
   );
   readonly bodyMat: THREE.MeshToonMaterial;
+  /** Soft blob drawn on the ground under each snail (grounding). */
+  readonly contactMat: THREE.MeshBasicMaterial;
+  readonly contactGeometry = createContactShadowGeometry();
   /** Material of the eye stalks and eyeballs (vertex colours). */
   readonly eyeMat: THREE.MeshToonMaterial;
   readonly ringMat = new THREE.MeshBasicMaterial({
@@ -99,7 +107,9 @@ export class SnailAssets {
       soft: true,
       tier: this.tier,
     });
+    applySkinFinish(this.bodyMat, skinFinishForTier(this.tier));
     this.eyeMat = createToonMaterial({ color: 0xffffff, vertexColors: true, tier: this.tier });
+    this.contactMat = createContactShadowMaterial();
   }
 
   /** Shared shell material for a team colour, pattern id and look (cached; crack damage is per snail, see SnailMesh). */
@@ -148,10 +158,17 @@ export class SnailAssets {
 
   /** Frees all shared GPU resources. */
   dispose(): void {
-    const geos = [this.body, this.ring, ...this.parts.stalks, this.parts.pupil, this.parts.lid];
+    const geos = [
+      this.body,
+      this.ring,
+      this.contactGeometry,
+      ...this.parts.stalks,
+      this.parts.pupil,
+      this.parts.lid,
+    ];
     for (const g of [...geos, ...this.shells.values(), this.barFill, this.barBack]) g.dispose();
     this.shells.clear();
-    const mats = [this.bodyMat, this.eyeMat, this.ringMat];
+    const mats = [this.bodyMat, this.eyeMat, this.ringMat, this.contactMat];
     for (const m of [...mats, ...this.shellMats.values()]) m.dispose();
     this.barBackMat.dispose();
     this.barFillMat.dispose();
