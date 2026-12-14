@@ -17,7 +17,7 @@ import { ProjectileLayer } from './effects/projectile-layer.js';
 import { SnapshotBuffer } from './interpolation.js';
 import { createGltfModelLoader, type ModelLoader } from './props/model-loader.js';
 import { PropLayer } from './props/prop-layer.js';
-import type { QualityTier } from './quality.js';
+import type { QualityTier, TierProfile } from './quality.js';
 import type { FrameUpdater, RenderState } from './render-loop.js';
 import type { LabelTextureFactory } from './snail-assets.js';
 import { SnailLayer } from './snail-layer.js';
@@ -202,7 +202,7 @@ export class MatchRenderer {
     view.roots.terrain.add(terrain.group);
     const snails = this.makeSnails(view, grid);
     snails.setWaterLevel(waterLevel);
-    const projectiles = new ProjectileLayer({ shadows: q.shadows, quality: q.particleScale });
+    const projectiles = this.makeProjectiles(q);
     const areas = new AreaLayer();
     const strands = this.makeStrands(q.particleScale);
     const [scheduled, crates] = [new ScheduledLayer(), new CrateLayer()];
@@ -269,6 +269,14 @@ export class MatchRenderer {
     return new StrandEffects({
       quality,
       ...(this.deps.random ? { random: this.deps.random } : {}),
+    });
+  }
+
+  private makeProjectiles(q: TierProfile): ProjectileLayer {
+    return new ProjectileLayer({
+      shadows: q.shadows,
+      quality: q.particleScale,
+      maxLights: Math.min(1, q.maxDynamicLights),
     });
   }
 
@@ -363,10 +371,23 @@ export class MatchRenderer {
     this.built?.crates.handleEvents(events);
     this.built?.snails.handleEvents(events);
     this.built?.unlock.handleEvents(events);
+    this.shakeCamera(events);
     const scorch = this.built?.material.scorch;
     if (!scorch) return;
     for (const e of events) {
       if (e.type === 'explosion') scorch.add(e.position.x, e.position.y, e.position.z, e.radius);
+    }
+  }
+
+  /** Adds camera shake for each explosion, scaled by blast size and distance from the camera. */
+  private shakeCamera(events: readonly SimEvent[]): void {
+    const b = this.built;
+    if (!b) return;
+    const c = b.view.camera.position;
+    for (const e of events) {
+      if (e.type !== 'explosion') continue;
+      const p = e.position;
+      b.rig.shake.addBlast(e.radius, p.x, p.y, p.z, c.x, c.y, c.z);
     }
   }
 

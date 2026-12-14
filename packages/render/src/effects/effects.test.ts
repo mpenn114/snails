@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { InstancedMesh } from 'three';
+import type * as THREE from 'three';
 import type { Projectile } from '@snails/core';
 import { ExplosionEffects } from './explosion-effects.js';
 import { ProjectileLayer } from './projectile-layer.js';
@@ -28,6 +29,35 @@ const seeded = (): (() => number) => {
   let s = 1;
   return () => (s = (s * 16807) % 2147483647) / 2147483647;
 };
+
+describe('ProjectileLayer glow', () => {
+  it('lights at most maxLights shells and caps at two', () => {
+    const lit = (l: ProjectileLayer): number =>
+      l.group.children.filter((c) => (c as { isPointLight?: boolean }).isPointLight).length;
+    const many = new ProjectileLayer({ maxLights: 9 });
+    expect(lit(many)).toBe(2);
+    many.sync([proj('a'), proj('b'), proj('c')], 0.016);
+    const on = many.group.children.filter(
+      (c) => (c as THREE.PointLight).isPointLight && (c as THREE.PointLight).intensity > 0,
+    );
+    expect(on.length).toBe(2);
+    expect(lit(new ProjectileLayer({ maxLights: 0 }))).toBe(0);
+    many.sync([], 0.016);
+    expect(
+      many.group.children.some(
+        (c) => (c as THREE.PointLight).isPointLight && (c as THREE.PointLight).intensity > 0,
+      ),
+    ).toBe(false);
+  });
+  it('gives each shell an outline and halo and a bounded ember trail', () => {
+    const layer = new ProjectileLayer({ trailLength: 4 });
+    for (let i = 0; i < 60; i++) layer.sync([proj('a', i * 0.5)], 0.016);
+    const m = layer.get('a');
+    expect(m?.outline.visible).toBe(true);
+    expect(m?.halo.visible).toBe(true);
+    expect(m?.outline.scale.x).toBeGreaterThan(m?.pebble.scale.x ?? 1);
+  });
+});
 
 describe('ProjectileLayer', () => {
   it('syncs meshes by id', () => {
@@ -169,5 +199,19 @@ describe('ExplosionEffects', () => {
     fx.dispose();
     expect(fx.group.parent).toBeNull();
     expect(fx.lightCap).toBe(0);
+  });
+});
+
+describe('ExplosionEffects fire', () => {
+  it('spawns fire that burns out quickly and respects quality', () => {
+    const hi = new ExplosionEffects({ random: seeded() });
+    const lo = new ExplosionEffects({ random: seeded(), quality: 0.25 });
+    hi.spawn(ex(4));
+    lo.spawn(ex(4));
+    expect(hi.liveParticles).toBeGreaterThan(lo.liveParticles);
+    const fireMeshes = hi.group.children.length;
+    for (let i = 0; i < 90; i++) hi.update(1 / 30);
+    expect(hi.liveParticles).toBe(0);
+    expect(hi.group.children.length).toBe(fireMeshes);
   });
 });
