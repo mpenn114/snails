@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { SdfGrid } from '@snails/core';
-import { PALETTE } from '../style/palette.js';
+import { LIGHTING, PALETTE } from '../style/palette.js';
+import { defaultSunDirection } from './sky.js';
 import { tierProfile, type QualityTier, type WaterQuality } from '../quality.js';
 import { buildWaterHeightMap, createOriginalHeightTexture } from '../terrain/original-height.js';
 import { WATER_FRAG, WATER_VERT } from './water-shader.js';
@@ -115,6 +116,8 @@ function createWaterMaterial(
       uSkyTop: { value: new THREE.Color(PALETTE.skyTop) },
       uSkyHorizon: { value: new THREE.Color(PALETTE.skyHorizon) },
       uFoam: { value: new THREE.Color(PALETTE.waterFoam) },
+      uSunDir: { value: defaultSunDirection() },
+      uSunColor: { value: new THREE.Color(LIGHTING.sunColor) },
       uOpacity: { value: opacity },
       uLevel: { value: level },
       uWaveAmp: { value: WAVE_AMP },

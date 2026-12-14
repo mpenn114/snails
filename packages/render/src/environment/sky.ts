@@ -87,11 +87,12 @@ void main() {
   vec2 sxz = normalize(uSunDir.xz + 1e-5);
   float side = dot(dxz, sxz) * 0.5 + 0.5;
   // Zenith -> mid-sky blue, with a warm band hugging the horizon on the sun side.
-  vec3 col = mix(uMid, uTop, smoothstep(0.12, 0.75, h));
-  vec3 band = mix(uMid, uWarm, side * side);
-  col = mix(band, col, smoothstep(0.02, 0.38, h));
-  // Pure haze at and below the horizon (matches scene fog), easing into the sky above it.
-  col = mix(uHaze, col, smoothstep(0.0, 0.22, h));
+  vec3 col = mix(uMid, uTop, smoothstep(0.06, 0.6, h));
+  // Thinner warm band, mostly on the sun side, so blue shows through low in the sky.
+  vec3 band = mix(uMid, uWarm, side * side * 0.45);
+  col = mix(band, col, smoothstep(0.0, 0.13, h));
+  // Pure haze at and below the horizon (matches scene fog), easing quickly into the sky above it.
+  col = mix(uHaze, col, smoothstep(0.0, 0.1, h) * 0.5 + smoothstep(0.0, 0.16, h) * 0.5);
   float s = max(dot(d, uSunDir), 0.0);
   float glow = pow(s, 5.0) * 0.28 + pow(s, 28.0) * 0.4;
   col = mix(col, uSunColor, glow * (1.0 - 0.6 * smoothstep(0.0, 0.1, -d.y)));

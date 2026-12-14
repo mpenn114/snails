@@ -94,6 +94,10 @@ A single large plane at the map's water level (`environment/water.ts`, `water-sh
 
 - Depth colour: metres of water over the terrain come from the terrain height texture (`setTerrain`), so no depth buffer pass is needed. Colour runs from shallow turquoise to deep blue (palette `waterShallow`/`waterDeep`, lightly banded); shallows are more transparent.
 - Fresnel: grazing views blend toward a sky tint (palette `skyHorizon` low, `skyTop` high). It is a constant tint, not a live reflection, so it stays in the water files and costs one `pow`.
+- Fresnel tint is sun-aware: the reflected direction is warmed towards the sun colour (`uSunDir`/`uSunColor`, from the art-direction sun), plus a faint broad sun path that survives distance.
+- Wide shots: ripples/glints fade over 50 to 150 m instead of 30 to 80 m, and slow large-scale colour patches (`swell`, two sine-noise octaves) vary the sea where ripples are gone.
+- Water fog is eased (`f*f*(2-f)`) so the sea keeps colour at mid distance yet still reaches the exact haze colour at the fog far plane; grazing view angles (just under the horizon) always blend to haze, removing the seam at the horizon.
+- Cliff bases: the depth texture jumps from deep to dry inside one cell, so depth foam is thin there. `shoreCloseness` samples the height texture in rings around the fragment (3 rings x 4 taps on High, 1 ring on Medium, none on Low/Mobile, only within 90 m of the camera) and adds a broken lapping foam band plus a darker wet-edge tint within about 2 m of land.
 - Shoreline foam follows the depth contour (the terrain edge): a thin rim, a noise-broken band that laps in and out, and one lapping ring. The noise is texture-free sines.
 - Ripples (`waterQuality` in `quality.ts`): `ripples` (High) uses two rotated, differently scaled, domain-warped layers plus toon sun glints and vertex waves, so the pattern does not visibly repeat; `simple` (Medium) keeps one ripple layer and vertex waves; `flat` (Low, Mobile) has a flat plane with the depth colour, fresnel and foam only.
 - Snails or projectiles that cross the plane emit `snailDrowned`/splash events from core; the view only reacts.
@@ -191,7 +195,7 @@ Phone follow camera: a three-quarter view (about 40 degrees to the side, pitch 0
 
 ## Sky, haze and horizon
 
-- The sky dome (`environment/sky.ts`) is one gradient shader: `skyTop` to `skyMid` to a warm `skyHorizon` band on the sun side, a sun glow and disc, and pure `haze` at and below the horizon. It deliberately skips tone mapping so its horizon band equals the scene fog colour exactly.
+- The sky dome (`environment/sky.ts`) is one gradient shader: `skyTop` to `skyMid` to a thin warm `skyHorizon` band mostly on the sun side (blue shows through low in the sky), a sun glow and disc, and pure `haze` at and below the horizon. It deliberately skips tone mapping so its horizon band equals the scene fog colour exactly.
 - Scene fog (`LIGHTING.fogStart/EndFraction` of the camera far plane) fades the sea and terrain into that same haze colour, so the horizon is soft rather than a hard line.
 - Clouds are merged clusters of flat-shaded low-poly puffs (one draw call each) in two altitude layers with different drift speeds, banded lit/shade tones and a fade into the haze near the horizon. No textures.
 - Tiers (`skyConfig`): High 14 clusters of 6 puffs; Medium 6 clusters of 4 puffs; Low and Mobile keep only the gradient, haze and glow (no extra draw calls).

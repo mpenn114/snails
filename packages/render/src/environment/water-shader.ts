@@ -33,6 +33,8 @@ uniform vec3 uDeep;
 uniform vec3 uSkyTop;
 uniform vec3 uSkyHorizon;
 uniform vec3 uFoam;
+uniform vec3 uSunDir; // towards the sun
+uniform vec3 uSunColor;
 uniform float uOpacity;
 uniform float uLevel;
 uniform sampler2D uHeights;
@@ -59,13 +61,44 @@ vec2 rippleSlope(vec2 p, float a, float s, float t) {
 }
 #endif
 
+// Largest terrain height within a small ring around p (cliff bases: the depth texture jumps from
+// deep to dry inside one cell, so depth alone gives almost no foam there). 0 = open water.
+// Returns the nearest ring radius (1..N) that touches land, as a 0..1 closeness (1 = at the edge).
+float shoreCloseness(vec2 p) {
+  vec2 e = vec2(1.0, 0.0);
+  float best = 0.0;
+  #ifdef TWO_LAYERS
+  for (int i = 1; i <= 3; i++) {
+    float r = float(i) * 0.75;
+    float hi = max(
+      max(texture2D(uHeights, clamp((p + e.xy * r) * uInvSize, 0.0, 1.0)).r, texture2D(uHeights, clamp((p - e.xy * r) * uInvSize, 0.0, 1.0)).r),
+      max(texture2D(uHeights, clamp((p + e.yx * r) * uInvSize, 0.0, 1.0)).r, texture2D(uHeights, clamp((p - e.yx * r) * uInvSize, 0.0, 1.0)).r));
+    if (hi > uLevel - 0.02) best = max(best, 1.0 - float(i - 1) / 3.0);
+  }
+  #else
+  float hi = max(
+    max(texture2D(uHeights, clamp((p + e.xy * 1.5) * uInvSize, 0.0, 1.0)).r, texture2D(uHeights, clamp((p - e.xy * 1.5) * uInvSize, 0.0, 1.0)).r),
+    max(texture2D(uHeights, clamp((p + e.yx * 1.5) * uInvSize, 0.0, 1.0)).r, texture2D(uHeights, clamp((p - e.yx * 1.5) * uInvSize, 0.0, 1.0)).r));
+  if (hi > uLevel - 0.02) best = 0.6;
+  #endif
+  return best;
+}
+
+
 void main() {
   vec2 p = vWorld.xz;
   float depth = 8.0;
+  float edge = 0.0;
+  float dist0 = length(cameraPosition - vWorld);
   if (uHasMap > 0.5) {
     float h = texture2D(uHeights, clamp(p * uInvSize, 0.0, 1.0)).r;
     vec2 beyond = max(abs(p - uHalf.xy) - uHalf.zw, 0.0);
     depth = uLevel - h + length(beyond) * 0.5;
+    #if defined(RIPPLES)
+    // Skip the map border (its texels are not real shore) and distant water.
+    vec2 inner = max(abs(p - uHalf.xy) - (uHalf.zw - 3.0), 0.0);
+    if (dot(inner, inner) < 1e-4 && dist0 < 90.0) edge = shoreCloseness(p);
+    #endif
   }
   vec3 v = normalize(cameraPosition - vWorld);
   float dist = length(cameraPosition - vWorld);
@@ -77,15 +110,16 @@ void main() {
   vec2 wp = p + vec2(sin(p.y * 0.21 + uTime * 0.11), cos(p.x * 0.17 - uTime * 0.09)) * 2.5;
   vec2 g = rippleSlope(wp, 0.55, 0.62, uTime * 1.0) * 0.035;
   #ifdef TWO_LAYERS
-  float fine = 1.0 - smoothstep(30.0, 80.0, dist);
+  float fine = 1.0 - smoothstep(50.0, 150.0, dist);
   g += rippleSlope(wp + 7.3, -1.05, 1.57, uTime * 1.35) * 0.022 * fine;
   #endif
   n = normalize(vec3(g.x, 1.0, g.y));
   #ifdef TWO_LAYERS
   // Toon sun glints: small hard-edged sparkles where a ripple faces the sun.
-  vec3 sunDir = normalize(vec3(0.45, 0.75, 0.35));
-  float spec = dot(n, normalize(sunDir + v));
-  glint = step(0.9985, spec) * fine;
+  float spec = dot(n, normalize(uSunDir + v));
+  // Sparkles: tight lobe broken up by fast noise so the sun mirror point is a scatter of glints,
+  // never a solid white patch; they fade with the fine ripples.
+  glint = step(0.9992, spec) * step(0.58, wnoise(p * 2.6, uTime * 1.7)) * fine;
   #endif
   #endif
 
@@ -93,13 +127,25 @@ void main() {
   float t = smoothstep(0.0, 2.5, depth);
   t = mix(t, floor(t * 4.0 + 0.5) / 4.0, 0.3);
   vec3 col = mix(uShallow, uDeep, t);
+  // Large-scale colour drift (slow patches of deeper/lighter water) keeps wide shots from reading
+  // as one flat blue; it is distance independent so it survives where ripples fade.
+  float swell = wnoise(p * 0.045, uTime * 0.03) * 0.6 + wnoise(p * 0.13 + 5.0, -uTime * 0.04) * 0.4;
+  col = mix(col, mix(uDeep * 0.82, uShallow, 0.55), (swell - 0.5) * 0.45 * smoothstep(1.2, 4.0, depth));
+  // Wet edge: water darkens and saturates close to rock.
+  col = mix(col, uDeep * 0.7, edge * 0.28);
 
   // Fresnel: grazing views reflect the sky (horizon colour low, zenith colour high).
   float fres = pow(1.0 - max(dot(n, v), 0.0), 5.0);
   vec3 rdir = reflect(-v, n);
   vec3 sky = mix(uSkyHorizon, uSkyTop, smoothstep(0.0, 0.5, rdir.y));
-  col = mix(col, sky, clamp(fres * 0.6 + 0.03, 0.0, 0.45));
-  col += glint * 0.5;
+  // Sun side of the sky is warmer and brighter, so the reflection echoes the dome.
+  float sunLobe = pow(max(dot(rdir, uSunDir), 0.0), 6.0);
+  sky = mix(sky, uSunColor, sunLobe * 0.3);
+  col = mix(col, sky, clamp(fres * 0.6 + 0.04 + sunLobe * 0.05, 0.0, 0.45));
+  // Broad toon sun path: a soft band of brighter water towards the sun that survives distance.
+  float path = smoothstep(0.8, 0.99, dot(rdir, uSunDir));
+  col = mix(col, uSunColor, path * (0.06 + 0.1 * swell));
+  col += glint * 0.4;
 
   // Shoreline foam follows the depth contour (the terrain edge): a thin bright rim, a broken
   // band whose edge is eaten by noise, and one wave ring lapping outward.
@@ -112,6 +158,11 @@ void main() {
   float ringD = 0.95 + lap * 0.5;
   float ring = (1.0 - smoothstep(0.0, 0.05, abs(depth - ringD) - 0.035 * nz2)) * step(0.52, nz) * (1.0 - lap * 0.6);
   float foam = clamp(max(max(rim, band * 0.95), ring * 0.8), 0.0, 1.0);
+  // Cliff-base foam fallback: broken lapping band within ~2 m of land whatever the depth says.
+  float lapEdge = 0.55 + 0.45 * lap;
+  float edgeFoam = step(1.0 - edge * lapEdge, nz * 0.8 + nz2 * 0.35) * step(0.01, edge);
+  // Only where the depth contour cannot help (steep drop): gentle shores keep their depth foam.
+  foam = max(foam, edgeFoam * 0.9 * smoothstep(0.5, 1.4, depth));
   col = mix(col, uFoam, foam);
 
   // Shallows let the terrain show through; deep water is nearly opaque.
@@ -120,5 +171,13 @@ void main() {
   gl_FragColor = vec4(col, alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
-  #include <fog_fragment>
+  // Water fogs later than terrain (cubic-ish ease) so the sea keeps colour and detail at wide
+  // distances, yet still reaches the exact haze colour at the fog far plane (soft horizon).
+  float fogF = smoothstep(fogNear, fogFar, vFogDepth);
+  fogF = fogF * fogF * (2.0 - fogF);
+  // Grazing view angles (the far sea just under the horizon) always dissolve into the haze, so the
+  // sea/sky boundary has no seam however far the fog plane is; a pure function of view angle.
+  float graze = 1.0 - smoothstep(0.0, 0.03, v.y);
+  fogF = max(fogF, graze * graze);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogF);
 }`;
