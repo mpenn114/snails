@@ -131,6 +131,14 @@ async function researchShot(active) {
   step('saved phone-research.png');
 }
 
+/** Waits for the lobby's slot chip to show the auto-assigned team. */
+const untilTeam = (page, name, team) =>
+  until(`${name} gets team ${team}`, async () =>
+    (await page.locator('.lobby .slot').textContent({ timeout: 500 }).catch(() => '')) === team
+      ? true
+      : null,
+  );
+
 async function phoneShot(browser, base, errors) {
   const mk = () =>
     browser.newContext({
@@ -165,8 +173,8 @@ async function phoneShot(browser, base, errors) {
     await page.fill('#name', name);
     await page.fill('#room', code);
     await page.click('form.join button[type=submit]');
-    await page.waitForSelector('.lobby .teams');
-    await page.click(`.lobby .teams button[data-v="${team}"]`);
+    // Teams are auto-assigned on join (the `.teams` row is only for hot-seat), so just check the slot.
+    await untilTeam(page, name, team);
     await page.click(`.lobby .colours button.pick:not([disabled]) >> nth=${i}`);
     await page.click('.lobby button.ready');
     phones.push(page);
