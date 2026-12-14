@@ -7,6 +7,10 @@ import {
   FLASH_LIFE,
   blastCounts,
   debrisScale,
+  fireAlpha,
+  fireColour,
+  fireCount,
+  fireScale,
   flashOpacity,
   flashScale,
   pickDebrisColour,
@@ -49,8 +53,10 @@ export interface ExplosionEffectsOptions {
 /** Pool capacities at quality 1. */
 const SMOKE_CAP = 64;
 const DEBRIS_CAP = 96;
+const FIRE_CAP = 32;
 
 const SMOKE: ChunkPhysics = { gravity: -0.9, drag: 1.8, restitution: 0 };
+const FIRE: ChunkPhysics = { gravity: -1.6, drag: 2.4, restitution: 0 };
 const DEBRIS: ChunkPhysics = { gravity: 14, drag: 0.15, restitution: 0.45 };
 const SPARKS: ParticlePhysics = { gravity: 9, drag: 0.8 };
 /** Seconds the dust ring (and so the slot) lives; the flash ball and light end at FLASH_LIFE. */
@@ -69,6 +75,7 @@ interface FlashSlot {
 }
 
 const flashHot = new THREE.Color(PALETTE.uiPaper);
+const flameTint = new THREE.Color();
 
 /** Additive spark pool backed by one THREE.Points. */
 class SparkPool {
@@ -86,7 +93,7 @@ class SparkPool {
     this.geometry.setAttribute('position', this.posAttr);
     this.geometry.setAttribute('color', this.colAttr);
     this.material = new THREE.PointsMaterial({
-      size: 0.22,
+      size: 0.3,
       vertexColors: true,
       transparent: true,
       map,
@@ -120,6 +127,7 @@ export class ExplosionEffects {
   private readonly slots: FlashSlot[] = [];
   private lights = 0;
   private readonly smoke: SoftPuffs;
+  private readonly fire: SoftPuffs;
   private readonly cubes: InstancedChunks;
   private readonly wedges: InstancedChunks;
   private readonly sparks: SparkPool;
@@ -127,7 +135,7 @@ export class ExplosionEffects {
   private readonly ballGeo = new THREE.IcosahedronGeometry(1, 1);
   private readonly cubeGeo = new THREE.BoxGeometry(1, 1, 1);
   private readonly wedgeGeo = new THREE.TetrahedronGeometry(0.8);
-  private readonly ringGeo = new THREE.RingGeometry(0.8, 1, 24).rotateX(-Math.PI / 2);
+  private readonly ringGeo = new THREE.RingGeometry(0.86, 1, 32).rotateX(-Math.PI / 2);
   private readonly debrisMat = createToonMaterial({ color: 0xffffff, flat: true });
   private readonly quality: number;
   private readonly random: () => number;
@@ -147,6 +155,13 @@ export class ExplosionEffects {
       alpha: smokeAlpha,
       tint: true,
     });
+    this.fire = new SoftPuffs(cap(FIRE_CAP), FIRE, {
+      scale: fireScale,
+      colour: fireColour,
+      alpha: fireAlpha,
+      tint: true,
+    });
+    this.fire.mesh.renderOrder = 11;
     this.cubes = new InstancedChunks(this.cubeGeo, this.debrisMat, cap(DEBRIS_CAP / 2), DEBRIS, {
       scale: debrisScale,
     });
@@ -154,7 +169,13 @@ export class ExplosionEffects {
       scale: debrisScale,
     });
     this.sparks = new SparkPool(cap(opts.poolCapacity ?? 200), this.sprite);
-    this.group.add(this.smoke.mesh, this.cubes.mesh, this.wedges.mesh, this.sparks.points);
+    this.group.add(
+      this.smoke.mesh,
+      this.fire.mesh,
+      this.cubes.mesh,
+      this.wedges.mesh,
+      this.sparks.points,
+    );
     this.lights = Math.max(0, Math.floor(opts.maxLights ?? 4));
     const n = Math.max(1, this.lights);
     for (let i = 0; i < n; i++) this.slots.push(this.makeSlot(i < this.lights));
@@ -168,7 +189,13 @@ export class ExplosionEffects {
 
   /** Number of live smoke, debris and spark particles. */
   get liveParticles(): number {
-    return this.smoke.live + this.cubes.live + this.wedges.live + aliveCount(this.sparks.data);
+    return (
+      this.smoke.live +
+      this.fire.live +
+      this.cubes.live +
+      this.wedges.live +
+      aliveCount(this.sparks.data)
+    );
   }
 
   /** Total flash lights (the cap on simultaneous dynamic lights; 0 on mobile). */
@@ -190,6 +217,7 @@ export class ExplosionEffects {
     this.startSlot(slot, e, radius);
     const prof = vfxFor(e.weaponId);
     const n = scaleCounts(blastCounts(radius, this.quality), prof);
+    this.spawnFire(e, radius, fireCount(radius, this.quality), prof);
     this.spawnSmoke(e, radius, n.smoke, prof);
     this.spawnDebris(e, radius, n.debris, prof);
     this.spawnSparks(e, radius, n.sparks, prof);
@@ -204,6 +232,7 @@ export class ExplosionEffects {
       else this.updateSlot(s);
     }
     this.smoke.advance(dt);
+    this.fire.advance(dt);
     this.cubes.advance(dt);
     this.wedges.advance(dt);
     this.sparks.advance(dt);
@@ -220,7 +249,7 @@ export class ExplosionEffects {
       s.light?.dispose();
     }
     this.slots.length = 0;
-    for (const c of [this.smoke, this.cubes, this.wedges]) c.dispose();
+    for (const c of [this.smoke, this.fire, this.cubes, this.wedges]) c.dispose();
     for (const g of [this.ballGeo, this.cubeGeo, this.wedgeGeo, this.ringGeo]) {
       g.dispose();
     }
@@ -252,6 +281,35 @@ export class ExplosionEffects {
         size: radius * (0.12 + 0.3 * r() * r()),
         colour: prof.smokeTint,
         life: 1.1 + 0.8 * r(),
+        floorY: 0,
+      });
+    }
+  }
+
+  private spawnFire(e: ExplosionEvent, radius: number, count: number, prof: WeaponVfx): void {
+    const r = this.random;
+    flameTint.set(prof.flashColour);
+    const tint = flameTint.getHex();
+    for (let i = 0; i < count; i++) {
+      const phi = r() * Math.PI * 2;
+      const out = radius * 0.45 * r() * prof.spread;
+      const speed = radius * (0.3 + 0.6 * r());
+      emitChunk(this.fire.pool, {
+        x: e.position.x + Math.cos(phi) * out,
+        y: e.position.y + radius * (0.05 + 0.2 * r()),
+        z: e.position.z + Math.sin(phi) * out,
+        vx: Math.cos(phi) * speed,
+        vy: speed * (0.6 + r()),
+        vz: Math.sin(phi) * speed,
+        rx: 0,
+        ry: 0,
+        rz: 0,
+        sx: 0,
+        sy: 0,
+        sz: 0,
+        size: radius * (0.35 + 0.35 * r()),
+        colour: tint,
+        life: 0.35 + 0.4 * r(),
         floorY: 0,
       });
     }

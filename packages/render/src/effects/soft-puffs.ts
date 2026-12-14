@@ -67,11 +67,12 @@ export class SoftPuffs {
   private readonly alpha: THREE.InstancedBufferAttribute;
   private readonly colour: THREE.InstancedBufferAttribute;
 
-  /** Creates the sprite set with `capacity` slots. */
+  /** Creates the sprite set with `capacity` slots; `additive` makes it glow (fire, embers). */
   constructor(
     capacity: number,
     private readonly physics: ChunkPhysics,
     private readonly style: ChunkStyle,
+    additive = false,
   ) {
     this.pool = createChunkPool(capacity);
     const n = this.pool.capacity;
@@ -100,6 +101,7 @@ export class SoftPuffs {
       fragmentShader: FRAG,
       transparent: true,
       depthWrite: false,
+      ...(additive ? { blending: THREE.AdditiveBlending } : {}),
     });
     this.mesh = new THREE.Mesh(this.geometry, this.material);
     this.mesh.frustumCulled = false;

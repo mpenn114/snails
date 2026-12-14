@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import type { Projectile } from '@snails/core';
 import type { FrameUpdater, RenderState } from '../render-loop.js';
 import { createToonMaterial } from '../style/materials.js';
-import { wispAlpha, wispScale } from './blast-params.js';
+import { PALETTE } from '../style/palette.js';
+import { emberAlpha, emberScale, wispAlpha, wispScale } from './blast-params.js';
 import type { ChunkPhysics } from './chunk-pool.js';
 import { SoftPuffs } from './soft-puffs.js';
+import { createSoftSpriteTexture } from './soft-sprite.js';
 import {
   LOOK_SCALE,
   LOOK_SPIN,
@@ -28,12 +30,23 @@ export interface ProjectileLayerOptions {
   selectProjectiles?: (state: RenderState) => readonly Projectile[];
   /** Pebbles cast shadows (default false). */
   shadows?: boolean;
+  /** Most shell point lights (tier `maxDynamicLights`; 0 = none). Default 1, never above 2. */
+  maxLights?: number;
 }
 
 /** Seconds one trail puff lives. */
 const PUFF_LIFE = 0.9;
 /** Simultaneous projectiles the trail pool is sized for. */
 const POOL_PROJECTILES = 3;
+/** Seconds one glowing ember of the trail lives. */
+const EMBER_LIFE = 0.32;
+/** Halo sprite radius as a multiple of the shell radius. */
+const HALO_SCALE = 2.6;
+/** Back-face outline scale: the dark rim that keeps the shell readable on any backdrop. */
+const OUTLINE_SCALE = 1.16;
+/** Shell light intensity (candela-ish; small, it only warms the ground a little). */
+const SHELL_LIGHT = 4;
+const EMBER_PHYSICS: ChunkPhysics = { gravity: 0.4, drag: 2, restitution: 0 };
 const PUFF_PHYSICS: ChunkPhysics = { gravity: -0.25, drag: 1.2, restitution: 0 };
 
 const FORWARD = new THREE.Vector3(0, 0, 1);
@@ -48,17 +61,29 @@ export class ProjectileMesh {
   readonly group = new THREE.Group();
   /** The pebble mesh. */
   readonly pebble: THREE.Mesh;
+  /** Dark back-face outline following the pebble. */
+  readonly outline: THREE.Mesh;
+  /** Warm additive halo around the pebble. */
+  readonly halo: THREE.Sprite;
   /** Where the trail last emitted from. */
   readonly trail: TrailState = createTrailState();
+  /** Where the glowing ember trail last emitted from. */
+  readonly ember: TrailState = createTrailState();
 
   /** Creates a mesh sharing the given geometry and material. */
   constructor(
     pebbleGeo: THREE.BufferGeometry,
     pebbleMat: THREE.Material,
     readonly look: ProjectileLook = 'pebble',
+    outlineMat?: THREE.Material,
+    haloMat?: THREE.SpriteMaterial,
   ) {
     this.pebble = new THREE.Mesh(pebbleGeo, pebbleMat);
-    this.group.add(this.pebble);
+    this.outline = new THREE.Mesh(pebbleGeo, outlineMat ?? pebbleMat);
+    this.outline.visible = outlineMat !== undefined;
+    this.halo = new THREE.Sprite(haloMat ?? new THREE.SpriteMaterial());
+    this.halo.visible = haloMat !== undefined;
+    this.group.add(this.outline, this.pebble, this.halo);
   }
 
   /** Moves the pebble, aims it along its velocity and spins it about that axis by age. */
@@ -72,6 +97,11 @@ export class ProjectileMesh {
     }
     tmpSpin.setFromAxisAngle(FORWARD, p.age * LOOK_SPIN[this.look]);
     this.pebble.quaternion.multiply(tmpSpin);
+    this.outline.position.copy(this.pebble.position);
+    this.outline.quaternion.copy(this.pebble.quaternion);
+    this.outline.scale.setScalar(r * OUTLINE_SCALE);
+    this.halo.position.copy(this.pebble.position);
+    this.halo.scale.setScalar(r * HALO_SCALE);
   }
 
   /** Detaches from the parent. */
@@ -95,7 +125,22 @@ export class ProjectileLayer {
     flat: true,
     vertexColors: true,
   });
+  private readonly outlineMat = new THREE.MeshBasicMaterial({
+    color: PALETTE.uiInk,
+    side: THREE.BackSide,
+  });
+  private readonly haloTex = createSoftSpriteTexture(32);
+  private readonly haloMat = new THREE.SpriteMaterial({
+    map: this.haloTex,
+    color: PALETTE.uiAccent,
+    transparent: true,
+    opacity: 0.32,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
   private readonly puffs: SoftPuffs;
+  private readonly embers: SoftPuffs;
+  private readonly lights: THREE.PointLight[] = [];
   private readonly radiusScale: number;
   private readonly shadows: boolean;
   private readonly spacing: number;
@@ -112,12 +157,25 @@ export class ProjectileLayer {
       scale: wispScale,
       alpha: wispAlpha,
     });
-    this.group.add(this.puffs.mesh);
+    this.embers = new SoftPuffs(
+      Math.max(8, Math.floor(perProjectile * 0.6)) * POOL_PROJECTILES,
+      EMBER_PHYSICS,
+      { scale: emberScale, alpha: emberAlpha },
+      true,
+    );
+    this.embers.mesh.renderOrder = 11;
+    this.group.add(this.puffs.mesh, this.embers.mesh);
+    const nLights = Math.min(2, Math.max(0, Math.floor(opts.maxLights ?? 1)));
+    for (let i = 0; i < nLights; i++) {
+      const light = new THREE.PointLight(PALETTE.uiAccent, 0, 9, 2);
+      this.lights.push(light);
+      this.group.add(light);
+    }
     const select =
       opts.selectProjectiles ?? ((s: RenderState): readonly Projectile[] => s.snapshot.projectiles);
     this.updater = (dt, state) => {
       if (state) this.sync(select(state), dt);
-      else this.puffs.advance(dt);
+      else this.advanceTrails(dt);
     };
   }
 
@@ -139,6 +197,7 @@ export class ProjectileLayer {
   /** Creates, updates and removes meshes to match `projectiles` by id, and ages the trail by `dt`. */
   sync(projectiles: readonly Projectile[], dt = 0): void {
     const seen = new Set<string>();
+    let lit = 0;
     for (const p of projectiles) {
       seen.add(p.id);
       let mesh = this.meshes.get(p.id);
@@ -148,6 +207,8 @@ export class ProjectileLayer {
           this.geos.get(look) as THREE.BufferGeometry,
           this.pebbleMat,
           look,
+          this.outlineMat,
+          this.haloMat,
         );
         mesh.pebble.castShadow = this.shadows;
         this.meshes.set(p.id, mesh);
@@ -167,13 +228,36 @@ export class ProjectileLayer {
         colour: prof.trail === DEFAULT_VFX.trail ? LOOK_TRAIL[mesh.look] : prof.trail.colour,
       };
       emitTrail(this.puffs.pool, mesh.trail, p.position.x, p.position.y, p.position.z, spec);
+      const ember: TrailSpec = {
+        ...spec,
+        spacing: spec.spacing * 0.7,
+        size: spec.size * 0.8,
+        life: EMBER_LIFE,
+        colour: prof.trail === DEFAULT_VFX.trail ? PALETTE.uiAccent : prof.flashColour,
+      };
+      emitTrail(this.embers.pool, mesh.ember, p.position.x, p.position.y, p.position.z, ember);
+      if (lit < this.lights.length) this.lightShell(this.lights[lit++], p, prof.flashColour);
     }
+    for (let i = lit; i < this.lights.length; i++)
+      (this.lights[i] as THREE.PointLight).intensity = 0;
     for (const [id, mesh] of this.meshes) {
       if (seen.has(id)) continue;
       mesh.dispose();
       this.meshes.delete(id);
     }
+    this.advanceTrails(dt);
+  }
+
+  private advanceTrails(dt: number): void {
     this.puffs.advance(dt);
+    this.embers.advance(dt);
+  }
+
+  private lightShell(light: THREE.PointLight | undefined, p: Projectile, colour: number): void {
+    if (!light) return;
+    light.position.set(p.position.x, p.position.y, p.position.z);
+    light.color.set(colour);
+    light.intensity = SHELL_LIGHT * Math.max(0.5, Math.min(2, p.radius * 4));
   }
 
   /** Removes all meshes and frees shared geometry/materials. */
@@ -181,6 +265,11 @@ export class ProjectileLayer {
     for (const mesh of this.meshes.values()) mesh.dispose();
     this.meshes.clear();
     this.puffs.dispose();
+    this.embers.dispose();
+    for (const l of this.lights) l.removeFromParent();
+    this.outlineMat.dispose();
+    this.haloMat.dispose();
+    this.haloTex.dispose();
     for (const geo of this.geos.values()) geo.dispose();
     this.pebbleMat.dispose();
     this.group.removeFromParent();

@@ -53,7 +53,7 @@ const renderer = new MatchRenderer({
   now: () => performance.now(),
   modelBaseUrl: `${import.meta.env.BASE_URL}models/`,
   terrainTextures: TERRAIN_TEXTURES,
-  rigOptions: { panSlowdown: motion.panSlowdown },
+  rigOptions: { panSlowdown: motion.panSlowdown, shakeScale: motion.shakeScale },
   makeView: ({ bounds, waterLevel }) =>
     createGameView(canvas, { tier, terrainBounds: bounds, waterLevel, postProcessing: true }),
 });

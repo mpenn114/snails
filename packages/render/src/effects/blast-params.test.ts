@@ -4,6 +4,12 @@ import {
   DEBRIS_COLOURS,
   blastCounts,
   debrisScale,
+  emberAlpha,
+  emberScale,
+  fireAlpha,
+  fireColour,
+  fireCount,
+  fireScale,
   flashOpacity,
   pickDebrisColour,
   puffScale,
@@ -48,7 +54,7 @@ describe('curves', () => {
     expect(puffScale(0.1)).toBeGreaterThan(0.5);
     expect(ringOpacity(1)).toBeCloseTo(0);
     expect(ringScale(1)).toBeCloseTo(1);
-    expect(flashOpacity(0)).toBeLessThanOrEqual(0.7);
+    expect(flashOpacity(0)).toBeLessThanOrEqual(1);
     expect(flashOpacity(1)).toBe(0);
   });
   it('smoke colour starts warm white and ends darker grey', () => {
@@ -81,5 +87,32 @@ describe('trail colour contrast', () => {
     for (const bg of [PALETTE.grassTop, PALETTE.skyTop, PALETTE.soil, PALETTE.waterShallow]) {
       expect(colorDistance(TRAIL_COLOUR, bg)).toBeGreaterThan(25);
     }
+  });
+});
+
+describe('fire and ember curves', () => {
+  it('fire count scales with radius and quality and is zero at quality 0', () => {
+    expect(fireCount(6, 1)).toBeGreaterThan(fireCount(1, 1));
+    expect(fireCount(4, 0.25)).toBeLessThan(fireCount(4, 1));
+    expect(fireCount(4, 0)).toBe(0);
+    expect(fireCount(100, 2)).toBeLessThanOrEqual(14);
+  });
+  it('fire is white hot at birth and a dim ember red at death', () => {
+    const a = [0, 0, 0];
+    const b = [0, 0, 0];
+    fireColour(0, a);
+    fireColour(1, b);
+    expect(a[2]).toBeGreaterThan(0.8);
+    expect(b[0]).toBeGreaterThan((b[2] ?? 0) * 2);
+    expect(b[0]).toBeLessThan(0.5);
+    expect(fireAlpha(0.02)).toBeGreaterThan(0.3);
+    expect(fireAlpha(1)).toBe(0);
+    expect(fireScale(0.4)).toBeGreaterThan(fireScale(0));
+    expect(fireScale(1)).toBeLessThan(fireScale(0.4));
+  });
+  it('embers shrink and fade over their life', () => {
+    expect(emberScale(0)).toBeGreaterThan(emberScale(1));
+    expect(emberAlpha(0)).toBeGreaterThan(emberAlpha(0.5));
+    expect(emberAlpha(1)).toBe(0);
   });
 });

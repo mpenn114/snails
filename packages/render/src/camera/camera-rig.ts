@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { GameSnapshot } from '@snails/core';
 import type { FrameUpdater, RenderState } from '../render-loop.js';
+import { CameraShake, type ShakeOffset } from '../effects/camera-shake.js';
 import {
   boundsFromTerrain,
   clampPoint,
@@ -80,6 +81,8 @@ export interface CameraRigOptions {
   shot?: CinematicShot;
   /** Multiplies every smoothing time (reduced motion slows pans); default 1. */
   panSlowdown?: number;
+  /** Multiplies blast camera shake amplitude (reduced motion passes 0); default 1. */
+  shakeScale?: number;
 }
 
 const DEFAULT_LIMITS: PoseLimits = {
@@ -120,6 +123,9 @@ export class CameraRig {
   private needsSnap = true;
   private lastSnapshot: GameSnapshot | null = null;
   private enclosedFlag = false;
+  /** Blast shake; feed it with `addBlast`. Applied on top of the smoothed pose each frame. */
+  readonly shake: CameraShake;
+  private readonly shakeOut: ShakeOffset = { x: 0, y: 0, z: 0, roll: 0 };
 
   constructor(
     readonly camera: THREE.PerspectiveCamera,
@@ -128,6 +134,7 @@ export class CameraRig {
     this.currentMode = opts.mode ?? 'follow';
     this.limits = { ...DEFAULT_LIMITS, ...opts.limits };
     this.bounds = opts.bounds ?? null;
+    this.shake = new CameraShake(opts.shakeScale ?? 1);
     this.shot = opts.shot ?? { kind: 'overview', rate: 0.08 };
     this.tracker = new FollowTracker({
       explosionHold: opts.explosionHold ?? 1.5,
@@ -227,6 +234,7 @@ export class CameraRig {
     clampPose(desired, close ? { ...this.limits, ...PLACEMENT_LIMITS } : this.limits);
     this.advanceSprings(desired, dt);
     this.transitionLeft = Math.max(0, this.transitionLeft - dt);
+    this.shake.update(dt);
     this.applyToCamera();
   }
 
@@ -344,5 +352,12 @@ export class CameraRig {
     if (heightAt) pos.y = Math.max(pos.y, heightAt(pos.x, pos.z) + (groundClearance ?? 1));
     this.camera.position.set(pos.x, pos.y, pos.z);
     this.camera.lookAt(pose.target.x, pose.target.y, pose.target.z);
+    if (this.shake.level > 0) {
+      const o = this.shake.sample(this.shakeOut);
+      this.camera.position.x += o.x;
+      this.camera.position.y += o.y;
+      this.camera.position.z += o.z;
+      this.camera.rotateZ(o.roll);
+    }
   }
 }

@@ -35,8 +35,11 @@ const MAX_BLAST_TICKS = 4000;
 const SETTLE_FRAMES = 20;
 /** Extra frames in review scenes so the 0.8 s shell tier dissolve has finished. */
 const TIER_DISSOLVE_FRAMES = 60;
-/** Frames of explosion effects shown in the crater shot. */
-const EXPLOSION_FRAMES = 14;
+/**
+ * Frames of explosion effects shown in the crater shot (override with `&fx=N`): capture runs in
+ * the first tenth of a second, while flash, fire, shockwave and debris are still in the air.
+ */
+const EXPLOSION_FRAMES = 8;
 const FRAME_MS = 1000 / 60;
 
 /** Deterministic PRNG (mulberry32) so particles are identical between runs. */
@@ -370,16 +373,17 @@ export async function runShot(canvas: HTMLCanvasElement, params: URLSearchParams
   renderer.pushSnapshot(sim.snapshot());
   await settle();
   if (cam === 'crater') {
-    renderer.terrainReplica?.applyEvents(events);
+    // One fan-out like the live path: terrain carve, effects, scorch ring and camera shake.
+    renderer.handleEvents(events);
     await settle();
-    renderer.explosionEffects?.handleEvents(events);
-    for (let i = 0; i < EXPLOSION_FRAMES; i++) await frame(FRAME_MS);
+    const fx = Number(params.get('fx') ?? EXPLOSION_FRAMES);
+    for (let i = 0; i < fx; i++) await frame(FRAME_MS);
   }
   if (fl) {
     // Replay the flight into the trail, then render without advancing time so puffs stay fresh.
     for (const ps of fl.flight) renderer.projectileLayer?.sync(ps, FIXED_DT);
     for (let i = 0; i < 3; i++) await frame(0);
-  } else
+  } else if (cam !== 'crater')
     for (let i = 0; i < SETTLE_FRAMES + (review ? TIER_DISSOLVE_FRAMES : 0); i++)
       await frame(FRAME_MS);
   await applyReact(renderer, params, active?.id, frame);
