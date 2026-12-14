@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { SdfGrid } from '@snails/core';
 import { PALETTE } from '../style/palette.js';
-import { tierProfile, type QualityTier } from '../quality.js';
+import { tierProfile, type QualityTier, type WaterQuality } from '../quality.js';
 import { buildWaterHeightMap, createOriginalHeightTexture } from '../terrain/original-height.js';
 import { WATER_FRAG, WATER_VERT } from './water-shader.js';
 
@@ -92,7 +92,7 @@ export function buildWaterGeometry(xs: number[], zs: number[]): THREE.BufferGeom
 function createWaterMaterial(
   level: number,
   opacity: number,
-  waves: boolean,
+  quality: WaterQuality,
   map: THREE.Texture,
 ): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -101,12 +101,19 @@ function createWaterMaterial(
     transparent: true,
     depthWrite: false,
     fog: true,
-    defines: waves ? { RIPPLES: '', WAVES: '' } : {},
+    defines:
+      quality === 'ripples'
+        ? { RIPPLES: '', WAVES: '', TWO_LAYERS: '' }
+        : quality === 'simple'
+          ? { RIPPLES: '', WAVES: '' }
+          : {},
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib['fog']),
       uTime: { value: 0 },
       uShallow: { value: new THREE.Color(PALETTE.waterShallow) },
       uDeep: { value: new THREE.Color(PALETTE.waterDeep) },
+      uSkyTop: { value: new THREE.Color(PALETTE.skyTop) },
+      uSkyHorizon: { value: new THREE.Color(PALETTE.skyHorizon) },
       uFoam: { value: new THREE.Color(PALETTE.waterFoam) },
       uOpacity: { value: opacity },
       uLevel: { value: level },
@@ -123,7 +130,7 @@ function createWaterMaterial(
 export function createWater(opts: WaterOptions): Water {
   const margin = opts.margin ?? 2000;
   const profile = tierProfile(opts.tier);
-  const waves = profile.waterQuality === 'ripples';
+  const waves = profile.waterQuality !== 'flat';
   const { min, max } = opts.bounds;
   const step = waves ? WAVE_STEP : 1e6;
   const geometry = buildWaterGeometry(
@@ -132,7 +139,8 @@ export function createWater(opts: WaterOptions): Water {
   );
   const emptyMap = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
   emptyMap.needsUpdate = true;
-  const material = createWaterMaterial(opts.level, profile.waterOpacity, waves, emptyMap);
+  const q = profile.waterQuality;
+  const material = createWaterMaterial(opts.level, profile.waterOpacity, q, emptyMap);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'water';
   mesh.position.set(0, opts.level, 0);

@@ -90,7 +90,13 @@ The terrain shader (`terrain-shader.ts`) colours by the per-cell core material f
 
 ## Water
 
-A single large plane at the map's water level: Fresnel-blended reflection from the environment probe (planar reflection only on High), animated normal maps for ripples, depth-based colour/foam using the depth buffer, and splash particle + sound on events. Snails or projectiles that cross the plane emit `snailDrowned`/splash events from core; the view only reacts.
+A single large plane at the map's water level (`environment/water.ts`, `water-shader.ts`), drawn by one custom shader with no authored textures:
+
+- Depth colour: metres of water over the terrain come from the terrain height texture (`setTerrain`), so no depth buffer pass is needed. Colour runs from shallow turquoise to deep blue (palette `waterShallow`/`waterDeep`, lightly banded); shallows are more transparent.
+- Fresnel: grazing views blend toward a sky tint (palette `skyHorizon` low, `skyTop` high). It is a constant tint, not a live reflection, so it stays in the water files and costs one `pow`.
+- Shoreline foam follows the depth contour (the terrain edge): a thin rim, a noise-broken band that laps in and out, and one lapping ring. The noise is texture-free sines.
+- Ripples (`waterQuality` in `quality.ts`): `ripples` (High) uses two rotated, differently scaled, domain-warped layers plus toon sun glints and vertex waves, so the pattern does not visibly repeat; `simple` (Medium) keeps one ripple layer and vertex waves; `flat` (Low, Mobile) has a flat plane with the depth colour, fresnel and foam only.
+- Snails or projectiles that cross the plane emit `snailDrowned`/splash events from core; the view only reacts.
 
 ## Scenery props and glTF assets
 

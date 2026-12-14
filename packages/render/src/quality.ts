@@ -7,8 +7,11 @@ export const QUALITY_TIERS: readonly QualityTier[] = ['high', 'medium', 'low', '
 /** Shadow filtering type (mapped to THREE shadow map constants by the view). */
 export type ShadowType = 'pcfsoft' | 'pcf' | 'basic';
 
-/** Water shader quality: animated ripples or a flat tinted plane. */
-export type WaterQuality = 'ripples' | 'flat';
+/**
+ * Water shader quality: two-layer ripples + glints + vertex waves (`ripples`), one ripple layer
+ * with vertex waves (`simple`), or a flat plane with depth colour, fresnel and foam (`flat`).
+ */
+export type WaterQuality = 'ripples' | 'simple' | 'flat';
 
 /** Post-processing level: AO + bloom + SMAA + grade (`full`), SMAA + tone mapping (`basic`), or none. */
 export type PostMode = 'full' | 'basic' | 'none';
@@ -76,7 +79,7 @@ export const QUALITY_TABLE: Readonly<Record<QualityTier, TierProfile>> = {
     shadowMapSize: 1024,
     shadowType: 'pcf',
     terrainDetail: true,
-    waterQuality: 'ripples',
+    waterQuality: 'simple',
     post: 'basic',
     waterOpacity: 0.75,
     particleScale: 0.6,

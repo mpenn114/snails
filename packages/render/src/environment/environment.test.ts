@@ -67,6 +67,15 @@ describe('water', () => {
     expect(w.material.defines).not.toHaveProperty('RIPPLES');
     const high = createWater({ tier: 'high', bounds, level: 4 });
     expect(high.material.defines).toHaveProperty('RIPPLES');
+    expect(high.material.defines).toHaveProperty('TWO_LAYERS');
+  });
+  it('gives medium one ripple layer and low/mobile a flat but depth-shaded plane', () => {
+    const med = createWater({ tier: 'medium', bounds, level: 4 });
+    expect(med.material.defines).toHaveProperty('RIPPLES');
+    expect(med.material.defines).not.toHaveProperty('TWO_LAYERS');
+    const low = createWater({ tier: 'low', bounds, level: 4 });
+    expect(low.material.defines).not.toHaveProperty('RIPPLES');
+    expect(low.material.uniforms['uSkyTop']).toBeDefined();
   });
 });
 
