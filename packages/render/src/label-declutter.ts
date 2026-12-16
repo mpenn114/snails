@@ -9,6 +9,8 @@ export interface LabelBox {
   height: number;
   /** Distance from the camera; nearer labels win. */
   distance: number;
+  /** Higher priority is placed first (keeps its spot); ties go to the nearer label. */
+  priority?: number;
 }
 
 /** Placement decision for one label. */
@@ -32,12 +34,14 @@ function overlaps(a: LabelBox, y: number, b: Rect): boolean {
 }
 
 /**
- * Greedy label declutter: labels are processed nearest first; each is shifted up in steps of
+ * Greedy label declutter: labels are processed by priority, then nearest first; each is shifted up in steps of
  * its own height (at most `maxSteps`) until it clears all placed labels, else hidden.
  * Pure; output order follows the input order.
  */
-export function declutterLabels(boxes: readonly LabelBox[], maxSteps = 3): LabelPlacement[] {
-  const order = [...boxes].sort((a, b) => a.distance - b.distance);
+export function declutterLabels(boxes: readonly LabelBox[], maxSteps = 10): LabelPlacement[] {
+  const order = [...boxes].sort(
+    (a, b) => (b.priority ?? 0) - (a.priority ?? 0) || a.distance - b.distance,
+  );
   const placed: Rect[] = [];
   const out = new Map<string, LabelPlacement>();
   for (const box of order) {

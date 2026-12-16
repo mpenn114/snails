@@ -193,6 +193,25 @@ describe('SnailLayer', () => {
     );
   });
 
+  it('re-declutters at render time when the camera moves after update', () => {
+    const { layer } = makeLayer();
+    const cam = new THREE.PerspectiveCamera(50, 1.6, 0.1, 500);
+    // Stale pose at update time: far apart in screen space from here.
+    cam.position.set(30, 2, 0);
+    cam.lookAt(0, 2, 0);
+    layer.setCamera(cam);
+    const views = [
+      view('a', { position: { x: 0, y: 0, z: 0 } }),
+      view('b', { position: { x: 0.3, y: 0, z: 0.2 } }),
+    ];
+    layer.sync(views);
+    cam.position.set(0, 2, 8);
+    cam.lookAt(0, 2, 0);
+    layer.get('a')!.barGroup.updateMatrixWorld(true);
+    layer.get('b')!.barGroup.updateMatrixWorld(true);
+    expect(layer.get('a')!.labelLift + layer.get('b')!.labelLift).toBeGreaterThan(0);
+  });
+
   it('toggles shadow casting on existing meshes', () => {
     const { layer } = makeLayer();
     layer.sync([view('a')]);

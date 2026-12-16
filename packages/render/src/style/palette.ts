@@ -206,6 +206,6 @@ export const LOOK = {
   /** Wet-skin sheen colour (sky bounce) and strength per tier row. */
   skinSheenColor: 0xfff4dc,
   /** Contact shadow under each snail: colour, centre opacity. */
-  contactColor: 0x2a2018,
-  contactOpacity: 0.75,
+  contactColor: 0x140e08,
+  contactOpacity: 0.7,
 } as const;

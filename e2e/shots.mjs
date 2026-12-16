@@ -27,6 +27,12 @@ const PHONE_VIEWPORT = { width: 390, height: 844 };
 const GL_ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 const DISPLAY_SHOTS = [
   ['display-close', 'close', 'Display 1920x1080, High: close-up of one snail'],
+  [
+    'display-close-ground',
+    'close',
+    'Display, High: close-up from the landward side so the contact shadow and slope grounding read',
+    '&az=2.4&dist=2.8',
+  ],
   ['display-wide', 'wide', 'Display 1920x1080, High: wide overview of the island'],
   ['display-crater', 'crater', 'Display 1920x1080, High: fresh explosion crater'],
   [
@@ -134,7 +140,10 @@ async function researchShot(active) {
 /** Waits for the lobby's slot chip to show the auto-assigned team. */
 const untilTeam = (page, name, team) =>
   until(`${name} gets team ${team}`, async () =>
-    (await page.locator('.lobby .slot').textContent({ timeout: 500 }).catch(() => '')) === team
+    (await page
+      .locator('.lobby .slot')
+      .textContent({ timeout: 500 })
+      .catch(() => '')) === team
       ? true
       : null,
   );

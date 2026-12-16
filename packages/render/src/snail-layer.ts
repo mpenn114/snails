@@ -1,12 +1,8 @@
 import * as THREE from 'three';
 import type { SdfGrid, SimEvent } from '@snails/core';
 import type { FrameUpdater, RenderState } from './render-loop.js';
-import {
-  BAR_WIDTH,
-  SnailAssets,
-  canvasLabelFactory,
-  type LabelTextureFactory,
-} from './snail-assets.js';
+import { SnailAssets, canvasLabelFactory, type LabelTextureFactory } from './snail-assets.js';
+import { labelExtent, type LabelExtent } from './label-extent.js';
 import { declutterLabels, type LabelBox } from './label-declutter.js';
 import { hashShellSeed } from './snail/shell-geometry.js';
 import type { QualityTier } from './quality.js';
@@ -22,9 +18,9 @@ import { snailViewsFromSnapshot, type SnailView } from './snail-view.js';
 /** Camera distance (m) at which labels have their base size. */
 export const LABEL_REF_DISTANCE = 16;
 /** Largest label scale factor (caps size for very distant snails). */
-export const LABEL_MAX_SCALE = 5;
+export const LABEL_MAX_SCALE = 4.5;
 /** Smallest label scale factor (keeps close-up labels from vanishing). */
-export const LABEL_MIN_SCALE = 0.6;
+export const LABEL_MIN_SCALE = 0.45;
 
 /** Label scale giving a roughly constant on-screen size: proportional to distance (clamped). */
 export function labelScaleForDistance(distance: number): number {
@@ -195,7 +191,7 @@ export class SnailLayer {
       mesh.animate(dt, v);
       this.updateDebris(v, mesh, dt);
       this.faceCamera(mesh);
-      mesh.billboard = () => this.faceCamera(mesh);
+      mesh.billboard = () => this.renderBillboard(mesh);
     }
     for (const [id, mesh] of this.meshes) {
       if (seen.has(id)) continue;
@@ -207,6 +203,7 @@ export class SnailLayer {
     }
     this.debris.advance(dt);
     this.syncFlowers(views);
+    this.declutterDirty = true;
     this.declutter();
   }
 
@@ -257,6 +254,29 @@ export class SnailLayer {
     this.debris.spawnFragments(mesh.group.position, mesh.colour, n);
   }
 
+  private declutterDirty = true;
+  private camKey = '';
+
+  /**
+   * Render-time hook: the camera has its final pose here (it moves after `update`), so the first
+   * bar of a frame re-faces every label and re-runs the declutter when the camera or snails changed.
+   */
+  private renderBillboard(mesh: SnailMesh): void {
+    const cam = this.camera;
+    if (cam) {
+      cam.updateMatrixWorld(true);
+      const e = cam.matrixWorld.elements;
+      const key = `${e[12]!.toFixed(3)},${e[13]!.toFixed(3)},${e[14]!.toFixed(3)},${e[0]!.toFixed(4)},${e[2]!.toFixed(4)},${e[5]!.toFixed(4)}`;
+      if (this.declutterDirty || key !== this.camKey) {
+        this.camKey = key;
+        this.declutterDirty = false;
+        for (const m of this.meshes.values()) this.faceCamera(m);
+        this.declutter();
+      }
+    }
+    this.faceCamera(mesh);
+  }
+
   /** Orients the bar towards the camera and sizes labels for its current distance. */
   private faceCamera(mesh: SnailMesh): void {
     const cam = this.camera;
@@ -276,34 +296,53 @@ export class SnailLayer {
     if (!(cam instanceof THREE.PerspectiveCamera)) return;
     cam.updateMatrixWorld();
     const tanHalf = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
-    const boxes: LabelBox[] = [];
     const tmp = new THREE.Vector3();
+    const entries: { id: string; mesh: SnailMesh; box: LabelBox; compact: LabelBox }[] = [];
     for (const [id, mesh] of this.meshes) {
       mesh.setLabelLift(0);
       if (!mesh.barGroup.visible) continue;
-      const f = mesh.labelScale;
-      const tag = mesh.nameTag.visible;
       tmp.copy(mesh.group.position).y += mesh.barGroup.position.y;
       const d = cam.position.distanceTo(tmp);
       const ndc = tmp.project(cam);
       const unit = 1 / (d * tanHalf); // world metres -> NDC height
-      const wide = (tag ? 2.8 : BAR_WIDTH + 1.0) * f;
-      const high = (tag ? 1.2 : 0.5) * f;
-      boxes.push({
+      const make = (e: LabelExtent): LabelBox => ({
         id,
-        x: ndc.x,
-        y: ndc.y,
-        width: (wide * unit) / cam.aspect,
-        height: high * unit,
+        x: ndc.x + (e.cx * unit) / cam.aspect,
+        y: ndc.y + e.cy * unit,
+        width: (e.w * unit) / cam.aspect,
+        height: e.h * unit,
         distance: d,
+        priority: mesh.nameTag.visible ? 1 : 0,
+      });
+      const f = mesh.labelScale;
+      const compact = make(labelExtent(f, false));
+      entries.push({
+        id,
+        mesh,
+        compact,
+        box: mesh.nameTag.visible ? make(labelExtent(f, true)) : compact,
       });
     }
-    for (const p of declutterLabels(boxes)) {
-      const mesh = this.meshes.get(p.id)!;
-      const box = boxes.find((b) => b.id === p.id)!;
-      const steps = p.hidden ? 3 : Math.round(p.offsetY / box.height);
-      if (p.hidden) mesh.nameTag.visible = false;
-      mesh.setLabelLift(steps * box.height * box.distance * tanHalf);
+    // A name plate with no free slot falls back to a bar-only box (plate hidden) and we re-pack.
+    const dropped = new Set<string>();
+    let placements = declutterLabels(entries.map((e) => (dropped.has(e.id) ? e.compact : e.box)));
+    for (let pass = 0; pass < entries.length; pass++) {
+      const bad = placements.filter(
+        (p) =>
+          p.hidden &&
+          !dropped.has(p.id) &&
+          entries.find((e) => e.id === p.id)!.mesh.nameTag.visible,
+      );
+      if (bad.length === 0) break;
+      for (const p of bad) dropped.add(p.id);
+      placements = declutterLabels(entries.map((e) => (dropped.has(e.id) ? e.compact : e.box)));
+    }
+    for (const p of placements) {
+      const e = entries.find((x) => x.id === p.id)!;
+      if (dropped.has(p.id)) e.mesh.nameTag.visible = false;
+      const box = dropped.has(p.id) ? e.compact : e.box;
+      // Hidden bars (no slot at all) take the largest lift rather than vanishing.
+      e.mesh.setLabelLift(p.hidden ? 0 : p.offsetY * box.distance * tanHalf);
     }
   }
 
