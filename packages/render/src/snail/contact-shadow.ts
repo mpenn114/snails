@@ -2,14 +2,14 @@ import * as THREE from 'three';
 import { LOOK } from '../style/palette.js';
 
 /** Half extents (m) of the blob: the body footprint plus a little shell overhang. */
-export const CONTACT_HALF_LENGTH = 1.05;
-export const CONTACT_HALF_WIDTH = 0.68;
+export const CONTACT_HALF_LENGTH = 2.0;
+export const CONTACT_HALF_WIDTH = 1.45;
 
 /** Blob alpha at normalised radius `r` (0 centre .. 1 edge): dense core, soft long falloff. */
 export function contactAlpha(r: number): number {
   if (r >= 1) return 0;
   const k = 1 - r;
-  return k * k * (3 - 2 * k) * (0.55 + 0.45 * k);
+  return Math.min(1, k * k * (3 - 2 * k) * 1.5);
 }
 
 let texture: THREE.DataTexture | null = null;
@@ -35,7 +35,7 @@ function contactTexture(): THREE.DataTexture {
 export function createContactShadowGeometry(): THREE.BufferGeometry {
   const g = new THREE.PlaneGeometry(CONTACT_HALF_LENGTH * 2, CONTACT_HALF_WIDTH * 2);
   g.rotateX(-Math.PI / 2);
-  g.translate(-0.02, 0.12, 0);
+  g.translate(-0.05, 0.05, 0);
   return g;
 }
 
@@ -49,7 +49,7 @@ export function createContactShadowMaterial(): THREE.MeshBasicMaterial {
     depthWrite: false,
     fog: true,
     polygonOffset: true,
-    polygonOffsetFactor: -4,
-    polygonOffsetUnits: -4,
+    polygonOffsetFactor: -6,
+    polygonOffsetUnits: -6,
   });
 }

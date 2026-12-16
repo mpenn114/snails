@@ -54,6 +54,16 @@ export interface SnailRig {
   body: THREE.Mesh;
 }
 
+/** Name plate sprite size (m) at plate scale 1. */
+export const PLATE_W = 2.8;
+export const PLATE_H = 0.7;
+/** Half height of the bar stack incl. halo and pip (m at label scale 1). */
+export const LABEL_BAR_HALF_H = 0.3;
+/** Plate scale for a label scale: sub-linear below 1 so close-up plates do not dominate the frame. */
+export function plateScaleFor(factor: number): number {
+  return factor < 1 ? Math.pow(factor, 1.6) : factor;
+}
+
 /** Chunky snail with a patterned team-coloured shell, health bar and name tag. */
 export class SnailMesh {
   /** Root group, positioned at the snail. */
@@ -271,8 +281,10 @@ export class SnailMesh {
     this.labelFactor = factor;
     this.barGroup.scale.setScalar(factor);
     this.barGroup.position.y = LABEL_BASE_Y + 0.1 * factor + this.labelLiftM;
-    this.nameTag.scale.set(2.8 * factor, 0.7 * factor, 1);
-    this.nameTag.position.y = this.barGroup.position.y + 0.55 * factor;
+    const plate = plateScaleFor(factor);
+    this.nameTag.scale.set(PLATE_W * plate, PLATE_H * plate, 1);
+    this.nameTag.position.y =
+      this.barGroup.position.y + (LABEL_BAR_HALF_H + 0.05) * factor + (PLATE_H / 2) * plate;
   }
 
   /**

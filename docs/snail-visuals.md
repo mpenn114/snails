@@ -45,7 +45,7 @@ A team name tag floats above the active snail only; other snails rely on shells.
 - **Bar:** thick fill on a dark track inside a team-coloured frame. Fill colour steps green, amber, red at 50% and 25% health (length carries the value too).
 - **Team cue beyond hue:** a team shape pip (circle, square, triangle, diamond, star, hexagon by team slot) sits left of the bar in the team colour with a dark outline.
 - **Active snail:** a light halo behind its bar plus the name tag, a dark backing plate with a team-coloured edge and an outlined white name.
-- **Declutter:** label stacks are measured at their scaled size (`SnailLayer.declutter`) so nearer snails keep their slot and farther ones lift or lose the name tag.
+- **Declutter:** label boxes come from `label-extent.ts` and match the rendered pip + bar + frame + halo (and the name plate when shown), padded 6%. The active snail is placed first, then nearer snails; the rest lift in whole-box steps (up to 10) and a plate with no free slot is dropped and the bar re-packed. It runs at render time (first bar billboard of a frame), because the camera moves after `SnailLayer.update`. Name plates scale sub-linearly below label scale 1 (`plateScaleFor`, exponent 1.6) so close-ups stay balanced; label scale is clamped to 0.45..4.5. A bar with no free slot at all stays unlifted (no leader lines).
 
 ## Upgrade tiers
 
