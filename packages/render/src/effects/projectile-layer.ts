@@ -120,11 +120,11 @@ export class ProjectileLayer {
   private readonly geos = new Map<ProjectileLook, THREE.BufferGeometry>(
     LOOKS.map((l) => [l, buildLookGeometry(l)]),
   );
-  private readonly pebbleMat = createToonMaterial({
-    color: 0xffffff,
-    flat: true,
-    vertexColors: true,
-  });
+  /** Slightly emissive core so the shell stays readable against dark terrain and feeds the bloom. */
+  private readonly pebbleMat = Object.assign(
+    createToonMaterial({ color: 0xffffff, flat: true, vertexColors: true }),
+    { emissive: new THREE.Color(PALETTE.uiAccent).multiplyScalar(0.22) },
+  );
   private readonly outlineMat = new THREE.MeshBasicMaterial({
     color: PALETTE.uiInk,
     side: THREE.BackSide,

@@ -59,50 +59,57 @@ export function puffScale(t: number): number {
   return Math.min(1, c / 0.12 + 0.35) * (1 - easeInCubic(c));
 }
 
-/** Dust ring radius fraction (of its final radius) over normalised age. */
+/** Shockwave ring radius fraction (of its final radius) over normalised age: a hard fast burst. */
 export function ringScale(t: number): number {
-  return 0.25 + 0.75 * easeOutCubic(t);
+  return 0.2 + 0.8 * (1 - Math.pow(1 - clamp(t, 0, 1), 4));
 }
 
-/** Shockwave ring opacity over normalised age: quick fade-in then fade-out, peak 0.8. */
+/** Shockwave ring opacity over normalised age: instant, full, then a fast fade (peak 1). */
 export function ringOpacity(t: number): number {
   const c = clamp(t, 0, 1);
-  return 0.8 * Math.min(1, c / 0.1) * (1 - easeInCubic(c));
+  const f = 1 - c;
+  return Math.min(1, c / 0.03 + 0.5) * f * f;
 }
 
-/** Seconds the flash light/ball and the dust ring live. */
-export const FLASH_LIFE = 0.28;
+/** HDR multiplier on the ring colour so the post bloom catches it (over 1 = brighter than white). */
+export const RING_GAIN = 2.6;
 
-/** Flash ball opacity over normalised age (peak 0.9, fast fade; the white core feeds the bloom). */
+/** HDR multiplier on the flash ball colour at birth (decays with {@link flashOpacity}). */
+export const FLASH_GAIN = 4.5;
+
+/** Seconds the flash light and ball live (very short: a punch, not a glow). */
+export const FLASH_LIFE = 0.14;
+
+/** Flash ball opacity over normalised age (peak 1, fast fade; the HDR core feeds the bloom). */
 export function flashOpacity(t: number): number {
   const f = 1 - clamp(t, 0, 1);
-  return 0.9 * f * f * f;
+  return f * f;
 }
 
 /** Flash ball radius multiplier (of blast radius) over normalised age. */
 export function flashScale(t: number): number {
-  return 0.2 + 0.3 * easeOutCubic(t);
+  return 0.3 + 0.4 * easeOutCubic(t);
 }
 
 const [PAPER_R, PAPER_G, PAPER_B] = hexToRgb(PALETTE.uiPaper);
-const [GREY_R, GREY_G, GREY_B] = hexToRgb(PALETTE.rock);
 
 /**
- * Smoke ball colour (sRGB 0..1) over normalised age, written into `out[0..2]`: warm white
- * (`uiPaper`) cooling to a light neutral grey (half way to `rock`), never tan or dark.
+ * Smoke ball colour (sRGB 0..1) over normalised age, written into `out[0..2]`: starts a dim
+ * warm grey (darker than the fire beside it, so the fire reads against it) and sinks to a dark
+ * charcoal as it swells, then the alpha dissolves it.
  */
 export function smokeColour(t: number, out: Float32Array | number[]): void {
-  const m = 0.55 * easeOutCubic(clamp(t, 0, 1) / 0.8);
-  out[0] = (PAPER_R + (GREY_R - PAPER_R) * m) / 255;
-  out[1] = (PAPER_G + (GREY_G - PAPER_G) * m) / 255;
-  out[2] = (PAPER_B + (GREY_B - PAPER_B) * m) / 255;
+  const k = 0.5 - 0.3 * easeOutCubic(clamp(t, 0, 1) / 0.7);
+  out[0] = (PAPER_R / 255) * k;
+  out[1] = (PAPER_G / 255) * k * 0.97;
+  out[2] = (PAPER_B / 255) * k * 0.94;
 }
 
-/** Smoke puff opacity over normalised age: fades in fast, peaks soft (0.6), then dissolves. */
+/** Smoke puff opacity over normalised age: fades in fast, peaks (0.75), then dissolves. */
 export function smokeAlpha(t: number): number {
   const c = clamp(t, 0, 1);
   const f = 1 - c * c;
-  return 0.6 * Math.min(1, c / 0.08) * f * f;
+  return 0.75 * Math.min(1, c / 0.08) * f * f;
 }
 
 /** Trail wisp radius multiplier over normalised age: a small puff that swells as it drifts off. */
@@ -156,16 +163,18 @@ export function fireScale(t: number): number {
 }
 
 /**
- * Fire brightness ramp (multiplies the weapon's flame tint) written into `out[0..2]`: white hot
- * at birth, the tint through the body, then an ember-dark red-brown as it dies. Over life.
+ * Fire brightness ramp (multiplies the weapon's flame tint) written into `out[0..2]`, values may
+ * exceed 1 (HDR, for the bloom): white-hot at birth, the saturated tint through the body, then a
+ * dark ember red-brown as it dies. Over life.
  */
 export function fireColour(t: number, out: Float32Array | number[]): void {
   const c = clamp(t, 0, 1);
-  const hot = Math.max(0, 1 - c / 0.2);
-  const k = 1.05 - 0.75 * c;
-  out[0] = Math.min(1, k + 0.3 * hot);
-  out[1] = Math.min(1, k * (1 - 0.35 * c) + 0.6 * hot);
-  out[2] = Math.min(1, k * (1 - 0.7 * c) + 0.8 * hot);
+  const hot = Math.max(0, 1 - c / 0.22);
+  const body = 1.15 * (1 - easeInCubic(c)) + 0.12;
+  const sat = 1 - 0.55 * c;
+  out[0] = body + 1.6 * hot;
+  out[1] = body * sat * (1 - 0.45 * c) + 1.5 * hot;
+  out[2] = body * sat * (1 - 0.85 * c) + 1.4 * hot;
 }
 
 /** Fire ball opacity over normalised age: instant, bright, then a fast fade (peak 0.95). */

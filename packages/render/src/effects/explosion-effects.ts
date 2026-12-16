@@ -4,7 +4,9 @@ import type { FrameUpdater } from '../render-loop.js';
 import { createToonMaterial } from '../style/materials.js';
 import { PALETTE } from '../style/palette.js';
 import {
+  FLASH_GAIN,
   FLASH_LIFE,
+  RING_GAIN,
   blastCounts,
   debrisScale,
   fireAlpha,
@@ -59,8 +61,12 @@ const SMOKE: ChunkPhysics = { gravity: -0.9, drag: 1.8, restitution: 0 };
 const FIRE: ChunkPhysics = { gravity: -1.6, drag: 2.4, restitution: 0 };
 const DEBRIS: ChunkPhysics = { gravity: 14, drag: 0.15, restitution: 0.45 };
 const SPARKS: ParticlePhysics = { gravity: 9, drag: 0.8 };
-/** Seconds the dust ring (and so the slot) lives; the flash ball and light end at FLASH_LIFE. */
-const RING_LIFE = 0.55;
+/** Seconds of velocity a spark's streak trails behind it. */
+const STREAK_TIME = 0.05;
+/** HDR brightness of sparks. */
+const SPARK_GAIN = 3;
+/** Seconds the shockwave ring (and so the slot) lives; the flash ball and light end at FLASH_LIFE. */
+const RING_LIFE = 0.38;
 
 /** One reusable flash: optional light, flash ball and dust ring. */
 interface FlashSlot {
@@ -74,7 +80,8 @@ interface FlashSlot {
   cool: THREE.Color;
 }
 
-const flashHot = new THREE.Color(PALETTE.uiPaper);
+const flashHot = new THREE.Color(0xffffff);
+const white = new THREE.Color(0xffffff);
 const flameTint = new THREE.Color();
 
 /** Additive spark pool backed by one THREE.Points. */
@@ -85,6 +92,12 @@ class SparkPool {
   private readonly material: THREE.PointsMaterial;
   private readonly posAttr: THREE.BufferAttribute;
   private readonly colAttr: THREE.BufferAttribute;
+  /** Streak segments (tail to head) drawn behind each spark, from the same data. */
+  readonly streaks: THREE.LineSegments;
+  private readonly streakGeo = new THREE.BufferGeometry();
+  private readonly streakMat: THREE.LineBasicMaterial;
+  private readonly streakPos: THREE.BufferAttribute;
+  private readonly streakCol: THREE.BufferAttribute;
 
   constructor(capacity: number, map: THREE.Texture) {
     this.data = createParticleData(capacity);
@@ -103,10 +116,42 @@ class SparkPool {
     });
     this.points = new THREE.Points(this.geometry, this.material);
     this.points.frustumCulled = false;
+    this.streakPos = new THREE.BufferAttribute(new Float32Array(capacity * 6), 3);
+    this.streakCol = new THREE.BufferAttribute(new Float32Array(capacity * 6), 3);
+    this.streakPos.setUsage(THREE.DynamicDrawUsage);
+    this.streakCol.setUsage(THREE.DynamicDrawUsage);
+    this.streakGeo.setAttribute('position', this.streakPos);
+    this.streakGeo.setAttribute('color', this.streakCol);
+    this.streakMat = new THREE.LineBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.streaks = new THREE.LineSegments(this.streakGeo, this.streakMat);
+    this.streaks.frustumCulled = false;
   }
 
   advance(dt: number): void {
     stepParticles(this.data, dt, SPARKS);
+    const d = this.data;
+    const sp = this.streakPos.array as Float32Array;
+    const sc = this.streakCol.array as Float32Array;
+    for (let i = 0; i < d.capacity; i++) {
+      const k = i * 3;
+      const o = i * 6;
+      const live = (d.lifetimes[i] ?? 0) > 0;
+      for (let a = 0; a < 3; a++) {
+        const p = d.positions[k + a] ?? 0;
+        sp[o + a] = p;
+        sp[o + 3 + a] = live ? p - (d.velocities[k + a] ?? 0) * STREAK_TIME : p;
+        const c = d.colours[k + a] ?? 0;
+        sc[o + a] = c;
+        sc[o + 3 + a] = c * 0.15;
+      }
+    }
+    this.streakPos.needsUpdate = true;
+    this.streakCol.needsUpdate = true;
     this.posAttr.needsUpdate = true;
     this.colAttr.needsUpdate = true;
   }
@@ -114,7 +159,10 @@ class SparkPool {
   dispose(): void {
     this.geometry.dispose();
     this.material.dispose();
+    this.streakGeo.dispose();
+    this.streakMat.dispose();
     this.points.removeFromParent();
+    this.streaks.removeFromParent();
   }
 }
 
@@ -135,7 +183,7 @@ export class ExplosionEffects {
   private readonly ballGeo = new THREE.IcosahedronGeometry(1, 1);
   private readonly cubeGeo = new THREE.BoxGeometry(1, 1, 1);
   private readonly wedgeGeo = new THREE.TetrahedronGeometry(0.8);
-  private readonly ringGeo = new THREE.RingGeometry(0.86, 1, 32).rotateX(-Math.PI / 2);
+  private readonly ringGeo = new THREE.RingGeometry(0.9, 1, 64).rotateX(-Math.PI / 2);
   private readonly debrisMat = createToonMaterial({ color: 0xffffff, flat: true });
   private readonly quality: number;
   private readonly random: () => number;
@@ -175,6 +223,7 @@ export class ExplosionEffects {
       this.cubes.mesh,
       this.wedges.mesh,
       this.sparks.points,
+      this.sparks.streaks,
     );
     this.lights = Math.max(0, Math.floor(opts.maxLights ?? 4));
     const n = Math.max(1, this.lights);
@@ -353,10 +402,11 @@ export class ExplosionEffects {
         y: e.position.y + 0.2,
         z: e.position.z,
         count,
-        speedMin: radius * 1.5,
-        speedMax: radius * 3.5,
-        lifeMin: 0.3,
-        lifeMax: 0.6,
+        speedMin: radius * 2.5,
+        speedMax: radius * 5.5,
+        lifeMin: 0.25,
+        lifeMax: 0.55,
+        intensity: SPARK_GAIN,
         colour: prof.sparkColour,
         upBias: 0.5,
       },
@@ -366,15 +416,19 @@ export class ExplosionEffects {
 
   private makeSlot(withLight: boolean): FlashSlot {
     const ballMat = new THREE.MeshBasicMaterial({
-      color: PALETTE.uiPaper,
+      color: 0xffffff,
       transparent: true,
+      blending: THREE.AdditiveBlending,
       depthWrite: false,
+      toneMapped: false,
     });
     const ringMat = new THREE.MeshBasicMaterial({
-      color: PALETTE.haze,
+      color: 0xffffff,
       transparent: true,
+      blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
+      toneMapped: false,
     });
     const ball = new THREE.Mesh(this.ballGeo, ballMat);
     const ring = new THREE.Mesh(this.ringGeo, ringMat);
@@ -393,7 +447,10 @@ export class ExplosionEffects {
   private startSlot(s: FlashSlot, e: ExplosionEvent, radius: number): void {
     const prof = vfxFor(e.weaponId);
     s.cool.set(prof.flashColour);
-    (s.ring.material as THREE.MeshBasicMaterial).color.set(prof.ringColour);
+    (s.ring.material as THREE.MeshBasicMaterial).color
+      .set(prof.ringColour)
+      .lerp(white, 0.55)
+      .multiplyScalar(RING_GAIN);
     s.active = true;
     s.age = 0;
     s.radius = radius;
@@ -422,13 +479,13 @@ export class ExplosionEffects {
   private updateSlot(s: FlashSlot): void {
     const t = Math.min(1, s.age / FLASH_LIFE);
     const flashing = s.age < FLASH_LIFE;
-    if (s.light) s.light.intensity = flashing ? s.radius * 20 * (1 - t) * (1 - t) : 0;
+    if (s.light) s.light.intensity = flashing ? s.radius * 30 * (1 - t) * (1 - t) : 0;
     s.ball.visible = flashing;
     const size = s.radius * flashScale(t);
     s.ball.scale.set(size, size, size);
     const ballMat = s.ball.material as THREE.MeshBasicMaterial;
     ballMat.opacity = flashOpacity(t);
-    ballMat.color.lerpColors(flashHot, s.cool, t);
+    ballMat.color.lerpColors(flashHot, s.cool, Math.min(1, t * 1.5)).multiplyScalar(FLASH_GAIN);
     const u = s.age / RING_LIFE;
     const rs = ringRadius(s.radius) * ringScale(u);
     s.ring.scale.set(rs, 1, rs);

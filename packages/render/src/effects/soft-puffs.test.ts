@@ -41,7 +41,7 @@ describe('soft curves', () => {
   it('wisps and smoke fade in softly and end fully transparent', () => {
     for (const f of [wispAlpha, smokeAlpha]) {
       expect(f(0.1)).toBeGreaterThan(0.1);
-      expect(f(0.1)).toBeLessThan(0.7);
+      expect(f(0.1)).toBeLessThan(0.8);
       expect(f(1)).toBeCloseTo(0);
     }
     expect(wispScale(1)).toBeGreaterThan(wispScale(0));

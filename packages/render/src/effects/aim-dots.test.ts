@@ -44,10 +44,10 @@ describe('layoutDots', () => {
 });
 
 describe('pebble geometry', () => {
-  it('is a chunky low-poly mesh within the projectile budget', () => {
+  it('is a rounded low-poly mesh within the projectile budget', () => {
     const g = buildPebbleGeometry();
     expect(g.getAttribute('position').count / 3).toBe(PEBBLE_TRIANGLES);
-    expect(PEBBLE_TRIANGLES).toBeLessThanOrEqual(120);
+    expect(PEBBLE_TRIANGLES).toBeLessThanOrEqual(400);
     g.computeBoundingSphere();
     expect(g.boundingSphere?.radius).toBeGreaterThan(0.8);
     expect(g.boundingSphere?.radius).toBeLessThan(1.3);
@@ -55,7 +55,7 @@ describe('pebble geometry', () => {
   });
   it('jitter is deterministic and bounded', () => {
     expect(pebbleJitter(0.3, 0.4, 0.5)).toBe(pebbleJitter(0.3, 0.4, 0.5));
-    expect(Math.abs(pebbleJitter(1, 2, 3) - 1)).toBeLessThanOrEqual(0.14);
+    expect(Math.abs(pebbleJitter(1, 2, 3) - 1)).toBeLessThanOrEqual(0.05);
   });
 });
 

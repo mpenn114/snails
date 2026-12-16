@@ -8,6 +8,9 @@ import {
   emberScale,
   fireAlpha,
   fireColour,
+  FLASH_GAIN,
+  FLASH_LIFE,
+  RING_GAIN,
   fireCount,
   fireScale,
   flashOpacity,
@@ -53,6 +56,10 @@ describe('curves', () => {
     expect(puffScale(1)).toBeCloseTo(0);
     expect(puffScale(0.1)).toBeGreaterThan(0.5);
     expect(ringOpacity(1)).toBeCloseTo(0);
+    expect(ringOpacity(0.05)).toBeGreaterThan(0.7);
+    expect(RING_GAIN).toBeGreaterThan(1);
+    expect(FLASH_GAIN).toBeGreaterThan(1);
+    expect(FLASH_LIFE).toBeLessThan(0.2);
     expect(ringScale(1)).toBeCloseTo(1);
     expect(flashOpacity(0)).toBeLessThanOrEqual(1);
     expect(flashOpacity(1)).toBe(0);
@@ -62,11 +69,11 @@ describe('curves', () => {
     const b = [0, 0, 0];
     smokeColour(0, a);
     smokeColour(1, b);
-    expect(a[0]).toBeGreaterThan(0.9);
-    expect((b[0] ?? 1) + (b[1] ?? 1) + (b[2] ?? 1)).toBeLessThan((a[0] ?? 0) * 3 * 0.9);
+    expect(a[0]).toBeGreaterThan(0.35);
+    expect((b[0] ?? 1) + (b[1] ?? 1) + (b[2] ?? 1)).toBeLessThan((a[0] ?? 0) * 3 * 0.7);
     expect(Math.abs((b[0] ?? 0) - (b[2] ?? 0))).toBeLessThan(0.15);
     expect(smokeAlpha(0.1)).toBeGreaterThan(0.4);
-    expect(smokeAlpha(0.1)).toBeLessThan(0.7);
+    expect(smokeAlpha(0.1)).toBeLessThan(0.8);
     expect(smokeAlpha(0)).toBeCloseTo(0);
     expect(smokeAlpha(1)).toBeCloseTo(0);
   });
@@ -102,7 +109,7 @@ describe('fire and ember curves', () => {
     const b = [0, 0, 0];
     fireColour(0, a);
     fireColour(1, b);
-    expect(a[2]).toBeGreaterThan(0.8);
+    expect(a[2]).toBeGreaterThan(1);
     expect(b[0]).toBeGreaterThan((b[2] ?? 0) * 2);
     expect(b[0]).toBeLessThan(0.5);
     expect(fireAlpha(0.02)).toBeGreaterThan(0.3);

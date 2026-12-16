@@ -47,6 +47,8 @@ export interface BurstSpec {
   colour: number;
   /** Extra upward bias added to the outward direction (0 = isotropic). */
   upBias: number;
+  /** Brightness multiplier on the colour (over 1 is HDR, for the bloom). Default 1. */
+  intensity?: number;
 }
 
 /** Allocates an empty pool (all slots dead). */
@@ -74,9 +76,10 @@ export function aliveCount(data: ParticleData): number {
 
 /** Emits a burst, recycling the oldest slots in ring order. `random` returns [0,1). */
 export function spawnBurst(data: ParticleData, spec: BurstSpec, random: () => number): void {
-  const r = ((spec.colour >> 16) & 255) / 255;
-  const g = ((spec.colour >> 8) & 255) / 255;
-  const b = (spec.colour & 255) / 255;
+  const gain = spec.intensity ?? 1;
+  const r = (((spec.colour >> 16) & 255) / 255) * gain;
+  const g = (((spec.colour >> 8) & 255) / 255) * gain;
+  const b = ((spec.colour & 255) / 255) * gain;
   for (let n = 0; n < spec.count; n++) {
     const i = data.cursor;
     data.cursor = (data.cursor + 1) % data.capacity;

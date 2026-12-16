@@ -30,6 +30,18 @@ const DISPLAY_SHOTS = [
   ['display-wide', 'wide', 'Display 1920x1080, High: wide overview of the island'],
   ['display-crater', 'crater', 'Display 1920x1080, High: fresh explosion crater'],
   [
+    'display-crater-flash',
+    'crater',
+    'Display 1920x1080, High: explosion flash moment (about 0.05 s after the blast)',
+    '&fx=3',
+  ],
+  [
+    'display-crater-smoke',
+    'crater',
+    'Display 1920x1080, High: explosion smoke and embers (about 0.5 s after the blast)',
+    '&fx=30',
+  ],
+  [
     'display-flight',
     'flight',
     'Display 1920x1080, High: projectile mid-flight with its puff trail',
