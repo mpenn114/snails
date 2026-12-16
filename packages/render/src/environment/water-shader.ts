@@ -24,13 +24,14 @@ void main() {
  * Fragment shader. Depth (metres of water over the terrain, from the height texture) drives the
  * shallow-to-deep colour and the shoreline foam, so foam follows the terrain edge. Ripples are two
  * rotated, differently scaled and domain-warped layers so the pattern never visibly tiles; fresnel
- * blends in a sky tint. Defines: RIPPLES (one layer), TWO_LAYERS (second layer + glints).
+ * blends in a sky tint. Needs OES_standard_derivatives on WebGL1 (three enables it). Defines: RIPPLES (one layer), TWO_LAYERS (second layer + glints).
  */
 export const WATER_FRAG = /* glsl */ `
 uniform float uTime;
 uniform vec3 uShallow;
 uniform vec3 uDeep;
 uniform vec3 uSkyTop;
+uniform vec3 uSkyMid;
 uniform vec3 uSkyHorizon;
 uniform vec3 uFoam;
 uniform vec3 uSunDir; // towards the sun
@@ -93,7 +94,11 @@ void main() {
   if (uHasMap > 0.5) {
     float h = texture2D(uHeights, clamp(p * uInvSize, 0.0, 1.0)).r;
     vec2 beyond = max(abs(p - uHalf.xy) - uHalf.zw, 0.0);
-    depth = uLevel - h + length(beyond) * 0.5;
+    // Outside the map the clamped border texel is extrapolated, so a shallow border cell used to
+    // sweep the depth contour (foam ring/band) across open sea as dotted speckles. Blend to deep
+    // water within a couple of metres past the border instead.
+    float outside = length(beyond);
+    depth = mix(uLevel - h + outside * 0.5, 8.0, smoothstep(0.0, 2.0, outside));
     #if defined(RIPPLES)
     // Skip the map border (its texels are not real shore) and distant water.
     vec2 inner = max(abs(p - uHalf.xy) - (uHalf.zw - 3.0), 0.0);
@@ -119,7 +124,11 @@ void main() {
   float spec = dot(n, normalize(uSunDir + v));
   // Sparkles: tight lobe broken up by fast noise so the sun mirror point is a scatter of glints,
   // never a solid white patch; they fade with the fine ripples.
-  glint = step(0.9992, spec) * step(0.58, wnoise(p * 2.6, uTime * 1.7)) * fine;
+  // Anti-aliased (screen-space derivative width) and faded out well before the far ripple range:
+  // a hard step on a sub-pixel lobe aliased into a dotted white patch around the sun mirror point.
+  float aa = max(fwidth(spec), 1e-5);
+  float glintFade = 1.0 - smoothstep(25.0, 60.0, dist);
+  glint = smoothstep(0.9992 - aa, 0.9992 + aa, spec) * smoothstep(0.55, 0.61, wnoise(p * 2.6, uTime * 1.7)) * fine * glintFade * (1.0 - smoothstep(0.0005, 0.004, aa));
   #endif
   #endif
 
@@ -137,7 +146,12 @@ void main() {
   // Fresnel: grazing views reflect the sky (horizon colour low, zenith colour high).
   float fres = pow(1.0 - max(dot(n, v), 0.0), 5.0);
   vec3 rdir = reflect(-v, n);
-  vec3 sky = mix(uSkyHorizon, uSkyTop, smoothstep(0.0, 0.5, rdir.y));
+  // Vertical gradient (haze low, blue mid, zenith high) plus a soft cloud-like brightening.
+  float ry = max(rdir.y, 0.0);
+  vec3 sky = mix(uSkyHorizon, uSkyMid, smoothstep(0.0, 0.18, ry));
+  sky = mix(sky, uSkyTop, smoothstep(0.15, 0.7, ry));
+  float cloudy = smoothstep(0.55, 0.85, wnoise(rdir.xz / (ry + 0.25) * 1.3, uTime * 0.05));
+  sky = mix(sky, vec3(1.0), cloudy * 0.18 * smoothstep(0.02, 0.2, ry));
   // Sun side of the sky is warmer and brighter, so the reflection echoes the dome.
   float sunLobe = pow(max(dot(rdir, uSunDir), 0.0), 6.0);
   sky = mix(sky, uSunColor, sunLobe * 0.3);

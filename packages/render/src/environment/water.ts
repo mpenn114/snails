@@ -114,6 +114,7 @@ function createWaterMaterial(
       uShallow: { value: new THREE.Color(PALETTE.waterShallow) },
       uDeep: { value: new THREE.Color(PALETTE.waterDeep) },
       uSkyTop: { value: new THREE.Color(PALETTE.skyTop) },
+      uSkyMid: { value: new THREE.Color(PALETTE.skyMid) },
       uSkyHorizon: { value: new THREE.Color(PALETTE.skyHorizon) },
       uFoam: { value: new THREE.Color(PALETTE.waterFoam) },
       uSunDir: { value: defaultSunDirection() },
