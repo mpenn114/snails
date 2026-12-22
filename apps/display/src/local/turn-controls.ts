@@ -119,7 +119,7 @@ export function createTurnControls(deps: TurnDeps): TurnControls {
       if (!s.active) return;
       if (a === 'fire') charge.press();
       if (a === 'cancel') charge.cancel();
-      if (a === 'jump') deps.send({ type: 'jump' });
+      if (a === 'jump' || a === 'backflip') deps.send({ type: a });
       if (a === 'endTurn') deps.send({ type: 'endTurn' });
       syncMove(s, deps);
     },

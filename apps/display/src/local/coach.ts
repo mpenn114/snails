@@ -11,6 +11,9 @@ export interface Hint {
   body: string;
 }
 
+/** The part of the weapon hint that only makes sense with research on. */
+export const RESEARCH_TIP = ' <kbd>Tab</kbd> opens research.';
+
 /** The hints in the order a first turn needs them. */
 export const HINTS: readonly Hint[] = [
   {
@@ -31,7 +34,7 @@ export const HINTS: readonly Hint[] = [
   {
     id: 'weapon',
     title: 'Try another weapon',
-    body: '<kbd>1</kbd>&ndash;<kbd>9</kbd>, the wheel or the bumpers. <kbd>Tab</kbd> opens research.',
+    body: '<kbd>1</kbd>&ndash;<kbd>9</kbd>, the wheel or the bumpers.' + RESEARCH_TIP,
   },
 ];
 
@@ -39,7 +42,14 @@ export const HINTS: readonly Hint[] = [
 export function deedOf(a: Action): Deed | null {
   if (a === 'aimUp' || a === 'aimDown') return 'aim';
   if (a === 'fire') return 'fire';
-  if (a === 'forward' || a === 'back' || a === 'turnLeft' || a === 'turnRight' || a === 'jump')
+  if (
+    a === 'forward' ||
+    a === 'back' ||
+    a === 'turnLeft' ||
+    a === 'turnRight' ||
+    a === 'jump' ||
+    a === 'backflip'
+  )
     return 'move';
   if (a === 'weaponNext' || a === 'weaponPrev' || a.startsWith('slot')) return 'weapon';
   return null;

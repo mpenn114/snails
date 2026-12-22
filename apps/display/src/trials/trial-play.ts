@@ -52,6 +52,7 @@ export class TrialPlay {
     if (m.type === 'matchStarted') {
       // A restart: clear the last verdict.
       this.decided = false;
+      document.body.classList.remove('trial-over');
       this.over.style.display = 'none';
       this.track.innerHTML = trackerHtml(this.deps.def, null);
     }
@@ -69,6 +70,7 @@ export class TrialPlay {
       this.over.innerHTML = resultHtml(this.deps.def, state, this.deps.hasNext);
       this.over.hidden = false;
       this.over.style.display = '';
+      document.body.classList.add('trial-over');
       this.over.querySelector<HTMLElement>('button')?.focus();
       const stop = bindPads({
         press: (a) => {
@@ -112,6 +114,7 @@ export class TrialPlay {
 
   destroy(): void {
     this.offs.forEach((off) => off());
+    document.body.classList.remove('trial-over');
     this.track.remove();
     this.over.remove();
     this.mark.remove();

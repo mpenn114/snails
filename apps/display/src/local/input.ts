@@ -111,7 +111,8 @@ function bindKeys(sink: InputSink): () => void {
 
 /** Polls every connected gamepad each frame and turns changes into press/release. */
 export function bindPads(sink: InputSink): () => void {
-  let held = new Set<Action>();
+  // Whatever is already down when binding belongs to the screen before this one.
+  let held: Set<Action> | null = null;
   let frame = 0;
   const poll = (): void => {
     const now = new Set<Action>();
@@ -123,8 +124,10 @@ export function bindPads(sink: InputSink): () => void {
       });
       for (const a of stickActions(pad.axes)) now.add(a);
     }
-    for (const a of now) if (!held.has(a)) sink.press(a);
-    for (const a of held) if (!now.has(a)) sink.release(a);
+    if (held) {
+      for (const a of now) if (!held.has(a)) sink.press(a);
+      for (const a of held) if (!now.has(a)) sink.release(a);
+    }
     held = now;
     frame = requestAnimationFrame(poll);
   };

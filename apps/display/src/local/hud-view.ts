@@ -27,6 +27,8 @@ export interface HudState {
   selected: string | null;
   angle: number;
   power: number | null;
+  /** Whether the research tree exists in this match. */
+  research?: boolean;
 }
 
 /** First visible weapon index so that the selected one is on screen. */
@@ -61,11 +63,19 @@ const KEYS = [
   ['Hold click / F', 'charge'],
   ['1-9 / wheel', 'weapon'],
   ['Space', 'jump'],
+  ['B', 'backflip'],
   ['Tab', 'research'],
   ['Esc', 'menu'],
 ];
 
-const keysHtml = KEYS.map(([k, v]) => `<span><kbd>${k}</kbd>${v}</span>`).join('');
+/** Keys that need a weapon. */
+const ARMED = new Set(['aim', 'charge', 'weapon']);
+
+const keysHtml = (research: boolean, armed: boolean): string =>
+  [...KEYS, ...(armed ? [] : [['X', 'end turn']])]
+    .filter(([, v]) => (research || v !== 'research') && (armed || !ARMED.has(v ?? '')))
+    .map(([k, v]) => `<span><kbd>${k}</kbd>${v}</span>`)
+    .join('');
 
 /** The control HUD markup. */
 export function hudMarkup(s: HudState): string {
@@ -74,11 +84,14 @@ export function hudMarkup(s: HudState): string {
   if (!s.mine) return status;
   const chosen = s.weapons.find((w) => w.weapon.id === s.selected)?.weapon;
   const power = Math.round((s.power ?? 0) * 100);
+  // Some trials are pure movement: no power bar, weapons or aim to show.
+  if (s.weapons.length === 0)
+    return `${status}<p class="lh-unarmed">No weapons this time: it is all crawling and hopping.</p><div class="lh-weapons"></div><div class="lh-keys">${keysHtml(false, false)}</div>`;
   const label =
     s.power === null
       ? `Hold to ${fireLabel(chosen).toLowerCase()} &mdash; ${esc(chosen?.name ?? '')}`
       : `${power}%`;
   return `${status}<div class="lh-row"><div class="lh-angle">${angleSvg(s.angle)}<span>${Math.round((s.angle * 180) / Math.PI)}&deg;</span></div>
     <div class="lh-mid"><div class="lh-power"><i style="width:${power}%"></i><span>${label}</span></div>
-    <div class="lh-weapons">${weaponsHtml(s)}</div></div></div><div class="lh-keys">${keysHtml}</div>`;
+    <div class="lh-weapons">${weaponsHtml(s)}</div></div></div><div class="lh-keys">${keysHtml(s.research !== false, true)}</div>`;
 }

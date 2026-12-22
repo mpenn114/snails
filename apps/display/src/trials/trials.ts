@@ -32,9 +32,11 @@ const weaponName = (id: string): string =>
   basePack.weapons?.find((w) => w.id === id)?.name ?? id.replace(/^base:/, '').replace(/-/g, ' ');
 
 const kit = (def: TrialDefinition): string =>
-  Object.entries(def.loadout)
-    .map(([id, n]) => `${weaponName(id)} \u00d7${n}`)
-    .join(', ');
+  Object.keys(def.loadout).length === 0
+    ? 'No weapons: crawl, hop and backflip'
+    : Object.entries(def.loadout)
+        .map(([id, n]) => `${weaponName(id)} \u00d7${n}`)
+        .join(', ');
 
 /** Today's challenge, built on demand (a few simulations); null if the content cannot make one. */
 function today(): TrialDefinition | null {

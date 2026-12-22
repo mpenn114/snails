@@ -3,7 +3,7 @@ import { weapons } from '@snails/content-base';
 import { defaultWeaponId, stockFor, weaponBlock, type InventoryView } from '@snails/protocol';
 import type { Action } from './bindings';
 import { safeStorage } from '../hud/preferences';
-import { createCoach, deedOf } from './coach';
+import { RESEARCH_TIP, createCoach, deedOf } from './coach';
 import { bindInput } from './input';
 import { createTurnControls } from './turn-controls';
 import { createOverlays, type Overlays } from './overlays';
@@ -248,6 +248,7 @@ class SoloMatch {
       selected: s.selected,
       angle: this.controls.angle,
       power: this.controls.power,
+      research: s.match.settings.research !== 'off',
     };
   }
 
@@ -268,7 +269,10 @@ class SoloMatch {
 
   /** The next first-time hint, only while the player can act on it. */
   private paintTip(acting: boolean): void {
-    const hint = acting && !this.overlays.open ? this.coach.current() : null;
+    const armed = usable(this.s).length > 0;
+    const next = acting && armed && !this.overlays.open ? this.coach.current() : null;
+    const off = this.s.match.settings.research === 'off';
+    const hint = next && off ? { ...next, body: next.body.replace(RESEARCH_TIP, '') } : next;
     this.tip.hidden = !hint;
     if (!hint || hint.id === this.tipFor) return;
     this.tipFor = hint.id;

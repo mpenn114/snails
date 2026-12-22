@@ -1,5 +1,7 @@
 import type { ClientMessage, ServerMessage } from '@snails/protocol';
 import type { MatchRenderer } from '@snails/render';
+import { bindPads } from '../local/input';
+import { moveFocus } from '../local/overlays';
 import { createDiorama } from './diorama';
 import type { LobbyScreen } from './lobby-view';
 import { MATCH_ACTION_EVENT, type MatchAction } from './match-actions';
@@ -31,6 +33,23 @@ export function actionMessage(action: MatchAction): ClientMessage {
     : { type: 'rematch', newMap: action === 'newMap' };
 }
 
+/** Lets a gamepad pick a button on the title screen (the other screens bind their own). */
+function bindTitlePad(root: HTMLElement): void {
+  bindPads({
+    press: (a) => {
+      const title = root.querySelector<HTMLElement>('.lobby');
+      const covered = root.querySelector('.s-screen:not([hidden])');
+      if (!title || title.hidden || covered || document.body.classList.contains('local-play'))
+        return;
+      if (a === 'turnRight' || a === 'aimDown' || a === 'back') moveFocus(title, 1);
+      else if (a === 'turnLeft' || a === 'aimUp' || a === 'forward') moveFocus(title, -1);
+      else if (a === 'jump') (document.activeElement as HTMLElement | null)?.click();
+    },
+    release: () => {},
+    drag: () => {},
+  });
+}
+
 /**
  * Everything around a match on the TV: the living title diorama, solo play on this computer and
  * the rematch hook. Wraps the connection's message handler, so mount it after the others.
@@ -39,6 +58,7 @@ export function mountFrontDoor(deps: FrontDoorDeps): void {
   const diorama = createDiorama({ renderer: deps.renderer, still: deps.still });
   const local = mountLocalPlay({ root: deps.root, wsUrl: deps.wsUrl });
   deps.lobby.onSolo(() => local.openSetup());
+  bindTitlePad(deps.root);
   const trials = mountTrials({
     root: deps.root,
     wsUrl: deps.wsUrl,

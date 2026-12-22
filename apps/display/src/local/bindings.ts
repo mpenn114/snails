@@ -7,6 +7,7 @@ export type Action =
   | 'aimUp'
   | 'aimDown'
   | 'jump'
+  | 'backflip'
   | 'fire'
   | 'cancel'
   | 'weaponNext'
@@ -33,6 +34,7 @@ export const KEY_BINDINGS: Readonly<Record<string, Action>> = {
   KeyE: 'weaponNext',
   Tab: 'research',
   KeyX: 'endTurn',
+  KeyB: 'backflip',
   Escape: 'menu',
   ...Object.fromEntries(
     Array.from({ length: 9 }, (_, i) => [`Digit${i + 1}`, `slot${i + 1}` as Action]),
@@ -47,6 +49,7 @@ export const PAD_BUTTONS: Readonly<Record<number, Action>> = {
   3: 'research',
   4: 'weaponPrev',
   5: 'weaponNext',
+  6: 'backflip',
   7: 'fire',
   8: 'endTurn',
   9: 'menu',
