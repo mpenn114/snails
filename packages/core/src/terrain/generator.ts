@@ -72,8 +72,9 @@ export function generateTerrain(
       const h = field.surface(x, z);
       for (let y = 0; y < ny; y++) {
         let v = y * cs - h;
-        if (field.add) v = Math.min(v, field.add(x, y, z, h));
-        if (field.carve) v = Math.max(v, field.carve(x, y, z, h));
+        // The clamp below makes these no-ops once saturated, so their cost is skipped.
+        if (field.add && v > -band) v = Math.min(v, field.add(x, y, z, h));
+        if (field.carve && v < band) v = Math.max(v, field.carve(x, y, z, h, v));
         const i = grid.index(x, y, z);
         grid.data[i] = Math.max(-band, Math.min(band, v));
         // Material is laid out from the pre-cave surface height so strata ignore caves.

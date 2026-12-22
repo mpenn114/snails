@@ -17,6 +17,19 @@ const BEDROCK_DEPTH = 5.5;
 const CLAY_PERIOD = 4;
 const CLAY_THICKNESS = 1.3;
 
+/** Last column's clay wobble, so a column costs one 2D noise lookup, not one per cell. */
+const column = { noise: null as ValueNoise | null, wx: NaN, wz: NaN, wobble: 0 };
+
+function wobbleAt(noise: ValueNoise, wx: number, wz: number): number {
+  if (column.noise !== noise || column.wx !== wx || column.wz !== wz) {
+    column.noise = noise;
+    column.wx = wx;
+    column.wz = wz;
+    column.wobble = noise.fbm2(wx * 0.07 + 31, wz * 0.07 - 17, 2) * 4;
+  }
+  return column.wobble;
+}
+
 /**
  * Deterministic material of one solid cell: sand on beaches, soil on top, wobbly clay layers
  * below, rock boulders and bedrock at depth. Pure function of the noise field (already seeded
@@ -37,9 +50,11 @@ export function materialForCell(
   const wz = z * cs;
   if (h < p.waterLevel + 1.2 && depth < 3.5) return MATERIAL_SAND;
   if (depth < TOPSOIL) return MATERIAL_SOIL;
-  const wobble = noise.fbm2(wx * 0.07 + 31, wz * 0.07 - 17, 2) * 4;
-  const boulder = noise.fbm3(wx * 0.16 + 5, yy * 0.2, wz * 0.16 - 9, 2);
-  if (depth > BEDROCK_DEPTH + wobble * 0.5 || (depth > 2 && boulder > 0.62)) return MATERIAL_ROCK;
+  const wobble = wobbleAt(noise, wx, wz);
+  if (depth > BEDROCK_DEPTH + wobble * 0.5) return MATERIAL_ROCK;
+  if (depth > 2 && noise.fbm3(wx * 0.16 + 5, yy * 0.2, wz * 0.16 - 9, 2) > 0.62) {
+    return MATERIAL_ROCK;
+  }
   const band = (((yy + wobble) % CLAY_PERIOD) + CLAY_PERIOD) % CLAY_PERIOD;
   return band < CLAY_THICKNESS ? MATERIAL_CLAY : MATERIAL_SOIL;
 }
