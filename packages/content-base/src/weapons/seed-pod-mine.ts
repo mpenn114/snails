@@ -19,10 +19,10 @@ export const seedPodMine = {
       turns: 6,
       effects: [
         { type: 'carve', radius: 1.2, power: 12 },
-        { type: 'damage', radius: 2, maxDamage: 30, knockback: 8, falloff: 'linear' },
+        { type: 'damage', radius: 2.5, maxDamage: 55, knockback: 13, falloff: 'linear' },
       ],
     },
   ],
-  aiHint: { radius: 2.5, maxDamage: 26, knockback: 6 },
+  aiHint: { radius: 2.5, maxDamage: 50, knockback: 10 },
   ammo: 1,
 } satisfies WeaponDefinition;

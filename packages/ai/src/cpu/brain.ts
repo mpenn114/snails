@@ -12,19 +12,33 @@ import type { ScoreWeights } from '../targeting/index.js';
 import { ThinkMeter } from './budget.js';
 import { DIFFICULTY_PROFILES, type DifficultyProfile } from './difficulty.js';
 import { planPostShotRetreat } from './retreat.js';
+import { shoveApproaches } from './shove.js';
 import { rerankByReply } from './lookahead.js';
 import { PERSONALITY_PROFILES, type PersonalityProfile } from './personalities.js';
 import type { CpuConfig, CpuOptions, PlannedCommand, TurnPlan } from './types.js';
-import { ATTACK_THRESHOLD, planWeaponShots, type ShotCandidate } from './weapon-plan.js';
+import {
+  ATTACK_THRESHOLD,
+  meleeCandidates,
+  planWeaponShots,
+  type ShotCandidate,
+} from './weapon-plan.js';
 
 /** Ticks between the aim command and the fire command (the aim "settles"). */
 const AIM_TO_FIRE_TICKS = 30;
+/** Pause between a hesitant CPU's aim changes, and how far off each one starts. */
+const DITHER_TICKS = 25;
+const DITHER_ANGLE = (7 * Math.PI) / 180;
+const DITHER_POWER = 0.06;
 /** Longest crawl (ticks) of a movement script. */
 const MOVE_TICKS = 90;
 /** Ticks simulated after a movement script so the snail finishes sliding or falling. */
 const SETTLE_TICKS = 45;
 /** Number of top shots the two-turn lookahead judges. */
 const LOOKAHEAD_COUNT = 2;
+/** Difficulties that try fewer movement scripts than this do not stalk a shove. */
+const MIN_SHOVE_CANDIDATES = 12;
+/** A shove must beat the best shot from here by this much to be worth the walk. */
+const SHOVE_MARGIN = 8;
 /** Preferred distance (m) to the nearest enemy when repositioning. */
 const IDEAL_RANGE = 14;
 /** Metres within which a crate pulls a greedy CPU's movement score. */
@@ -176,6 +190,8 @@ function choosePosition(
   };
   const roll = rng.next();
   const bestHere = here.shots[0]?.score ?? -Infinity;
+  const shove = diff.movementCandidates >= MIN_SHOVE_CANDIDATES && seekShove(here, teamId, opts);
+  if (shove) return shove;
   if (opts.meter.remaining() < diff.samples / 4 || opts.meter.expired()) return here;
   if (diff.movementCandidates <= 0 || bestHere >= ATTACK_THRESHOLD || roll >= diff.movementChance) {
     return here;
@@ -193,6 +209,28 @@ function choosePosition(
     : here;
 }
 
+/** Walks to a shove when that clearly beats every shot from here, else null. */
+function seekShove(here: Position, teamId: string, opts: Options): Position | null {
+  let best: Position | null = null;
+  let toBeat = Math.max(ATTACK_THRESHOLD, (here.shots[0]?.score ?? 0) + SHOVE_MARGIN);
+  for (const a of shoveApproaches(here.match, teamId, opts.meter)) {
+    const shooter = livingSnails(a.fork.sim.state).find(
+      (s) => s.id === a.fork.sim.state.turn.activeSnailId,
+    );
+    if (!shooter) continue;
+    const shots = meleeCandidates(a.fork, shooter, opts).sort((x, y) => y.value - x.value);
+    if ((shots[0]?.score ?? -Infinity) <= toBeat) continue;
+    toBeat = shots[0]!.score;
+    best = { match: a.fork, moves: a.moves, ticks: a.ticks, shots };
+  }
+  return best;
+}
+
+/** Standard normal sample cut off at two deviations: misses stay believable, never absurd. */
+function wobble(rng: Rng): number {
+  return Math.min(2, Math.max(-2, gauss(rng)));
+}
+
 /** Shot commands (aim then fire) for `cand` starting at `tick`, with aim noise per difficulty. */
 function shotCommands(
   snailId: string,
@@ -203,18 +241,27 @@ function shotCommands(
 ): PlannedCommand[] {
   let { angle, power, facing } = cand.aim;
   if (!cand.melee) {
-    angle += gauss(rng) * diff.aimNoise.angle;
-    facing += gauss(rng) * diff.aimNoise.angle;
-    power *= 1 + gauss(rng) * diff.aimNoise.power;
+    angle += wobble(rng) * diff.aimNoise.angle;
+    facing += wobble(rng) * diff.aimNoise.angle;
+    power *= 1 + wobble(rng) * diff.aimNoise.power;
   }
   power = Math.min(1, Math.max(0.02, power));
-  return [
-    { atTick: tick, command: { type: 'aim', snailId, angle, power, facing } },
-    {
-      atTick: tick + AIM_TO_FIRE_TICKS,
-      command: { type: 'fire', snailId, weaponId: cand.weaponId },
-    },
-  ];
+  const out: PlannedCommand[] = [];
+  const aim = (at: number, a: number, p: number): void => {
+    out.push({ atTick: at, command: { type: 'aim', snailId, angle: a, power: p, facing } });
+  };
+  // Second thoughts: the aim starts off and closes in on the chosen one.
+  let at = tick;
+  for (let i = diff.dithers; i > 0 && !cand.melee; i--, at += DITHER_TICKS) {
+    const side = i % 2 === 0 ? 1 : -1;
+    aim(at, angle + side * i * DITHER_ANGLE, Math.min(1, power * (1 - side * i * DITHER_POWER)));
+  }
+  aim(at, angle, power);
+  out.push({
+    atTick: at + AIM_TO_FIRE_TICKS,
+    command: { type: 'fire', snailId, weaponId: cand.weaponId },
+  });
+  return out;
 }
 
 /**
@@ -259,7 +306,9 @@ export function planTurnFor(
     const close = closingCommand(teamId, snail, profile, rng);
     return { ...endTurnPlan(pos.moves, pos.ticks, close), work: meter.used };
   }
-  const commands = [...pos.moves, ...shotCommands(snail.id, pick, pos.ticks, diff, rng)];
+  const walk = pos.moves.map((c) => ({ ...c, atTick: c.atTick + diff.hesitation }));
+  const start = pos.ticks + diff.hesitation;
+  const commands = [...walk, ...shotCommands(snail.id, pick, start, diff, rng)];
   const moves = planPostShotRetreat(match, teamId, commands, profile, rng, meter) ?? [];
   const retreat = retreatScript(moves, closingCommand(teamId, snail, profile, rng));
   return { commands, retreat, work: meter.used };

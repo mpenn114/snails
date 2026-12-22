@@ -16,6 +16,15 @@ describe('dailyTrial', () => {
     }
   });
 
+  it('varies what has to be done', () => {
+    const kinds = new Set<string>();
+    for (let day = 1; day <= 30; day++) {
+      const date = `2027-06-${String(day).padStart(2, '0')}`;
+      kinds.add(dailyTrial(date, registries).trial.objective.type);
+    }
+    expect([...kinds].sort()).toEqual(['destroy', 'drown', 'oneShot', 'reach']);
+  }, 60_000);
+
   it('differs between days and rejects nonsense', () => {
     const a = dailyTrial('2027-03-01', registries).trial;
     const b = dailyTrial('2027-03-02', registries).trial;

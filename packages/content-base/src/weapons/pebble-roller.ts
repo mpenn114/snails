@@ -15,7 +15,7 @@ export const pebbleRoller = {
   motion: { kind: 'bounce', restitution: 0.45, friction: 0.2, rollDrag: 0.35 },
   effects: [
     { type: 'carve', radius: 2.2, power: 25 },
-    { type: 'damage', radius: 2.5, maxDamage: 25, knockback: 8, falloff: 'linear' },
+    { type: 'damage', radius: 3, maxDamage: 45, knockback: 12, falloff: 'linear' },
   ],
-  ammo: 6,
+  ammo: 3,
 } satisfies WeaponDefinition;

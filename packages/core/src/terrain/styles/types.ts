@@ -44,6 +44,12 @@ export interface StyleField {
    */
   carve?(x: number, y: number, z: number, h: number, v: number): number;
   /**
+   * Optional shortcut for open sky: the height (m) above which {@link add} stays at least a clamp
+   * band away (4 cells) and {@link material} no longer changes with `y`. With the surface height
+   * it bounds the cells the generator has to evaluate one by one. Omit if neither is certain.
+   */
+  openAbove?(x: number, z: number): number;
+  /**
    * Optional material override for a solid cell; return `undefined` to use the default strata
    * (`materialForCell` with surface height `h`).
    */
