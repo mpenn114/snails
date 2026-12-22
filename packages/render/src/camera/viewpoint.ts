@@ -94,7 +94,7 @@ function coverage(eye: Point3, pose: CameraPose, q: ViewQuery): { open: number; 
       const hit = reach(eye, { x: d.x / l, y: d.y / l, z: d.z / l }, 30, q);
       total++;
       if (hit >= 30) open++;
-      else if (hit < pose.distance * 0.6) wall++;
+      else if (hit < Math.max(6, pose.distance * 0.6)) wall++;
     }
   }
   return { open: open / total, wall: wall / total };

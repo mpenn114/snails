@@ -104,6 +104,9 @@ const PLACEMENT_LIMITS: Partial<PoseLimits> = { minPitch: -0.5, minDistance: 0.4
 /** Nearest a directed shot comes to what it looks at, in metres. */
 const CLOSEST = 3;
 
+/** Fastest an eased directed shot changes each axis, per second (metres or radians). */
+const MAX_SPEED = { tx: 30, ty: 18, tz: 30, yaw: 2.2, pitch: 0.9, dist: 30 };
+
 type Axis = 'tx' | 'ty' | 'tz' | 'yaw' | 'pitch' | 'dist';
 const AXES: readonly Axis[] = ['tx', 'ty', 'tz', 'yaw', 'pitch', 'dist'];
 
@@ -421,7 +424,15 @@ export class CameraRig {
       return;
     }
     const t = this.smoothTime();
-    for (const a of AXES) dampStep(s[a], goal[a], t, clamp(dt, 0, 0.25));
+    const step = clamp(dt, 0, 0.25);
+    for (const a of AXES) {
+      const from = s[a].value;
+      dampStep(s[a], goal[a], t, step);
+      // Only a cut may move fast: an eased move never whips round or lunges.
+      if (this.directed === null || this.currentMode !== 'follow') continue;
+      const limit = MAX_SPEED[a] * step;
+      s[a].value = clamp(s[a].value, from - limit, from + limit);
+    }
   }
 
   private applyToCamera(): void {

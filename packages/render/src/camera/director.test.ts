@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { GameSnapshot, SimEvent } from '@snails/core';
 import { poseToPosition } from './camera-pose.js';
-import { Director } from './director.js';
-import type { ShotContext } from './director-shots.js';
+import { Director, type ViewContext } from './director.js';
 
-const ctx: ShotContext = { lens: { fov: 60, aspect: 16 / 9 }, currentYaw: 0 };
+const ctx: ViewContext = { lens: { fov: 60, aspect: 16 / 9 }, currentYaw: 0 };
 
 const snail = (id: string, x: number) => ({
   id,
@@ -120,7 +119,7 @@ describe('chase framing', () => {
     const d = new Director();
     run(d, snap(), 6);
     const { pose } = run(d, lob, 0.1);
-    expect(pose.distance).toBeLessThanOrEqual(40);
+    expect(pose.distance).toBeLessThanOrEqual(30);
     expect(pose.target.y).toBeLessThan(20);
   });
 });

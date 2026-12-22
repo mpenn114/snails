@@ -7,6 +7,8 @@ import type { SdfSampler } from './camera-occlusion.js';
 /** What the shot builders need to know about the frame. */
 export interface ShotContext {
   lens: Lens;
+  /** Sea level in metres. */
+  water: number;
   currentYaw: number;
   sdf?: SdfSampler | undefined;
 }
@@ -64,7 +66,7 @@ export function shoulderPose(s: Snail, offset: number): CameraPose {
     y: s.position.y + 1.3,
     z: s.position.z - Math.sin(s.facing) * 2.2,
   };
-  return { target: ahead, yaw: yawBehindFacing(s.facing) + offset, pitch: 0.27, distance: 6.5 };
+  return { target: ahead, yaw: yawBehindFacing(s.facing) + offset, pitch: 0.27, distance: 4.8 };
 }
 
 /** The higher overview that a turn intro swoops down from. */
@@ -105,7 +107,10 @@ export function pickSide(from: Point3, to: Point3, ctx: ShotContext): number {
   );
 }
 
-/** Frames the shooter, the predicted arc's apex and the likely landing zone. */
+/**
+ * The aiming shot: close behind the shooter and swung to one side, so the snail is large in the
+ * foreground and the landing area lies clear ahead of it.
+ */
 export function aimPose(
   shooter: Point3,
   path: readonly Point3[],
@@ -114,8 +119,17 @@ export function aimPose(
 ): CameraPose {
   const landing = path[path.length - 1] ?? shooter;
   const apex = path.reduce((a, p) => (p.y > a.y ? p : a), landing);
-  const points = [headOf(shooter, 1.6), headOf(shooter, -0.4), headOf(landing, 0.3), apex];
-  return axisPose(points, shooter, landing, side, ctx, { pitch: 0.24, min: 11, max: 58 });
+  const points = [headOf(shooter, 1.2), headOf(shooter, -0.3), headOf(landing, 0.3), apex];
+  const across = sideYaw(shooter, landing, side);
+  const behind = Math.atan2(shooter.z - landing.z, shooter.x - landing.x);
+  const swing = Math.atan2(Math.sin(behind - across), Math.cos(behind - across));
+  return fitPoints(points, {
+    yaw: across + swing * 0.65,
+    pitch: 0.34,
+    lens: ctx.lens,
+    minDistance: 6.5,
+    maxDistance: 26,
+  });
 }
 
 /** Where a shell in flight is likely to come down (gravity only; wind is ignored). */
@@ -139,7 +153,7 @@ export function predictLanding(
 }
 
 /** Furthest the chase pulls back, in metres. */
-const CHASE_MAX = 40;
+const CHASE_MAX = 30;
 
 /**
  * Keeps the shell, where it will land and the nearest target framed. A steep lob may not pull the
@@ -157,14 +171,17 @@ export function chasePose(
   const near = target && Math.hypot(target.x - landing.x, target.z - landing.z) < 14;
   const ground = near ? headOf(target, 0) : landing;
   const points = [shot, headOf(landing, 0.4), headOf(ground, 0.4)];
+  // A shell bound for the sea keeps the shooter's shore in frame: open water alone is dull.
+  const wet = !near && landing.y <= ctx.water + 0.1;
+  if (wet) points.push(headOf(axis.from, 0.4));
   const pose = axisPose(points, axis.from, axis.to, side, ctx, {
-    pitch: 0.24,
+    pitch: wet ? 0.18 : 0.24,
     min: 10,
     max: CHASE_MAX,
   });
   // At the limit the shell may brush the top of the frame, but the ground must not leave it.
   const tall = 2 * Math.tan((ctx.lens.fov * Math.PI) / 360) * pose.distance;
-  pose.target.y = Math.min(pose.target.y, ground.y + tall * 0.18);
+  pose.target.y = Math.min(pose.target.y, (wet ? axis.from.y : ground.y) + tall * 0.18);
   if (pose.distance >= CHASE_MAX) {
     pose.target.x = ground.x + (shot.x - ground.x) * 0.4;
     pose.target.z = ground.z + (shot.z - ground.z) * 0.4;
@@ -187,7 +204,9 @@ export function impactPose(
     { x: blast.x + r, y: blast.y, z: blast.z },
     ...victims.map((v) => headOf(v, 1.8)),
   ];
-  return fitPoints(points, { yaw, pitch: 0.3, lens: ctx.lens, minDistance: 11, maxDistance: 34 });
+  // A splash is watched low over the water, with the shore behind it.
+  const pitch = blast.y <= ctx.water + 0.5 ? 0.14 : 0.3;
+  return fitPoints(points, { yaw, pitch, lens: ctx.lens, minDistance: 8, maxDistance: 26 });
 }
 
 /** A wide shot of everything alive, turning slowly. */

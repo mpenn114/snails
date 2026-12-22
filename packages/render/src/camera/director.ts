@@ -19,6 +19,9 @@ export type ShotKind =
   | 'replay'
   | 'victory';
 
+/** The caller's view of the frame; the director adds the sea level from the snapshot. */
+export type ViewContext = Omit<ShotContext, 'water'>;
+
 /** What the director wants the camera to do this frame. */
 export interface DirectorFrame {
   kind: ShotKind;
@@ -194,8 +197,9 @@ export class Director {
   }
 
   /** Advances by `dt` seconds and returns the shot, or null when there is nothing to frame. */
-  update(dt: number, s: GameSnapshot | null, ctx: ShotContext): DirectorFrame | null {
+  update(dt: number, s: GameSnapshot | null, view: ViewContext): DirectorFrame | null {
     if (!s) return null;
+    const ctx: ShotContext = { ...view, water: s.terrain?.waterLevel ?? 0 };
     this.clock += dt;
     this.turnChange(s);
     this.tickHeld(dt, s);
@@ -203,7 +207,7 @@ export class Director {
     const shot = this.choose(s, ctx);
     if (!shot) return null;
     const [kind, pose] = shot;
-    keepAboveWater(pose, s.terrain?.waterLevel ?? 0);
+    keepAboveWater(pose, ctx.water);
     this.lastKind = kind;
     this.lastYaw = pose.yaw;
     const still = this.still;
@@ -344,8 +348,7 @@ export class Director {
       this.axis = { from, to: { ...to } };
     }
     const axis = this.axis ?? { from: p.position, to: ahead };
-    const water = s.terrain?.waterLevel ?? 0;
-    const landing = shots.predictLanding(p.position, p.velocity, water, ctx.sdf);
+    const landing = shots.predictLanding(p.position, p.velocity, ctx.water, ctx.sdf);
     return shots.chasePose(p.position, landing, target, axis, this.side, ctx);
   }
 
@@ -394,7 +397,8 @@ export class Director {
     if (!this.winners) return null;
     const winners = this.winners.flatMap((id) => {
       const f = shots.findSnail(s, id);
-      return f?.snail.alive ? [f.snail] : [];
+      // The ids are the living winners; a lagging snapshot's flags do not overrule them.
+      return f ? [f.snail] : [];
     });
     if (winners.length === 0) return shots.widePose(s, this.clock * 0.1, ctx, 0.3);
     const swing = this.still ? 0 : Math.sin(this.clock * 0.25) * 0.35;
