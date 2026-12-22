@@ -15,7 +15,7 @@ const MAX_WAIT = 6;
 const AT = { x: 0, y: -50, z: 0 };
 
 /** Stand-in items that make each lazily built layer create its materials. */
-function sampleLayers(terrain: THREE.Material): { group: THREE.Group; dispose: () => void } {
+function sampleLayers(): { group: THREE.Group; dispose: () => void } {
   const projectiles = new ProjectileLayer({ shadows: true });
   const shots = profiledWeapons().map(
     (weaponId, i) =>
@@ -46,19 +46,13 @@ function sampleLayers(terrain: THREE.Material): { group: THREE.Group; dispose: (
   ]);
   const crates = new CrateLayer();
   crates.sync([{ id: 'warm', defId: 'warm', position: AT, grounded: false }] as never);
-  const box = new THREE.BoxGeometry(0.1, 0.1, 0.1);
-  const sprite = new THREE.SpriteMaterial({ transparent: true, depthTest: false });
-  const ground = new THREE.Mesh(box, terrain);
-  ground.receiveShadow = true;
   const layers = [projectiles, areas, objects, scheduled, crates];
   const group = new THREE.Group();
-  group.add(...layers.map((l) => l.group), ground, new THREE.Sprite(sprite));
+  group.add(...layers.map((l) => l.group));
   return {
     group,
     dispose: () => {
       for (const l of layers) l.dispose();
-      box.dispose();
-      sprite.dispose();
     },
   };
 }
@@ -75,11 +69,7 @@ export interface Prewarm {
  * first shot stalls the screen. Rendering is held until the scene has been built (`isBuilt`) and
  * the programs are linked. The stand-in objects are kept (never shown) so their programs stay.
  */
-export function createPrewarm(
-  view: GameView,
-  terrain: THREE.Material,
-  isBuilt: () => boolean,
-): Prewarm {
+export function createPrewarm(view: GameView, isBuilt: () => boolean): Prewarm {
   let waited = 0;
   let started = false;
   let samples: ReturnType<typeof sampleLayers> | null = null;
@@ -99,7 +89,7 @@ export function createPrewarm(
       if (waited < MAX_WAIT && !(state && isBuilt())) return;
       started = true;
       if (!view.compile) return finish();
-      samples = sampleLayers(terrain);
+      samples = sampleLayers();
       void view.compile(samples.group).then(finish, finish);
     },
     dispose: () => {

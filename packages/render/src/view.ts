@@ -15,7 +15,12 @@ import {
   type RendererLike,
   type RenderStateSource,
 } from './render-loop.js';
-import { createPostController, type PostFactory } from './post/post-controller.js';
+import { compileFor } from './view-compile.js';
+import {
+  createPostController,
+  type PostController,
+  type PostFactory,
+} from './post/post-controller.js';
 import { createPostPipeline } from './post/post-pipeline.js';
 import { createEnvironment, type Environment } from './environment/environment.js';
 import type { MoodName } from './environment/mood.js';
@@ -118,36 +123,21 @@ function makeEnvironment(root: THREE.Group, deps: GameViewDeps): Environment {
   });
 }
 
-/** Longest the first frame waits for shaders, ms. */
-const COMPILE_TIMEOUT = 15000;
-
-/**
- * Compiles for the path frames actually take: with a post chain the scene is drawn into a float
- * target (linear, no tone mapping), which needs different programs than the canvas.
- */
-async function compileFor(
-  renderer: RendererLike,
-  offscreen: boolean,
+/** The two hooks the shader warm-up needs (see `prewarm.ts`). */
+function warmupControls(
+  deps: GameViewDeps,
+  loop: RenderLoop,
+  post: PostController,
   scene: THREE.Scene,
   camera: THREE.Camera,
-  extra: THREE.Object3D,
-): Promise<void> {
-  if (!renderer.compileAsync) return;
-  const target = offscreen
-    ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })
-    : null;
-  renderer.setRenderTarget?.(target);
-  // Both calls gather materials synchronously, so the target can be restored straight after.
-  const all = Promise.all([
-    renderer.compileAsync(scene, camera),
-    renderer.compileAsync(extra, camera, scene),
-  ]);
-  renderer.setRenderTarget?.(null);
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const limit = new Promise((resolve) => (timer = setTimeout(resolve, COMPILE_TIMEOUT)));
-  await Promise.race([all, limit]);
-  clearTimeout(timer);
-  target?.dispose();
+): Pick<GameView, 'holdRendering' | 'compile'> {
+  return {
+    holdRendering: (held) => loop.hold(held && deps.renderer.compileAsync !== undefined),
+    compile: async (extra) => {
+      const offscreen = await post.ready();
+      await compileFor(deps.renderer, offscreen, scene, camera, extra);
+    },
+  };
 }
 
 /** Builds scene, camera, lights and a started render loop from injected deps. */
@@ -171,6 +161,14 @@ export function createGameViewWith(deps: GameViewDeps): GameView {
   loop.start();
   const state = { tier: deps.tier, quality: q };
   const post = createPostController(deps, loop, scene, camera);
+  const switchTier = (tier: QualityTier): void => {
+    state.tier = tier;
+    state.quality = applyQuality(deps.renderer, tier, deps.devicePixelRatio);
+    post.apply(tier);
+    camera.far = 500 * state.quality.drawDistanceScale;
+    camera.updateProjectionMatrix();
+    fitFog(scene, camera);
+  };
   return {
     water: env.water,
     get postReady() {
@@ -183,19 +181,8 @@ export function createGameViewWith(deps: GameViewDeps): GameView {
       return state.quality;
     },
     setMood: (mood) => env.setMood(mood),
-    holdRendering: (held) => loop.hold(held && deps.renderer.compileAsync !== undefined),
-    compile: async (extra) => {
-      const offscreen = await post.ready();
-      await compileFor(deps.renderer, offscreen, scene, camera, extra);
-    },
-    setTier: (tier) => {
-      state.tier = tier;
-      state.quality = applyQuality(deps.renderer, tier, deps.devicePixelRatio);
-      post.apply(tier);
-      camera.far = 500 * state.quality.drawDistanceScale;
-      camera.updateProjectionMatrix();
-      fitFog(scene, camera);
-    },
+    ...warmupControls(deps, loop, post, scene, camera),
+    setTier: (tier) => switchTier(tier),
     scene,
     camera,
     roots,

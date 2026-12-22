@@ -39,8 +39,6 @@ export interface WeaponVfx {
   style: BurstStyle;
   /** Main colour of the fireball and clouds in styles that are not plain fire. */
   tint: number;
-  /** Smoke tint (multiplied into the white-to-grey smoke ramp). */
-  smokeTint: number;
   /** Smoke ball count multiplier. */
   smoke: number;
   /** How far smoke balls scatter from the centre (1 = default; high = many small blasts). */
@@ -61,13 +59,6 @@ export interface WeaponVfx {
   trail: TrailVfx;
 }
 
-/** Counts of each effect element for one explosion. */
-export interface VfxCounts {
-  smoke: number;
-  debris: number;
-  sparks: number;
-}
-
 const WHITE = 0xffffff;
 const SLIME = 0x9bdc3c;
 const SALT = 0xf4f8ff;
@@ -79,7 +70,6 @@ const FIRE = 0xff6a2a;
 export const DEFAULT_VFX: WeaponVfx = {
   style: 'fire',
   tint: 0xff7a14,
-  smokeTint: WHITE,
   smoke: 1,
   spread: 1,
   debrisColours: null,
@@ -167,7 +157,6 @@ const PROFILES = new Map<string, WeaponVfx>([
     vfx({
       style: 'slime',
       tint: 0x4fb012,
-      smokeTint: SLIME,
       smoke: 0.8,
       debrisColours: GOO,
       debris: 1.4,
@@ -195,7 +184,6 @@ const PROFILES = new Map<string, WeaponVfx>([
     'base:dew-bomb',
     vfx({
       style: 'water',
-      smokeTint: 0xe6f6ff,
       smoke: 1.2,
       debrisColours: SPLASH,
       debris: 1.5,
@@ -210,7 +198,6 @@ const PROFILES = new Map<string, WeaponVfx>([
     'base:spore-cloud',
     vfx({
       style: 'spore',
-      smokeTint: SPORE,
       smoke: 1.8,
       spread: 1.4,
       debrisColours: SPORES,
@@ -226,7 +213,6 @@ const PROFILES = new Map<string, WeaponVfx>([
     'base:beetle-barrage',
     vfx({
       style: 'beetle',
-      smokeTint: 0xcfd8c0,
       smoke: 1.6,
       spread: 2.2,
       debrisColours: BEETLE,
@@ -238,7 +224,6 @@ const PROFILES = new Map<string, WeaponVfx>([
   [
     'base:radula-missile',
     vfx({
-      smokeTint: 0xe0e0e0,
       smoke: 1.4,
       debris: 1.3,
       sparkColour: FIRE,
@@ -288,7 +273,6 @@ const PROFILES = new Map<string, WeaponVfx>([
     'base:snail-mail',
     vfx({
       style: 'paper',
-      smokeTint: PALETTE.uiPaper,
       smoke: 0.9,
       debrisColours: PAPER,
       debris: 1.6,
@@ -311,27 +295,4 @@ export function registerWeaponVfx(weaponId: string, profile: Partial<WeaponVfx>)
 /** Ids that have their own profile. */
 export function profiledWeapons(): string[] {
   return [...PROFILES.keys()];
-}
-
-/** Picks a colour from `u` in [0,1) by weight. */
-export function pickWeighted(colours: readonly WeightedColour[], u: number): number {
-  let total = 0;
-  for (const c of colours) total += c.weight;
-  let x = Math.min(Math.max(u, 0), 0.999999) * total;
-  for (const c of colours) {
-    if (x < c.weight) return c.colour;
-    x -= c.weight;
-  }
-  return colours[0]?.colour ?? WHITE;
-}
-
-/** Scales blast counts by a profile (rounded; a zero stays zero, other counts keep at least 1). */
-export function scaleCounts(base: VfxCounts, p: WeaponVfx): VfxCounts {
-  const f = (n: number, m: number): number =>
-    n === 0 || m === 0 ? 0 : Math.max(1, Math.round(n * m));
-  return {
-    smoke: f(base.smoke, p.smoke),
-    debris: f(base.debris, p.debris),
-    sparks: f(base.sparks, p.sparks),
-  };
 }

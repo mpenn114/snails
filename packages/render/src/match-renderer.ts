@@ -246,7 +246,7 @@ export class MatchRenderer {
       rig,
       wind,
       material,
-      prewarm: createPrewarm(view, material, () => terrain.idle && (props?.settled ?? true)),
+      prewarm: createPrewarm(view, () => terrain.idle && (props?.settled ?? true)),
       removers: [],
     };
     this.registerUpdaters(built);

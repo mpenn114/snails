@@ -104,6 +104,17 @@ function fitCamera(camera: THREE.PerspectiveCamera, width: number, height: numbe
   camera.updateProjectionMatrix();
 }
 
+/** Draws one frame through the post chain when there is one, unless drawing is held. */
+function draw(deps: RenderLoopDeps, post: PostSlot, held: boolean, dt: number): void {
+  if (held) return;
+  if (post.chain) post.chain.render(dt);
+  else deps.renderer.render(deps.scene, deps.camera);
+}
+
+function blankTimings(): LoopTimings {
+  return { updateMs: 0, renderMs: 0, avgUpdateMs: 0, avgRenderMs: 0 };
+}
+
 /** Holds the optional post chain of a loop and keeps it sized. */
 class PostSlot {
   chain: FrameRenderer | null = null;
@@ -135,16 +146,16 @@ class PostSlot {
 
 /** Creates a render loop; call start() to begin pulling frames. */
 export function createRenderLoop(deps: RenderLoopDeps): RenderLoop {
-  const { renderer, scene, camera, scheduler, now } = deps;
+  const { renderer, camera, scheduler, now } = deps;
   const updaters = new Set<FrameUpdater>();
   let source: RenderStateSource | null = deps.source ?? null;
   let handle: number | null = null;
   let last = 0;
-  let disposed = false;
-  let held = false;
-  const post = new PostSlot();
-  const timings: LoopTimings = { updateMs: 0, renderMs: 0, avgUpdateMs: 0, avgRenderMs: 0 };
-  renderer.setPixelRatio(deps.pixelRatio);
+  let disposed = false,
+    held = false;
+  const post = new PostSlot(),
+    timings = blankTimings();
+  renderer.setPixelRatio(deps.pixelRatio); // once; resizes keep it
   const frame = (): void => {
     handle = scheduler.request(frame);
     const t = now();
@@ -153,12 +164,8 @@ export function createRenderLoop(deps: RenderLoopDeps): RenderLoop {
     const state = source?.getState() ?? null;
     for (const u of updaters) u(dt, state);
     const t1 = now();
-    if (!held) {
-      if (post.chain) post.chain.render(dt);
-      else renderer.render(scene, camera);
-    }
-    const t2 = now();
-    recordTimings(timings, t1 - t, t2 - t1);
+    draw(deps, post, held, dt);
+    recordTimings(timings, t1 - t, now() - t1);
   };
   const stop = (): void => {
     if (handle !== null) scheduler.cancel(handle);
