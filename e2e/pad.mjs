@@ -49,7 +49,7 @@ try {
   await press(page, 0);
   await page.waitForSelector('.lh-weapons', { timeout: 180000 });
   step('match started from the pad');
-  await press(page, 7, 900);
+  await press(page, 2, 900);
   await until(
     'the pad shot is fired',
     () =>
@@ -58,7 +58,7 @@ try {
       ),
     60000,
   );
-  step('fired with the trigger');
+  step('fired with the pad button');
   await press(page, 9);
   await page.waitForSelector('.lh-modal', { timeout: 60000 });
   await focusOn(page, 'quit');

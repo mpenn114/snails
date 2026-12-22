@@ -86,6 +86,7 @@ class TrialsController implements Trials {
       },
       release: () => {},
       drag: () => {},
+      power: () => {},
     });
   }
 

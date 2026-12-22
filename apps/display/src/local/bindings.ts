@@ -9,6 +9,9 @@ export type Action =
   | 'jump'
   | 'backflip'
   | 'fire'
+  | 'shoot'
+  | 'powerUp'
+  | 'powerDown'
   | 'cancel'
   | 'weaponNext'
   | 'weaponPrev'
@@ -45,14 +48,15 @@ export const KEY_BINDINGS: Readonly<Record<string, Action>> = {
 export const PAD_BUTTONS: Readonly<Record<number, Action>> = {
   0: 'jump',
   1: 'cancel',
-  2: 'fire',
+  2: 'shoot',
   3: 'research',
   4: 'weaponPrev',
   5: 'weaponNext',
-  6: 'backflip',
-  7: 'fire',
+  6: 'powerDown',
+  7: 'powerUp',
   8: 'endTurn',
   9: 'menu',
+  11: 'backflip',
   12: 'aimUp',
   13: 'aimDown',
   14: 'turnLeft',
@@ -62,12 +66,12 @@ export const PAD_BUTTONS: Readonly<Record<number, Action>> = {
 /** Stick deflection ignored around the centre. */
 export const PAD_DEADZONE = 0.3;
 
-/** Actions held by the sticks: left stick crawls and turns, right stick aims. */
+/** Actions held by the sticks: left stick crawls and turns, right stick aims (both axes). */
 export function stickActions(axes: readonly number[]): Action[] {
-  const [lx = 0, ly = 0, , ry = 0] = axes;
+  const [lx = 0, ly = 0, rx = 0, ry = 0] = axes;
   const out: Action[] = [];
-  if (lx < -PAD_DEADZONE) out.push('turnLeft');
-  if (lx > PAD_DEADZONE) out.push('turnRight');
+  if (lx < -PAD_DEADZONE || rx < -PAD_DEADZONE) out.push('turnLeft');
+  if (lx > PAD_DEADZONE || rx > PAD_DEADZONE) out.push('turnRight');
   if (ly < -PAD_DEADZONE) out.push('forward');
   if (ly > PAD_DEADZONE) out.push('back');
   if (ry < -PAD_DEADZONE) out.push('aimUp');

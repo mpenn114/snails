@@ -4,73 +4,54 @@ import { KEY_BINDINGS, PAD_BUTTONS, stickActions, type Action } from './bindings
 export interface InputSink {
   press(a: Action): void;
   release(a: Action): void;
-  /** Mouse drag in CSS px (aim). */
+  /** Mouse movement in CSS px (aim). */
   drag(dx: number, dy: number): void;
+  /** Changes the set power by a fraction. */
+  power(delta: number): void;
   /** A gamepad or key was used (hides the mouse hints, not required). */
   activity?(): void;
 }
 
-/** Pointer travel (px) that turns a press into an aim drag. */
-export const DRAG_SLOP = 8;
-/** Holding the left button still this long starts charging the shot. */
-export const HOLD_MS = 180;
+/** Pointer travel (px) beyond which a press is a camera drag, not a click. */
+export const CLICK_SLOP = 8;
+/** Power change per wheel notch. */
+export const WHEEL_POWER = 0.04;
 
-/** Mouse: press and hold to charge (drag while charging to aim), drag to aim, wheel for weapons. */
+/** Mouse: move to aim (both axes), wheel sets power, left click fires. Dragging is the camera's. */
 function bindMouse(el: HTMLElement, sink: InputSink): () => void {
-  let start: { x: number; y: number; lastX: number; lastY: number; button: number } | null = null;
-  let timer: number | null = null;
-  let charging = false;
-  let dragging = false;
-  const clear = (): void => {
-    if (timer !== null) window.clearTimeout(timer);
-    timer = null;
-  };
-  const down = (e: PointerEvent): void => {
-    if (e.button === 2 && charging) {
-      charging = false;
-      return sink.press('cancel');
-    }
-    start = { x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, button: e.button };
-    dragging = e.button !== 0;
-    if (e.button === 0)
-      timer = window.setTimeout(() => {
-        charging = true;
-        sink.press('fire');
-      }, HOLD_MS);
-  };
+  let last: { x: number; y: number } | null = null;
+  let press: { x: number; y: number } | null = null;
   const move = (e: PointerEvent): void => {
-    if (!start) return;
-    if (!dragging && Math.hypot(e.clientX - start.x, e.clientY - start.y) > DRAG_SLOP) {
-      dragging = true;
-      if (!charging) clear();
-    }
-    if (dragging) sink.drag(e.clientX - start.lastX, e.clientY - start.lastY);
-    start.lastX = e.clientX;
-    start.lastY = e.clientY;
+    if (last && e.buttons === 0) sink.drag(e.clientX - last.x, e.clientY - last.y);
+    last = { x: e.clientX, y: e.clientY };
   };
-  const up = (): void => {
-    clear();
-    if (charging) sink.release('fire');
-    charging = false;
-    start = null;
+  const leave = (): void => void (last = null);
+  const down = (e: PointerEvent): void => {
+    press = e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
+  };
+  const up = (e: PointerEvent): void => {
+    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) <= CLICK_SLOP) {
+      sink.press('shoot');
+      sink.release('shoot');
+    }
+    press = null;
   };
   const wheel = (e: WheelEvent): void => {
     e.preventDefault();
-    const a: Action = e.deltaY > 0 ? 'weaponNext' : 'weaponPrev';
-    sink.press(a);
-    sink.release(a);
+    sink.power(e.deltaY > 0 ? -WHEEL_POWER : WHEEL_POWER);
   };
   const noMenu = (e: Event): void => e.preventDefault();
+  el.addEventListener('pointermove', move);
+  el.addEventListener('pointerleave', leave);
   el.addEventListener('pointerdown', down);
-  window.addEventListener('pointermove', move);
-  window.addEventListener('pointerup', up);
+  el.addEventListener('pointerup', up);
   el.addEventListener('wheel', wheel, { passive: false });
   el.addEventListener('contextmenu', noMenu);
   return () => {
-    clear();
+    el.removeEventListener('pointermove', move);
+    el.removeEventListener('pointerleave', leave);
     el.removeEventListener('pointerdown', down);
-    window.removeEventListener('pointermove', move);
-    window.removeEventListener('pointerup', up);
+    el.removeEventListener('pointerup', up);
     el.removeEventListener('wheel', wheel);
     el.removeEventListener('contextmenu', noMenu);
   };

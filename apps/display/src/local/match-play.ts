@@ -149,6 +149,10 @@ class SoloMatch {
           if (a === 'fire') this.coach.did('fire');
           this.controls.release(a);
         },
+        power: (delta) => {
+          this.coach.did('aim');
+          this.controls.adjust(delta);
+        },
         drag: (dx, dy) => {
           this.coach.did('aim');
           this.controls.drag(dx, dy);
@@ -270,6 +274,7 @@ class SoloMatch {
       selected: s.selected,
       angle: this.controls.angle,
       power: this.controls.power,
+      level: this.controls.level,
       research: s.match.settings.research !== 'off',
       picks: mine ? researchPicks(s, team?.id) : [],
     };

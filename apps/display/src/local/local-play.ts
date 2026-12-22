@@ -81,6 +81,7 @@ class LocalPlayController implements LocalPlay {
       },
       release: () => {},
       drag: () => {},
+      power: () => {},
     });
   }
 

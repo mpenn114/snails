@@ -50,6 +50,7 @@ function bindTitlePad(root: HTMLElement): void {
     },
     release: () => {},
     drag: () => {},
+    power: () => {},
   });
 }
 

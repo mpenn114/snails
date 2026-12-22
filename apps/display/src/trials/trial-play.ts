@@ -80,6 +80,7 @@ export class TrialPlay {
         },
         release: () => {},
         drag: () => {},
+        power: () => {},
       });
       this.offs.push(stop);
     }, 1400);
