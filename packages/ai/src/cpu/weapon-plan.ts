@@ -17,6 +17,7 @@ import {
   scoreImpact,
   type ScoreWeights,
 } from '../targeting/index.js';
+import { scoreStrike } from './strike.js';
 import type { ThinkMeter } from './budget.js';
 import type { PersonalityProfile } from './personalities.js';
 
@@ -49,6 +50,8 @@ export interface WeaponPlanOptions {
 export const ATTACK_THRESHOLD = 15;
 
 const MAX_WEAPONS = 4;
+/** Melee weapons this shoving are judged by playing them out (falls and puddles count). */
+const SHOVE_KNOCKBACK = 12;
 /** Generic preference used only to order weapons when the sample budget is too small for all. */
 const CATEGORY_ORDER: Readonly<Record<string, number>> = {
   projectile: 5,
@@ -149,11 +152,14 @@ function meleeCandidates(
         y: shooter.position.y,
         z: shooter.position.z + f.z * w.melee.reach,
       };
-      const raw = scoreImpact(state, shooter.teamId, w, at, opts.weights);
+      const shove = damageSpecs(w).some((d) => d.knockback >= SHOVE_KNOCKBACK);
+      const raw = shove
+        ? scoreStrike(match, shooter, w, facing, opts.weights)
+        : scoreImpact(state, shooter.teamId, w, at, opts.weights);
       // Melee never hurts the attacker, so undo the self-damage penalty scoreImpact applied.
       const s = {
         ...raw,
-        score: raw.score + raw.selfDamage * SELF_RISK * opts.weights.caution,
+        score: raw.score + (shove ? 0 : raw.selfDamage * SELF_RISK * opts.weights.caution),
         selfDamage: 0,
       };
       if (s.score <= 0) continue;

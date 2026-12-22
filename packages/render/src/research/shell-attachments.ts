@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { shellPatternForTeam } from '../snail/shell-pattern.js';
-import { TEAM_GLYPHS } from '../style/team-glyphs.js';
+import { GLYPH_OUTLINES, TEAM_GLYPHS, type GlyphPoint } from '../style/team-glyphs.js';
 
 /** How an attachment is laid out on the shell. */
 export interface AttachmentDef {
@@ -34,60 +34,10 @@ export function decalIndexForTeam(teamIndex: number): number {
   return shellPatternForTeam(teamIndex) % TEAM_GLYPHS.length;
 }
 
-type Pt = [number, number];
-
-const ngon = (n: number, rot: number): Pt[] =>
-  Array.from({ length: n }, (_, i): Pt => {
-    const a = rot + (i / n) * Math.PI * 2;
-    return [Math.cos(a), Math.sin(a)];
-  });
-
-const star = (): Pt[] =>
-  Array.from({ length: 10 }, (_, i): Pt => {
-    const a = Math.PI / 2 + (i / 10) * Math.PI * 2;
-    const r = i % 2 === 0 ? 1 : 0.42;
-    return [Math.cos(a) * r, Math.sin(a) * r];
-  });
-
-const plus = (t: number): Pt[] => [
-  [-t, 1],
-  [t, 1],
-  [t, t],
-  [1, t],
-  [1, -t],
-  [t, -t],
-  [t, -1],
-  [-t, -1],
-  [-t, -t],
-  [-1, -t],
-  [-1, t],
-  [-t, t],
-];
-
-const rotate45 = (pts: Pt[]): Pt[] =>
-  pts.map(([x, y]): Pt => [(x - y) * Math.SQRT1_2, (x + y) * Math.SQRT1_2]);
-
 /** Unit-size outline of a team's decal (index from {@link decalIndexForTeam}), matching its glyph. */
-export function decalOutline(index: number): Pt[] {
+export function decalOutline(index: number): GlyphPoint[] {
   const i = ((Math.trunc(index) % 8) + 8) % 8;
-  switch (i) {
-    case 0:
-      return ngon(3, Math.PI / 2);
-    case 1:
-      return ngon(4, Math.PI / 4);
-    case 2:
-      return ngon(4, 0);
-    case 3:
-      return star();
-    case 4:
-      return plus(0.34);
-    case 5:
-      return ngon(6, 0);
-    case 6:
-      return ngon(3, -Math.PI / 2);
-    default:
-      return rotate45(plus(0.3));
-  }
+  return [...GLYPH_OUTLINES[i]!];
 }
 
 const cache = new Map<string, THREE.BufferGeometry>();
@@ -146,10 +96,10 @@ export function attachmentGeometry(kind: AttachmentDef['kind']): THREE.BufferGeo
 }
 
 /** One Chaikin corner-cutting pass: softens sharp corners so the emblem reads as painted. */
-function rounded(pts: Pt[]): Pt[] {
-  const out: Pt[] = [];
+function rounded(pts: GlyphPoint[]): GlyphPoint[] {
+  const out: GlyphPoint[] = [];
   pts.forEach((a, i) => {
-    const b = pts[(i + 1) % pts.length] as Pt;
+    const b = pts[(i + 1) % pts.length] as GlyphPoint;
     out.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25]);
     out.push([a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
   });

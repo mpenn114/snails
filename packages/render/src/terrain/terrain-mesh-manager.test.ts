@@ -187,6 +187,7 @@ describe('TerrainMeshManager', () => {
       transport: t,
       maxInFlight: 1,
       initialMaxInFlight: 5,
+      now: () => 0, // frozen clock: the frame budget must not cut dispatch short on a busy machine
     });
     m.markAllDirty();
     m.update();
