@@ -18,6 +18,14 @@ export interface MoveCommand {
   /** Standing turn input -1..1 (see `MoveIntent.turn`); omitted means no turning. */
   turn?: number;
   jump?: boolean;
+  /** A high backwards hop; takes precedence over `jump`. */
+  backflip?: boolean;
+}
+
+/** Draw the active snail into its shell, ending its turn. */
+export interface ShellCommand {
+  type: 'shell';
+  snailId: string;
 }
 
 /**
@@ -72,6 +80,7 @@ export interface CancelResearchCommand {
 /** Any player intent fed into the simulation. Validation happens upstream (M1-21). */
 export type Command =
   | MoveCommand
+  | ShellCommand
   | AimCommand
   | FireCommand
   | EndTurnCommand

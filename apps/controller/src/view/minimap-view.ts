@@ -7,10 +7,37 @@ import {
   silhouetteRgba,
   windArrow,
 } from './minimap';
-import type { HeightGridLike, MinimapProjection } from './minimap';
+import type { HeightGridLike, MinimapDot, MinimapProjection } from './minimap';
 
 const SAMPLES = 64;
 const SIZE = 112;
+
+/** Draws one marker; each kind has its own shape so colour is not the only cue. */
+function drawMarker(ctx: CanvasRenderingContext2D, d: MinimapDot): void {
+  const { x, y } = d;
+  ctx.fillStyle = d.colour;
+  ctx.strokeStyle = '#2b2438';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  if (d.kind === 'crate') ctx.rect(x - 3.5, y - 3.5, 7, 7);
+  else if (d.kind === 'barrel') {
+    ctx.moveTo(x, y - 4.5);
+    ctx.lineTo(x + 4.5, y + 3.5);
+    ctx.lineTo(x - 4.5, y + 3.5);
+    ctx.closePath();
+  } else if (d.kind === 'mushroom') ctx.arc(x, y + 1.5, 4.5, Math.PI, Math.PI * 2);
+  else ctx.arc(x, y, d.kind === 'projectile' ? 2 : d.active ? 5 : 3.5, 0, Math.PI * 2);
+  if (d.kind === 'mushroom') ctx.closePath();
+  ctx.fill();
+  if (d.kind === 'snail' && d.active) {
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  } else if (d.kind !== 'snail' && d.kind !== 'projectile') {
+    if (d.kind === 'mine') ctx.strokeStyle = '#ff5a4a';
+    ctx.stroke();
+  }
+}
 
 /** Minimap options. */
 export interface MinimapOptions {
@@ -90,17 +117,7 @@ export class MinimapView {
       (this.grid.nz - 1) * this.grid.cellSize,
     );
     ctx.drawImage(this.terrain, a.x, a.y, b.x - a.x, b.y - a.y);
-    for (const d of minimapDots(snapshot, this.proj)) {
-      ctx.fillStyle = d.colour;
-      ctx.beginPath();
-      ctx.arc(d.x, d.y, d.kind === 'projectile' ? 2 : d.active ? 5 : 3.5, 0, Math.PI * 2);
-      ctx.fill();
-      if (d.active) {
-        ctx.strokeStyle = '#fff';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
-    }
+    for (const d of minimapDots(snapshot, this.proj)) drawMarker(ctx, d);
     this.drawWind(ctx, snapshot.wind);
   }
 

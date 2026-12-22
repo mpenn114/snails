@@ -7,6 +7,7 @@ import {
   type Snail,
   type Vec3,
   type WeaponDefinition,
+  shellDamageFactor,
 } from '@snails/core';
 import { damageSpecs, expectedDamage, type DamageContext } from './damage.js';
 import { DEFAULT_WEIGHTS, type ScoreWeights } from './weights.js';
@@ -86,7 +87,8 @@ export function scoreImpact(
   const r: ImpactScore = { score: 0, enemyDamage: 0, allyDamage: 0, selfDamage: 0, kills: 0 };
   const barrels = litBarrels(state, weapon, impact);
   for (const s of livingSnails(state)) {
-    const dmg = expectedDamage(state, weapon, impact, s, dctx) + barrelDamage(barrels, s);
+    const stance = shellDamageFactor(s, weapon.category === 'melee');
+    const dmg = expectedDamage(state, weapon, impact, s, dctx) * stance + barrelDamage(barrels, s);
     const wet = pushedIntoWater(state, weapon, impact, s);
     if (s.teamId === shooterTeamId) {
       const isSelf = s.id === shooterId;

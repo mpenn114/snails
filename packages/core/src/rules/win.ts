@@ -6,7 +6,13 @@ import type { GameState, MatchStatus, Team } from '../state/types.js';
  * when no team does, and `playing` otherwise.
  */
 export function evaluateMatch(state: GameState): MatchStatus {
-  const alive = state.teams.filter((t) => livingSnailsOfTeam(state, t.id).length > 0);
+  const anyone = state.teams.some((t) => livingSnailsOfTeam(state, t.id).length > 0);
+  // In King of the Hill a wiped-out team awaiting its hatchling is still in the match.
+  const alive = state.teams.filter(
+    (t) =>
+      livingSnailsOfTeam(state, t.id).length > 0 ||
+      (anyone && state.hill?.respawns?.[t.id] !== undefined),
+  );
   if (alive.length === 1) return { status: 'won', winnerTeamId: alive[0]!.id };
   if (alive.length === 0) return { status: 'draw', winnerTeamId: null };
   return { status: 'playing', winnerTeamId: null };

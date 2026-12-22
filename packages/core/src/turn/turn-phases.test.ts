@@ -37,9 +37,9 @@ const proj = { id: 'p' } as unknown as GameState['projectiles'][number];
 describe('turn phases', () => {
   it('runs the full cycle with timings', () => {
     const { state, run, emit, events } = setup();
-    run(1.5);
+    run(1);
     expect(state.turn.phase).toBe('intro');
-    run(0.5);
+    while (state.turn.phase === 'intro') run(DT);
     expect(state.turn.phase).toBe('action');
     run(10);
     expect(state.turn.timeRemaining).toBe(C.actionDuration - 10);
@@ -107,9 +107,9 @@ describe('turn phases', () => {
     expect(state.turn.phase).toBe('resolve');
     run(C.resolveDelay);
     expect(state.turn.phase).toBe('retreat');
-    // Ending early from retreat is a no-op (only action can end the turn early).
+    // Ending early from retreat cuts the window short.
     requestEndTurn(state, emit);
-    expect(state.turn.phase).toBe('retreat');
+    expect(state.turn.phase).toBe('settle');
   });
   it('requestEndTurn after a shot in the same action phase goes to retreat', () => {
     const { state, run, emit } = setup();

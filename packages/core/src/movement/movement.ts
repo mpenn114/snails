@@ -27,6 +27,9 @@ export const moveCommandHandler: CommandHandler<'move'> = (ctx, cmd) => {
     direction: cmd.direction,
     turn,
     jumpRequested: pending || cmd.jump === true,
+    ...(cmd.backflip === true || snail.moveIntent?.backflipRequested === true
+      ? { backflipRequested: true }
+      : {}),
   };
 };
 
@@ -99,6 +102,7 @@ function tryAirJump(ctx: SimContext, snail: Snail, config: MovementConfig): void
   const intent = snail.moveIntent;
   if (!intent?.jumpRequested) return;
   intent.jumpRequested = false;
+  delete intent.backflipRequested;
   const charges = Math.floor(teamStat(ctx.state, ctx.techs, snail.teamId, 'jumpCharges', 1));
   if ((snail.jumpsUsed ?? 1) >= charges) return;
   const cfg = techMovementConfig(ctx, snail, config);
@@ -107,8 +111,37 @@ function tryAirJump(ctx: SimContext, snail: Snail, config: MovementConfig): void
   ctx.emit({ type: 'snailJumped', snailId: snail.id, air: true });
 }
 
+/** A high hop backwards: fixed apex and reach, derived from gravity. */
+function startBackflip(ctx: SimContext, snail: Snail, cfg: MovementConfig): void {
+  const up = Math.sqrt(2 * cfg.gravity * cfg.backflipHeight);
+  const back = cfg.backflipDistance / ((2 * up) / cfg.gravity);
+  const f = facingVector(snail);
+  startAirborne(snail, { x: -f.x * back, y: up, z: -f.z * back });
+  snail.flipping = true;
+  ctx.emit({ type: 'snailJumped', snailId: snail.id, air: false, flip: true });
+}
+
+/** Counts down a backflip recovery, dropping any request made meanwhile. */
+function recovering(ctx: SimContext, snail: Snail): boolean {
+  if (snail.recovery === undefined) return false;
+  snail.recovery -= ctx.dt;
+  if (snail.recovery <= 0) delete snail.recovery;
+  if (snail.moveIntent) {
+    snail.moveIntent.jumpRequested = false;
+    delete snail.moveIntent.backflipRequested;
+  }
+  return true;
+}
+
 function stepGrounded(ctx: SimContext, snail: Snail, cfg: MovementConfig): void {
+  if (recovering(ctx, snail)) return;
   const intent = snail.moveIntent;
+  if (intent?.backflipRequested) {
+    delete intent.backflipRequested;
+    intent.jumpRequested = false;
+    startBackflip(ctx, snail, cfg);
+    return;
+  }
   if (intent?.turn) setFacing(snail, snail.facing + intent.turn * cfg.turnRate * ctx.dt);
   const dir = intent?.direction ?? 0;
   if (intent?.jumpRequested) {
@@ -180,6 +213,10 @@ function stepAirborne(ctx: SimContext, snail: Snail, cfg: MovementConfig): void 
   snail.grounded = true;
   delete snail.airborneFromY;
   delete snail.jumpsUsed;
+  if (snail.flipping) {
+    delete snail.flipping;
+    snail.recovery = cfg.backflipRecovery;
+  }
   const landing = {
     impactSpeed: Math.hypot(v.x, v.y, v.z),
     fallDistance: Math.max(0, fromY - hit.point.y),

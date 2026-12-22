@@ -31,6 +31,8 @@ export type IntentMessage = Extract<
     type:
       | 'move'
       | 'jump'
+      | 'backflip'
+      | 'shellRetreat'
       | 'aim'
       | 'steer'
       | 'selectWeapon'
@@ -83,6 +85,8 @@ const LOBBY_TYPES = new Set([
 const INTENT_TYPES = new Set([
   'move',
   'jump',
+  'backflip',
+  'shellRetreat',
   'aim',
   'steer',
   'selectWeapon',
