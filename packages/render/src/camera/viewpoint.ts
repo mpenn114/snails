@@ -94,7 +94,7 @@ function coverage(eye: Point3, pose: CameraPose, q: ViewQuery): { open: number; 
       const hit = reach(eye, { x: d.x / l, y: d.y / l, z: d.z / l }, 30, q);
       total++;
       if (hit >= 30) open++;
-      else if (hit < pose.distance * 0.6) wall++;
+      else if (hit < Math.max(6, pose.distance * 0.6)) wall++;
     }
   }
   return { open: open / total, wall: wall / total };
@@ -117,12 +117,13 @@ export function scoreView(pose: CameraPose, q: ViewQuery): number {
 }
 
 /** The offsets worth trying; `turn` bounds how far the yaw may swing. */
-export function candidates(turn: number): ViewOffset[] {
+export function candidates(turn: number, distance = 10): ViewOffset[] {
   const out: ViewOffset[] = [];
   for (const yaw of [0, -0.35, 0.35, -0.8, 0.8, -1.4, 1.4, Math.PI]) {
     if (Math.abs(yaw) > turn) continue;
     for (const pitch of [0, 0.16, 0.36]) out.push({ yaw, pitch, scale: 1 });
-    out.push({ yaw, pitch: 0.1, scale: 0.75 });
+    // Character close-ups are already as near as they should get.
+    if (distance > 5) out.push({ yaw, pitch: 0.1, scale: 0.75 });
   }
   return out;
 }
@@ -145,7 +146,7 @@ export function pickOffset(
   const value = (o: ViewOffset): number => scoreView(offsetPose(pose, o), q) - penalty(o);
   let best = current ?? NO_OFFSET;
   let bestScore = value(best) + (current ? HYSTERESIS : 0);
-  for (const o of candidates(turn)) {
+  for (const o of candidates(turn, pose.distance)) {
     const s = value(o);
     if (s > bestScore) [best, bestScore] = [o, s];
   }

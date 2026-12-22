@@ -7,10 +7,10 @@ import { TerrainRewind } from './terrain-rewind.js';
 import { HIT_STOP, KILL_STOP, TimeWarp } from './time-warp.js';
 
 /** Speed replays play at, and the sim's tick rate. */
-export const REPLAY_SPEED = 0.4;
+export const REPLAY_SPEED = 0.45;
 const TICK_RATE = 60;
 /** Real seconds after a shot lands before its replay starts. */
-export const REPLAY_DELAY = 3.2;
+export const REPLAY_DELAY = 1.3;
 /** Longest wait for the director and terrain before the replay is dropped. */
 const REPLAY_PATIENCE = 9;
 

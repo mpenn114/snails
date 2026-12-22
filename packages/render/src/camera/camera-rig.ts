@@ -101,6 +101,12 @@ const DEFAULT_LIMITS: PoseLimits = {
 /** Pose limits used for the final camera placement: loose enough for the close/eye views. */
 const PLACEMENT_LIMITS: Partial<PoseLimits> = { minPitch: -0.5, minDistance: 0.4 };
 
+/** Nearest a directed shot comes to what it looks at, in metres. */
+const CLOSEST = 3;
+
+/** Fastest an eased directed shot changes each axis, per second (metres or radians). */
+const MAX_SPEED = { tx: 30, ty: 18, tz: 30, yaw: 2.2, pitch: 0.9, dist: 30 };
+
 type Axis = 'tx' | 'ty' | 'tz' | 'yaw' | 'pitch' | 'dist';
 const AXES: readonly Axis[] = ['tx', 'ty', 'tz', 'yaw', 'pitch', 'dist'];
 
@@ -140,6 +146,8 @@ export class CameraRig {
   private readonly solver = new ViewSolver();
   private scenery: readonly Occluder[] = [];
   private shotKind = '';
+  /** Fraction of the frame covered at the bottom by interface; directed shots sit above it. */
+  bottomInset = 0;
   /** Blast shake; feed it with `addBlast`. Applied on top of the smoothed pose each frame. */
   readonly shake: CameraShake;
   private readonly shakeOut: ShakeOffset = { x: 0, y: 0, z: 0, roll: 0 };
@@ -322,11 +330,19 @@ export class CameraRig {
     const occlusion = this.opts.occlusion;
     let r = resolveOcclusion(pose, sdf, { ...occlusion, maxPitch: 0.85 });
     // In a pit the gentle angles end up in the wall: a steeper view beats a face full of soil.
-    if (r.pose.distance < pose.distance * 0.6) {
+    if (
+      r.pose.distance < pose.distance * 0.6 ||
+      r.pose.distance < Math.min(CLOSEST, pose.distance)
+    ) {
       const steep = resolveOcclusion(pose, sdf, { ...occlusion, maxPitch: 1.2, maxRaise: 1.2 });
       if (steep.pose.distance > r.pose.distance) r = steep;
     }
     this.enclosedFlag = r.enclosed;
+    // A snail pressed against the lens fills the screen and hides its own label.
+    r.pose.distance = Math.max(r.pose.distance, Math.min(CLOSEST, pose.distance));
+    // Framing shifts are taken from the final distance, so a pulled-in camera keeps them.
+    const tall = 2 * Math.tan(THREE.MathUtils.degToRad(this.baseFov) / 2) * r.pose.distance;
+    r.pose.target.y += (frame.headroom - this.bottomInset) * tall;
     return r.pose;
   }
 
@@ -408,7 +424,15 @@ export class CameraRig {
       return;
     }
     const t = this.smoothTime();
-    for (const a of AXES) dampStep(s[a], goal[a], t, clamp(dt, 0, 0.25));
+    const step = clamp(dt, 0, 0.25);
+    for (const a of AXES) {
+      const from = s[a].value;
+      dampStep(s[a], goal[a], t, step);
+      // Only a cut may move fast: an eased move never whips round or lunges.
+      if (this.directed === null || this.currentMode !== 'follow') continue;
+      const limit = MAX_SPEED[a] * step;
+      s[a].value = clamp(s[a].value, from - limit, from + limit);
+    }
   }
 
   private applyToCamera(): void {

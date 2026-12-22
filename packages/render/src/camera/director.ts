@@ -19,6 +19,9 @@ export type ShotKind =
   | 'replay'
   | 'victory';
 
+/** The caller's view of the frame; the director adds the sea level from the snapshot. */
+export type ViewContext = Omit<ShotContext, 'water'>;
+
 /** What the director wants the camera to do this frame. */
 export interface DirectorFrame {
   kind: ShotKind;
@@ -30,6 +33,8 @@ export interface DirectorFrame {
   /** Points that must be in view, and how far the viewpoint may swing to show them. */
   subjects: Point3[];
   turn: number;
+  /** Fraction of the frame height to look above the subject (room for a title). */
+  headroom: number;
 }
 
 /** Director tuning. */
@@ -116,12 +121,10 @@ export class Director {
     return this.lastKind;
   }
 
-  /** True while an impact, reaction or drowning is still being shown. */
+  /** True while a blast or a drowning is still being shown (a replay waits for these). */
   get busy(): boolean {
-    const k = this.held?.kind;
-    const holds = (x: string | undefined): boolean =>
-      x === 'impact' || x === 'reaction' || x === 'drown';
-    return holds(k) || this.queue.some((q) => holds(q.kind));
+    const holds = (x: string | undefined): boolean => x === 'impact' || x === 'drown';
+    return holds(this.held?.kind) || this.queue.some((q) => holds(q.kind));
   }
 
   /** The likely flight path of the current aim (null when nobody is aiming). */
@@ -194,8 +197,9 @@ export class Director {
   }
 
   /** Advances by `dt` seconds and returns the shot, or null when there is nothing to frame. */
-  update(dt: number, s: GameSnapshot | null, ctx: ShotContext): DirectorFrame | null {
+  update(dt: number, s: GameSnapshot | null, view: ViewContext): DirectorFrame | null {
     if (!s) return null;
+    const ctx: ShotContext = { ...view, water: s.terrain?.waterLevel ?? 0 };
     this.clock += dt;
     this.turnChange(s);
     this.tickHeld(dt, s);
@@ -203,7 +207,7 @@ export class Director {
     const shot = this.choose(s, ctx);
     if (!shot) return null;
     const [kind, pose] = shot;
-    keepAboveWater(pose, s.terrain?.waterLevel ?? 0);
+    keepAboveWater(pose, ctx.water);
     this.lastKind = kind;
     this.lastYaw = pose.yaw;
     const still = this.still;
@@ -211,7 +215,9 @@ export class Director {
     const cut =
       kind !== prev && (kind === 'reaction' || kind === 'victory' || (still && kind !== 'follow'));
     const subjects = this.subjects(kind, s);
-    return { kind, pose, cut, smooth: SMOOTH[kind], subjects, turn: TURN[kind] ?? 0 };
+    const headroom = kind === 'victory' ? 0.17 : 0;
+    const turn = TURN[kind] ?? 0;
+    return { kind, pose, cut, smooth: SMOOTH[kind], subjects, turn, headroom };
   }
 
   private replayShot(
@@ -264,6 +270,9 @@ export class Director {
     this.activeId = id;
     this.aimPath = null;
     this.axis = null;
+    // The next player is up: last turn's reaction would only be dead time under their banner.
+    this.queue = this.queue.filter((q) => q.kind !== 'reaction');
+    if (this.held?.kind === 'reaction') this.held = null;
     const found = shots.findSnail(s, id);
     this.turnStart = found ? { ...found.snail.position } : null;
     if (!found) return;
@@ -339,7 +348,8 @@ export class Director {
       this.axis = { from, to: { ...to } };
     }
     const axis = this.axis ?? { from: p.position, to: ahead };
-    return shots.chasePose(p.position, ahead, target, axis, this.side, ctx);
+    const landing = shots.predictLanding(p.position, p.velocity, ctx.water, ctx.sdf);
+    return shots.chasePose(p.position, landing, target, axis, this.side, ctx);
   }
 
   private heldPose(h: Held, s: GameSnapshot, ctx: ShotContext): CameraPose {
@@ -387,7 +397,8 @@ export class Director {
     if (!this.winners) return null;
     const winners = this.winners.flatMap((id) => {
       const f = shots.findSnail(s, id);
-      return f?.snail.alive ? [f.snail] : [];
+      // The ids are the living winners; a lagging snapshot's flags do not overrule them.
+      return f ? [f.snail] : [];
     });
     if (winners.length === 0) return shots.widePose(s, this.clock * 0.1, ctx, 0.3);
     const swing = this.still ? 0 : Math.sin(this.clock * 0.25) * 0.35;

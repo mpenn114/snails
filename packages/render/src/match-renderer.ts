@@ -81,10 +81,7 @@ export interface MatchRendererDeps {
   random?: () => number;
   /** Name-tag texture factory for snail labels (inject in Node). */
   labelFactory?: LabelTextureFactory;
-  /**
-   * URL prefix (ending in `/`) the scenery models are served from, e.g. `./models/`. Without it
-   * no props are drawn (tests, headless use).
-   */
+  /** URL prefix (ending `/`) of the scenery models; without it no props are drawn. */
   modelBaseUrl?: string;
   /** Model loader override (tests inject a fake; default fetches glTF with GLTFLoader). */
   modelLoader?: ModelLoader;
@@ -359,10 +356,7 @@ export class MatchRenderer {
     this.research.setLookup(lookup);
   }
 
-  /**
-   * Feeds the snapshot's public per-team research entries (shimmer flag, researched ids). Safe to
-   * call on every snapshot; absolute, so a late joiner shows the right shells without replay.
-   */
+  /** Feeds each team's public research (shimmer, ids); absolute, so late joiners match. */
   setResearchTeams(teams: readonly TeamResearchInput[] | undefined): void {
     this.research.setTeams(teams);
   }
@@ -396,11 +390,16 @@ export class MatchRenderer {
     this.built?.rig.director?.setAim(path);
   }
 
-  /** Cuts to the heroic victory shot of these snails. */
+  /** Cuts to the victory shot. */
   celebrate(snailIds: readonly string[]): void {
     this.built?.cinema.stop();
     this.built?.rig.setMode('follow');
     this.built?.rig.director?.celebrate(snailIds);
+  }
+
+  /** Share of the frame height a bottom bar covers; shots sit above it. */
+  setBottomInset(f: number): void {
+    if (this.built) this.built.rig.bottomInset = f;
   }
 
   /** Ends an instant replay early. */
@@ -429,10 +428,7 @@ export class MatchRenderer {
     }
   }
 
-  /**
-   * Hook for extra layers such as wind particles: `group` joins the effects root and `updater`
-   * runs every frame. Works before or after `init` (re-attached on re-init). Returns a remover.
-   */
+  /** Adds an extra layer (e.g. wind particles), before or after `init`; returns a remover. */
   addLayer(layer: ExtraLayer): () => void {
     this.extras.push(layer);
     if (this.built) this.attachExtra(this.built, layer);
