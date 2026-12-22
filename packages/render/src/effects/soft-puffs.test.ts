@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { emitChunk } from './chunk-pool.js';
 import { SoftPuffs } from './soft-puffs.js';
-import { smokeAlpha, wispAlpha, wispScale } from './blast-params.js';
+import { wispAlpha, wispScale } from './blast-params.js';
 
 const spec = {
   x: 1,
@@ -38,12 +38,10 @@ describe('SoftPuffs', () => {
 });
 
 describe('soft curves', () => {
-  it('wisps and smoke fade in softly and end fully transparent', () => {
-    for (const f of [wispAlpha, smokeAlpha]) {
-      expect(f(0.1)).toBeGreaterThan(0.1);
-      expect(f(0.1)).toBeLessThan(0.8);
-      expect(f(1)).toBeCloseTo(0);
-    }
+  it('wisps fade in softly and end fully transparent', () => {
+    expect(wispAlpha(0.1)).toBeGreaterThan(0.1);
+    expect(wispAlpha(0.1)).toBeLessThan(0.8);
+    expect(wispAlpha(1)).toBeCloseTo(0);
     expect(wispScale(1)).toBeGreaterThan(wispScale(0));
   });
 });

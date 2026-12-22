@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SdfGrid } from '@snails/core';
 import type { GameSnapshot, SimEvent, TerrainStyle } from '@snails/core';
+import { createPrewarm, type Prewarm } from './prewarm.js';
 import { createCinema, type Cinema, type CinemaOptions } from './camera/cinema.js';
 import type { CameraMode, CameraRig, CameraRigOptions } from './camera/camera-rig.js';
 import { collectOccluders } from './camera/occluders.js';
@@ -18,6 +19,7 @@ import {
   makeExplosions,
   makeProjectiles,
   makeProps,
+  scorchBlasts,
   makeSplashes,
   makeStrands,
   makeWind,
@@ -125,6 +127,7 @@ interface Built {
   wind: WindParticles;
   cinema: Cinema;
   material: TerrainMaterial;
+  prewarm: Prewarm;
   removers: (() => void)[];
 }
 
@@ -181,6 +184,10 @@ export class MatchRenderer {
   get terrainTexturesReady(): Promise<boolean> | null {
     return this.built?.material.texturesReady ?? null;
   }
+  /** Resolves once shaders are compiled and frames are being drawn (null before `init`). */
+  get prewarmed(): Promise<void> | null {
+    return this.built?.prewarm.ready ?? null;
+  }
   /** Camera rig, follow mode by default (null before `init`). */
   get cameraRig(): CameraRig | null {
     return this.built?.rig ?? null;
@@ -210,10 +217,9 @@ export class MatchRenderer {
     const items = makeItemLayers();
     const { areas, scheduled, crates, objects, hill } = items;
     const strands = makeStrands(q.particleScale, this.deps.random);
-    const explosions = makeExplosions(q.particleScale, q.maxDynamicLights, this.deps.random);
+    const explosions = makeExplosions(q, grid, mapStyle, this.deps.random);
     const loader = () => this.deps.modelLoader ?? (this.ownedLoader ??= createGltfModelLoader());
-    const base = this.deps.modelBaseUrl;
-    const props = makeProps(grid, waterLevel, q, mapStyle, base, loader);
+    const props = makeProps(grid, waterLevel, q, mapStyle, this.deps.modelBaseUrl, loader);
     view.roots.entities.add(snails.group, snails.debrisGroup, ...(props ? [props.group] : []));
     const splashes = makeSplashes(view, source, waterLevel, this.deps.random);
     const wind = makeWind(grid, q.particleScale, this.deps.random);
@@ -246,6 +252,7 @@ export class MatchRenderer {
       wind,
       cinema,
       material,
+      prewarm: createPrewarm(view, () => terrain.idle && (props?.settled ?? true)),
       removers: [],
     };
     this.registerUpdaters(built);
@@ -331,6 +338,7 @@ export class MatchRenderer {
     add(b.splashes.updater);
     add((dt) => b.material.scorch.advance(dt));
     add(b.wind.updater);
+    add(b.prewarm.updater);
     for (const e of this.extras) this.attachExtra(b, e);
   }
 
@@ -378,12 +386,9 @@ export class MatchRenderer {
     this.built?.snails.handleEvents(events);
     this.built?.unlock.handleEvents(events);
     this.shakeCamera(events);
-    const scorch = this.built?.material.scorch;
-    if (!scorch) return;
-    for (const e of events) {
-      if (e.type === 'explosion') scorch.add(e.position.x, e.position.y, e.position.z, e.radius);
-    }
-    this.built?.cinema.after(events);
+    if (!this.built) return;
+    scorchBlasts(this.built.material.scorch, events);
+    this.built.cinema.after(events);
   }
 
   /** Shows the likely flight path of the current aim to the camera director (null clears it). */
@@ -471,6 +476,7 @@ export class MatchRenderer {
     this.buffer.reset();
     if (!b) return;
     for (const r of b.removers) r();
+    b.prewarm.dispose();
     b.terrain.dispose();
     b.snails.dispose();
     b.props?.dispose();

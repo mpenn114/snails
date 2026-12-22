@@ -1,3 +1,5 @@
+import { TrialRun } from './trial-run.js';
+import type { TrialDefinition } from '@snails/core';
 import {
   isTerrainEvent,
   type MatchSettings,
@@ -36,6 +38,8 @@ export interface MatchRunnerOptions {
   cpuThinkMs?: number;
   /** How long the final state stays up (winner screen) before the room returns to the lobby. Default 30000 (rematch buttons end it sooner). */
   endHoldMs?: number;
+  /** Play this solo trial instead of a versus match. */
+  trial?: TrialDefinition;
 }
 
 /**
@@ -152,6 +156,7 @@ export class MatchRunner implements ActiveMatch {
   private readonly teamPlayers = new Map<string, string[]>();
   private readonly now: () => number;
   private readonly fans: Social;
+  private readonly trial: TrialRun | null;
 
   constructor(
     private readonly room: Room,
@@ -165,12 +170,17 @@ export class MatchRunner implements ActiveMatch {
       (msg) => this.broadcast(msg),
       this.now,
     );
-    const cpus = room.cpuTeams;
-    const teams = buildTeams(members, cpus);
+    const def = opts.trial;
+    this.trial = def ? new TrialRun(def, (s) => this.broadcast(s)) : null;
+    const cpus = def ? [] : room.cpuTeams;
+    const teams = this.trial
+      ? this.trial.teams(members.filter((m) => m.role === 'controller').map((m) => m.id))
+      : buildTeams(members, cpus);
     for (const t of teams) this.teamPlayers.set(t.id, t.playerIds);
     this.session = new GameSession({
       settings,
       teams,
+      ...(this.trial ? { trial: this.trial } : {}),
       ...(opts.clock ? { clock: opts.clock } : {}),
       cpuPlayers: buildCpuPlayers(teams, cpus, settings.seed),
       ...(opts.cpuThinkMs !== undefined ? { cpuThinkMs: opts.cpuThinkMs } : {}),
@@ -214,6 +224,7 @@ export class MatchRunner implements ActiveMatch {
       });
     member.send(filterMessage(this.session.snapshot(), viewerTeams(member)));
     member.send(this.session.inventoryMessage());
+    if (this.trial?.latest) member.send(this.trial.latest);
     const turn = this.session.currentTurn();
     if (!turn) return;
     member.send({ type: 'turnStart', ...turn.info });

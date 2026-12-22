@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { SdfGrid } from '@snails/core';
-import type { TerrainStyle } from '@snails/core';
+import type { SimEvent, TerrainStyle } from '@snails/core';
 import { ExplosionEffects } from './effects/explosion-effects.js';
+import { gridGroundSampler, groundColoursFor } from './effects/ground-sampler.js';
 import { ProjectileLayer } from './effects/projectile-layer.js';
 import { SplashEffects } from './effects/splash-effects.js';
 import { StrandEffects } from './effects/strand-effects.js';
@@ -39,13 +40,20 @@ export function makeProjectiles(q: TierProfile): ProjectileLayer {
   });
 }
 
-/** The explosion effects for a tier. */
+/** The explosion effects for a tier, following the map's ground and colours. */
 export function makeExplosions(
-  quality: number,
-  maxLights: number,
+  q: TierProfile,
+  grid: SdfGrid,
+  style: TerrainStyle,
   random: Random,
 ): ExplosionEffects {
-  return new ExplosionEffects({ quality, maxLights, ...seeded(random) });
+  return new ExplosionEffects({
+    quality: q.particleScale,
+    maxLights: q.maxDynamicLights,
+    ground: gridGroundSampler(grid),
+    colours: groundColoursFor(style),
+    ...seeded(random),
+  });
 }
 
 /** Wind motes drifting over the map. */
@@ -93,4 +101,15 @@ export function makeProps(
     shadows,
     garden: style,
   });
+}
+
+/** Leaves a scorch mark under every explosion, when the terrain material keeps them. */
+export function scorchBlasts(
+  scorch: { add(x: number, y: number, z: number, radius: number): void } | undefined,
+  events: readonly SimEvent[],
+): void {
+  if (!scorch) return;
+  for (const e of events) {
+    if (e.type === 'explosion') scorch.add(e.position.x, e.position.y, e.position.z, e.radius);
+  }
 }

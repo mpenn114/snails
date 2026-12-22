@@ -2,6 +2,8 @@ import { decodeSnapshot, type ServerMessage, type WireTeamEntry } from '@snails/
 import { weapons } from '@snails/content-base';
 import { defaultWeaponId, stockFor, weaponBlock, type InventoryView } from '@snails/protocol';
 import type { Action } from './bindings';
+import { safeStorage } from '../hud/preferences';
+import { createCoach, deedOf } from './coach';
 import { bindInput } from './input';
 import { createTurnControls } from './turn-controls';
 import { createOverlays, type Overlays } from './overlays';
@@ -69,6 +71,8 @@ export interface MatchPlayDeps {
   session: SoloSession;
   /** Called when the player asks to return to the title screen. */
   onQuit(): void;
+  /** A solo trial: no research, no versus end bar, restart instead of a new map. */
+  trial?: boolean;
 }
 
 class SoloMatch {
@@ -77,6 +81,9 @@ class SoloMatch {
   private readonly el = document.createElement('div');
   private readonly bar = document.createElement('div');
   private readonly pass = document.createElement('div');
+  private readonly tip = document.createElement('div');
+  private readonly coach = createCoach(safeStorage());
+  private tipFor = '';
   private readonly overlays: Overlays;
   private readonly offs: (() => void)[] = [];
   private readonly controls = createTurnControls({
@@ -98,7 +105,9 @@ class SoloMatch {
     this.bar.className = 'lh-bar';
     this.pass.className = 'lh-pass';
     this.pass.hidden = true;
-    this.el.append(this.bar, this.pass);
+    this.tip.className = 'lh-tip';
+    this.tip.hidden = true;
+    this.el.append(this.bar, this.pass, this.tip);
     deps.root.append(this.el);
     this.overlays = createOverlays(this.el, {
       host: () => deps.session.players[0],
@@ -108,14 +117,22 @@ class SoloMatch {
         entry: this.s.research.get(deps.session.teams.get(id) ?? ''),
       }),
       quit: deps.onQuit,
+      trial: deps.trial === true,
     });
     this.listen();
     const surface = document.getElementById('view') as HTMLElement;
     this.offs.push(
       bindInput(surface, {
         press: (a) => this.press(a),
-        release: (a) => this.controls.release(a),
-        drag: (dx, dy) => this.controls.drag(dx, dy),
+        release: (a) => {
+          // A shot counts once it is let go, so the charging hint stays while charging.
+          if (a === 'fire') this.coach.did('fire');
+          this.controls.release(a);
+        },
+        drag: (dx, dy) => {
+          this.coach.did('aim');
+          this.controls.drag(dx, dy);
+        },
       }),
     );
     const timer = window.setInterval(() => {
@@ -170,7 +187,7 @@ class SoloMatch {
     const id = (e as { winnerTeamId?: string | null }).winnerTeamId;
     this.s.winner = this.s.match.teams.find((t) => t.id === id)?.name ?? null;
     this.controls.setActive(false);
-    this.overlays.showEnd(this.s.winner);
+    if (!this.deps.trial) this.overlays.showEnd(this.s.winner);
   }
 
   private phase(phase: string): void {
@@ -203,6 +220,8 @@ class SoloMatch {
 
   private press(a: Action): void {
     if (this.overlays.press(a)) return;
+    const deed = deedOf(a);
+    if (deed !== 'fire') this.coach.did(deed);
     if (a === 'research') return this.overlays.toggleResearch();
     if (a === 'menu') return this.overlays.toggleMenu();
     if (a === 'weaponNext') return this.cycle(1);
@@ -237,6 +256,7 @@ class SoloMatch {
     const html = this.s.winner === undefined ? hudMarkup(state) : '';
     if (html !== this.last) this.bar.innerHTML = this.last = html;
     const passing = performance.now() < this.s.passUntil;
+    this.paintTip(state.mine && this.s.phase === 'action' && !passing);
     this.pass.hidden = !passing;
     if (passing) {
       this.pass.style.setProperty('--tc', state.colour);
@@ -244,6 +264,15 @@ class SoloMatch {
       const text = `<small>Pass the controls to</small>`;
       this.pass.innerHTML = `${text}${name.replace(/[<>&]/g, '')}`;
     }
+  }
+
+  /** The next first-time hint, only while the player can act on it. */
+  private paintTip(acting: boolean): void {
+    const hint = acting && !this.overlays.open ? this.coach.current() : null;
+    this.tip.hidden = !hint;
+    if (!hint || hint.id === this.tipFor) return;
+    this.tipFor = hint.id;
+    this.tip.innerHTML = `<b>${hint.title}</b><span>${hint.body}</span>`;
   }
 
   destroy(): void {

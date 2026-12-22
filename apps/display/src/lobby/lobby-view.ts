@@ -122,6 +122,9 @@ export function rulesHtml(s: MatchSettings): string {
     <span>${s.snailsPerTeam} snails a team &middot; ${s.turnTimeSeconds} s turns</span></div>`;
 }
 
+const TRIALS_BUTTON = `<button type="button" class="trials-btn"><span class="big">Trials</span>
+  <span class="small">24 puzzles &middot; daily challenge</span></button>`;
+
 const SOLO_BUTTON = `<button type="button" class="solo-btn"><span class="big">Play on this computer</span>
   <span class="small">Mouse, keyboard or gamepad &middot; versus CPUs or pass-the-controls</span></button>`;
 
@@ -130,7 +133,7 @@ export function lobbyHtml(m: LobbyModel, fresh: ReadonlySet<string> = new Set())
   return `<header class="title-logo">${logoHtml('Slow. Slimy. Explosive.')}</header>
     <section class="players">${playersHtml(m, fresh)}</section>
     <section class="join-panel">${joinHtml(m)}</section>
-    <footer class="title-bar">${SOLO_BUTTON}<div class="rules">${rulesHtml(m.settings)}</div></footer>`;
+    <footer class="title-bar">${SOLO_BUTTON}${TRIALS_BUTTON}<div class="rules">${rulesHtml(m.settings)}</div></footer>`;
 }
 
 /** The title screen handle. */
@@ -139,6 +142,8 @@ export interface LobbyScreen {
   hide(): void;
   /** Sets what the "Play on this computer" button does. */
   onSolo(fn: () => void): void;
+  /** Sets what the "Trials" button does. */
+  onTrials(fn: () => void): void;
 }
 
 /** Updates only the regions that changed, so animations do not restart on every roster message. */
@@ -160,8 +165,10 @@ export function mountLobbyScreen(root: HTMLElement): LobbyScreen {
   let seen = new Set<string>();
   let built = false;
   let solo = (): void => {};
+  let trialsFn = (): void => {};
   el.addEventListener('click', (e) => {
     if ((e.target as HTMLElement).closest('.solo-btn')) solo();
+    if ((e.target as HTMLElement).closest('.trials-btn')) trialsFn();
   });
   return {
     update: (m) => {
@@ -183,6 +190,9 @@ export function mountLobbyScreen(root: HTMLElement): LobbyScreen {
       seen = new Set();
       built = false;
       last.clear();
+    },
+    onTrials: (fn) => {
+      trialsFn = fn;
     },
     onSolo: (fn) => {
       solo = fn;

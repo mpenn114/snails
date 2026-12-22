@@ -1,12 +1,14 @@
 import { isWeaponLocked, peekNextActive } from '@snails/core';
-import type { GameState, Snail, WeaponDefinition } from '@snails/core';
+import type { GameState, MatchSetup, Snail, WeaponDefinition } from '@snails/core';
 import type {
   CrateState,
   DecodedSnapshot,
   Inventory,
   ObjectState,
   ScheduledState,
+  WirePhase,
 } from '@snails/protocol';
+import { researchFields } from './privacy.js';
 
 /** Wire view of the telegraphed scheduled effects. */
 export function wireScheduled(list: GameState['scheduled']): ScheduledState[] {
@@ -96,5 +98,53 @@ export function wireInventory(s: GameState, weapons: readonly WeaponDefinition[]
         ),
       ),
     })),
+  };
+}
+
+/** The full (unfiltered) snapshot of a match, before wire encoding. */
+export function wireSnapshot(match: MatchSetup): DecodedSnapshot {
+  const s = match.sim.state;
+  return {
+    tick: s.tick,
+    wind: { ...s.wind },
+    ...(s.nextWind ? { nextWind: { ...s.nextWind } } : {}),
+    turn: {
+      activeTeamId: s.turn.activeTeamId,
+      activeSnailId: s.turn.activeSnailId,
+      phase: s.turn.phase as WirePhase,
+      timeRemaining: s.turn.timeRemaining,
+      turnNumber: s.turn.turnNumber,
+    },
+    ...nextSnail(s),
+    snails: wireSnails(s),
+    ...researchFields(s, match.content.technologies),
+    projectiles: s.projectiles.map((p) => ({
+      id: p.id,
+      weaponId: p.weaponId,
+      position: p.position,
+      velocity: p.velocity,
+    })),
+    statuses: s.teams.flatMap((t) =>
+      t.snails.flatMap((n) =>
+        (n.statuses ?? []).map((st) => ({
+          snailId: n.id,
+          statusId: st.id,
+          turnsLeft: st.turnsLeft,
+          magnitude: st.magnitude,
+        })),
+      ),
+    ),
+    areas: s.areas.map((a) => ({
+      id: a.id,
+      kind: a.kind,
+      position: a.position,
+      radius: a.radius,
+      turnsLeft: a.turnsLeft,
+    })),
+    scheduled: wireScheduled(s.scheduled),
+    crates: wireCrates(s.crates),
+    objects: wireObjects(s.objects),
+    waterLevel: s.terrain.waterLevel,
+    ...wireHill(s),
   };
 }

@@ -181,12 +181,12 @@ export const TERRAIN_FRAGMENT_COLOR = /* glsl */ `
   float macroB = terrainNoise(vec3(wp.x, wp.y * 0.3, wp.z) * 0.058 + 23.0);
   float dryness = smoothstep(0.42, 0.66, macroA + (wp.y - uTerrainWater) * 0.008);
   float bareDirt = smoothstep(0.72, 0.75, macroB + uTerrainBare + fine * 0.14) * smoothstep(0.62, 0.85, up);
-  vec3 grass = mix(uTerrainGrass, uTerrainGrass * vec3(1.28, 1.06, 0.62), dryness * 0.75);
+  vec3 grass = mix(uTerrainGrass, uTerrainGrass * vec3(1.24, 1.04, 0.66), dryness * 0.75);
   grass = mix(grass, uTerrainGrassEdge * 1.12, terrainPatch(wp * vec3(0.24, 0.1, 0.24) + 31.0, 0.56) * 0.8);
-  grass = mix(grass, grass * 1.17 + vec3(0.012, 0.02, 0.0), terrainPatch(wp * vec3(0.55, 0.2, 0.55) + 7.0, 0.66) * 0.75);
+  grass = mix(grass, grass * 1.12 + vec3(0.012, 0.012, 0.0), terrainPatch(wp * vec3(0.55, 0.2, 0.55) + 7.0, 0.66) * 0.75);
   #ifdef TERRAIN_FULL
   grass = mix(grass, grass * 0.86, terrainDots(wp * 2.3, 0.24, 0.2) * 0.7);
-  grass = mix(grass, grass * 1.25, terrainDots(wp * 3.1 + 4.0, 0.18, 0.16) * 0.7);
+  grass = mix(grass, grass * 1.18, terrainDots(wp * 3.1 + 4.0, 0.18, 0.16) * 0.7);
   #endif
   grass *= dGrass;
 

@@ -68,6 +68,7 @@ export class MatchAdapter {
   private winner: HudModel['winner'] = null;
   private notice: string | null = null;
   private inMatch = false;
+  private trial = false;
 
   constructor(private readonly deps: MatchAdapterDeps) {}
 
@@ -121,6 +122,7 @@ export class MatchAdapter {
     this.winner = null;
     this.notice = null;
     this.inMatch = true;
+    this.trial = m.trial !== undefined;
     this.deps.onMatchStart?.(m);
     this.deps.aim.set(null);
     this.deps.renderer.init(this.deps.buildInit(m));
@@ -142,7 +144,9 @@ export class MatchAdapter {
 
   private events(m: Extract<ServerMessage, { type: 'eventBatch' }>): void {
     if (!this.inMatch) return;
-    const events = decodeEventBatch(m) as unknown as SimEvent[];
+    let events = decodeEventBatch(m) as unknown as SimEvent[];
+    // A trial has its own result panel: no versus victory sequence.
+    if (this.trial) events = events.filter((e) => e.type !== 'matchEnded');
     this.deps.renderer.handleEvents(events);
     for (const e of events) {
       if (e.type === 'matchEnded' && e.status !== 'playing') {

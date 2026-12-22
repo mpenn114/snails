@@ -15,7 +15,12 @@ import {
   type RendererLike,
   type RenderStateSource,
 } from './render-loop.js';
-import { createPostController, type PostFactory } from './post/post-controller.js';
+import { compileFor } from './view-compile.js';
+import {
+  createPostController,
+  type PostController,
+  type PostFactory,
+} from './post/post-controller.js';
 import { createPostPipeline } from './post/post-pipeline.js';
 import { createEnvironment, type Environment } from './environment/environment.js';
 import type { MoodName } from './environment/mood.js';
@@ -70,6 +75,10 @@ export interface GameView {
   readonly postReady: Promise<boolean>;
   /** The water surface (feed it the terrain via `setTerrain` for depth tint and foam). */
   readonly water: Water;
+  /** Stops drawing (updaters keep running) until released; absent in test doubles. */
+  holdRendering?(held: boolean): void;
+  /** Links every program of the scene and of `extra` (not added) without blocking the thread. */
+  compile?(extra: THREE.Object3D): Promise<void>;
   /** Switches the cosmetic time-of-day look. */
   setMood(mood: MoodName): void;
   /** Switches tier at runtime (pixel ratio, shadow flag, draw distance); see applyQuality. */
@@ -114,6 +123,23 @@ function makeEnvironment(root: THREE.Group, deps: GameViewDeps): Environment {
   });
 }
 
+/** The two hooks the shader warm-up needs (see `prewarm.ts`). */
+function warmupControls(
+  deps: GameViewDeps,
+  loop: RenderLoop,
+  post: PostController,
+  scene: THREE.Scene,
+  camera: THREE.Camera,
+): Pick<GameView, 'holdRendering' | 'compile'> {
+  return {
+    holdRendering: (held) => loop.hold(held && deps.renderer.compileAsync !== undefined),
+    compile: async (extra) => {
+      const offscreen = await post.ready();
+      await compileFor(deps.renderer, offscreen, scene, camera, extra);
+    },
+  };
+}
+
 /** Builds scene, camera, lights and a started render loop from injected deps. */
 export function createGameViewWith(deps: GameViewDeps): GameView {
   const q = qualitySettings(deps.tier, deps.devicePixelRatio);
@@ -135,6 +161,14 @@ export function createGameViewWith(deps: GameViewDeps): GameView {
   loop.start();
   const state = { tier: deps.tier, quality: q };
   const post = createPostController(deps, loop, scene, camera);
+  const switchTier = (tier: QualityTier): void => {
+    state.tier = tier;
+    state.quality = applyQuality(deps.renderer, tier, deps.devicePixelRatio);
+    post.apply(tier);
+    camera.far = 500 * state.quality.drawDistanceScale;
+    camera.updateProjectionMatrix();
+    fitFog(scene, camera);
+  };
   return {
     water: env.water,
     get postReady() {
@@ -147,14 +181,8 @@ export function createGameViewWith(deps: GameViewDeps): GameView {
       return state.quality;
     },
     setMood: (mood) => env.setMood(mood),
-    setTier: (tier) => {
-      state.tier = tier;
-      state.quality = applyQuality(deps.renderer, tier, deps.devicePixelRatio);
-      post.apply(tier);
-      camera.far = 500 * state.quality.drawDistanceScale;
-      camera.updateProjectionMatrix();
-      fitFog(scene, camera);
-    },
+    ...warmupControls(deps, loop, post, scene, camera),
+    setTier: (tier) => switchTier(tier),
     scene,
     camera,
     roots,

@@ -67,6 +67,7 @@ const LOBBY_TYPES = new Set([
   'startMatch',
   'rematch',
   'toLobby',
+  'startTrial',
 ]);
 
 type Handler<T extends ServerMessage['type']> = (m: Extract<ServerMessage, { type: T }>) => void;

@@ -1,10 +1,8 @@
 import * as THREE from 'three';
 import type { FrameUpdater, RenderState } from '../render-loop.js';
-import { PALETTE } from '../style/palette.js';
-import { createToonMaterial } from '../style/materials.js';
-import { debrisScale } from './blast-params.js';
-import { emitChunk, type ChunkPhysics } from './chunk-pool.js';
-import { InstancedChunks } from './instanced-chunks.js';
+import { CloudPuffs, PUFF_KIND } from './cloud-puffs.js';
+import { SparkStreaks } from './spark-streaks.js';
+import { WaterRing } from './water-ring.js';
 
 /** Something that can fall into the water: an id and a position. */
 export interface Floater {
@@ -58,19 +56,10 @@ export class SplashTracker {
 }
 
 /** Ring seconds. */
-const RING_LIFE = 1.1;
-const RING_SLOTS = 6;
-const DROPLET_LIFE = 0.7;
-const DROPLET: ChunkPhysics = { gravity: 12, drag: 0.1, restitution: 0 };
-const PROJECTILE_RADIUS = 1.1;
-const SNAIL_RADIUS = 1.8;
-
-interface RingSlot {
-  mesh: THREE.Mesh;
-  age: number;
-  radius: number;
-  active: boolean;
-}
+const RING_LIFE = 1.2;
+const RING_SLOTS = 12;
+const PROJECTILE_RADIUS = 1.3;
+const SNAIL_RADIUS = 2.1;
 
 /** Options for {@link SplashEffects}. */
 export interface SplashEffectsOptions {
@@ -82,17 +71,16 @@ export interface SplashEffectsOptions {
   random?: () => number;
 }
 
-/** Ring that expands and fades, plus a few droplets, where projectiles and snails hit water. */
+/** Water columns, spray, droplets and foam rings where projectiles and snails hit the sea. */
 export class SplashEffects {
   /** Attach this to `roots.effects`. */
   readonly group = new THREE.Group();
   /** Loop-compatible updater: detects water entries from the render state and animates. */
   readonly updater: FrameUpdater;
-  private readonly rings: RingSlot[] = [];
-  private readonly ringGeo = new THREE.RingGeometry(0.82, 1, 28).rotateX(-Math.PI / 2);
-  private readonly dropGeo = new THREE.IcosahedronGeometry(1, 0);
-  private readonly dropMat = createToonMaterial({ color: 0xffffff, flat: true });
-  private readonly drops: InstancedChunks;
+  private readonly rings: WaterRing[] = [];
+  private readonly plane = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+  private readonly puffs: CloudPuffs;
+  private readonly drops: SparkStreaks;
   private readonly projectiles = new SplashTracker();
   private readonly snails = new SplashTracker();
   private level: number;
@@ -100,30 +88,20 @@ export class SplashEffects {
   private readonly random: () => number;
   private next = 0;
 
-  /** Creates the pooled rings and droplets (all idle). */
+  /** Creates the pooled rings, spray and droplets (all idle). */
   constructor(opts: SplashEffectsOptions) {
     this.level = opts.level;
     this.quality = Math.min(1, Math.max(0.2, opts.quality ?? 1));
     this.random = opts.random ?? Math.random;
     this.group.name = 'splashes';
     for (let i = 0; i < RING_SLOTS; i++) {
-      const mat = new THREE.MeshBasicMaterial({
-        color: PALETTE.waterFoam,
-        transparent: true,
-        opacity: 0,
-        depthWrite: false,
-        fog: true,
-      });
-      const mesh = new THREE.Mesh(this.ringGeo, mat);
-      mesh.visible = false;
-      mesh.renderOrder = 2;
-      this.group.add(mesh);
-      this.rings.push({ mesh, age: 0, radius: 1, active: false });
+      const ring = new WaterRing(this.plane);
+      this.rings.push(ring);
+      this.group.add(ring.mesh);
     }
-    this.drops = new InstancedChunks(this.dropGeo, this.dropMat, 48, DROPLET, {
-      scale: debrisScale,
-    });
-    this.group.add(this.drops.mesh);
+    this.puffs = new CloudPuffs(Math.round(90 * this.quality));
+    this.drops = new SparkStreaks(Math.round(160 * this.quality));
+    this.group.add(this.puffs.mesh, this.drops.mesh);
     this.updater = (dt, state) => {
       if (state) {
         this.level = state.snapshot.terrain.waterLevel;
@@ -145,35 +123,76 @@ export class SplashEffects {
 
   /** Starts a splash at (x, z) on the water surface. */
   spawn(s: Splash): void {
-    const slot = this.rings[this.next];
-    if (!slot) return;
+    this.ring(s.x, s.z, s.radius * 2.1, 0, 1);
+    this.ring(s.x, s.z, s.radius * 1.2, 0.18, 0.8);
+    this.column(s);
+    this.spray(s);
+    this.advanceParticles(0);
+  }
+
+  private ring(x: number, z: number, radius: number, delay: number, strength: number): void {
+    const ring = this.rings[this.next] as WaterRing;
     this.next = (this.next + 1) % this.rings.length;
-    slot.active = true;
-    slot.age = 0;
-    slot.radius = s.radius;
-    slot.mesh.visible = true;
-    slot.mesh.position.set(s.x, this.level + 0.04, s.z);
-    const n = Math.round(8 * this.quality);
+    ring.start(x, this.level + 0.06, z, radius, RING_LIFE, delay, strength, this.random());
+  }
+
+  /** The tall central jet and the crown of foam round its foot. */
+  private column(s: Splash): void {
+    const R = s.radius;
+    const r = this.random;
+    const n = Math.max(4, Math.round(18 * this.quality));
     for (let i = 0; i < n; i++) {
-      const a = this.random() * Math.PI * 2;
-      const out = 0.6 + this.random() * s.radius * 0.7;
-      emitChunk(this.drops.pool, {
+      const jet = i < n / 2;
+      const a = r() * Math.PI * 2;
+      const out = jet ? r() * R * 0.15 : R * (0.3 + 0.3 * r());
+      const push = jet ? r() * 0.3 : 0.8 + r();
+      const rise = jet ? (i / (n / 2)) * R * 3.6 + 1.5 : 1.4 + r() * 1.8;
+      this.puffs.emit(
+        {
+          x: s.x + Math.cos(a) * out,
+          y: this.level + R * 0.1,
+          z: s.z + Math.sin(a) * out,
+          vx: Math.cos(a) * push * R,
+          vy: rise * Math.max(0.8, R * 0.75),
+          vz: Math.sin(a) * push * R,
+          from: R * (jet ? 0.24 : 0.18),
+          to: R * (jet ? 0.34 : 0.36),
+          life: jet ? 0.7 + r() * 0.35 : 0.55 + r() * 0.3,
+          drag: 1.4,
+          gravity: 9,
+          colour: jet ? 0xe4f8ff : 0xffffff,
+          colourEnd: 0x9bdcf4,
+          alpha: 0.96,
+          kind: PUFF_KIND.smoke,
+          erodeFrom: 0.3,
+          floorY: this.level,
+          stretch: jet ? 1.45 : 0.9,
+        },
+        r(),
+      );
+    }
+  }
+
+  private spray(s: Splash): void {
+    const r = this.random;
+    const n = Math.round(26 * s.radius * this.quality);
+    for (let i = 0; i < n; i++) {
+      const a = r() * Math.PI * 2;
+      const out = (0.5 + r() * 2.4) * s.radius;
+      this.drops.emit({
         x: s.x,
-        y: this.level + 0.05,
+        y: this.level + 0.1,
         z: s.z,
         vx: Math.cos(a) * out,
-        vy: 2.5 + this.random() * 2.5,
+        vy: (2.5 + r() * 5) * Math.sqrt(s.radius),
         vz: Math.sin(a) * out,
-        rx: 0,
-        ry: 0,
-        rz: 0,
-        sx: 0,
-        sy: 0,
-        sz: 0,
-        size: 0.05 + this.random() * 0.06,
-        colour: PALETTE.waterFoam,
-        life: DROPLET_LIFE,
-        floorY: this.level - 0.3,
+        life: 0.55 + r() * 0.55,
+        width: 0.035 + r() * 0.05,
+        trail: 0.05,
+        gravity: 14,
+        drag: 0.3,
+        colour: i % 3 === 0 ? 0xffffff : 0xbfeaff,
+        gain: 1.1,
       });
     }
   }
@@ -190,30 +209,21 @@ export class SplashEffects {
   }
 
   private advance(dt: number): void {
-    for (const r of this.rings) {
-      if (!r.active) continue;
-      r.age += dt;
-      const t = r.age / RING_LIFE;
-      if (t >= 1) {
-        r.active = false;
-        r.mesh.visible = false;
-        continue;
-      }
-      const ease = 1 - (1 - t) * (1 - t);
-      const s = r.radius * (0.2 + 0.8 * ease);
-      r.mesh.scale.set(s, 1, s);
-      (r.mesh.material as THREE.MeshBasicMaterial).opacity = 0.85 * (1 - t) * Math.min(1, t * 12);
-    }
+    for (const r of this.rings) r.advance(dt);
+    this.advanceParticles(dt);
+  }
+
+  private advanceParticles(dt: number): void {
+    this.puffs.advance(dt);
     this.drops.advance(dt);
   }
 
   /** Frees GPU resources and detaches from the scene. */
   dispose(): void {
-    for (const r of this.rings) (r.mesh.material as THREE.Material).dispose();
+    for (const r of this.rings) r.dispose();
+    this.puffs.dispose();
     this.drops.dispose();
-    this.ringGeo.dispose();
-    this.dropGeo.dispose();
-    this.dropMat.dispose();
+    this.plane.dispose();
     this.group.removeFromParent();
   }
 }
