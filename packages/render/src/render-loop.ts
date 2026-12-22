@@ -26,9 +26,6 @@ export interface RendererLike {
   render(scene: THREE.Scene, camera: THREE.Camera): void;
   setSize(width: number, height: number, updateStyle?: boolean): void;
   setPixelRatio(ratio: number): void;
-  setViewport?(x: number, y: number, width: number, height: number): void;
-  setScissor?(x: number, y: number, width: number, height: number): void;
-  setScissorTest?(enabled: boolean): void;
   dispose(): void;
   /** Compiles the programs of `scene` ahead of use (WebGLRenderer has these two). */
   compileAsync?(
@@ -84,8 +81,6 @@ export interface RenderLoop {
    * direct rendering). The loop disposes the chain on `dispose` and when it is replaced.
    */
   setPost(post: FrameRenderer | null): void;
-  /** Draws a second small view over each frame (null or a null result draws none). */
-  setInset?(inset: (() => InsetView | null) | null): void;
   /** While held, updaters run but nothing is drawn (used while shaders compile). */
   hold(held: boolean): void;
   /** Starts pulling frames (no-op if running or disposed). */
@@ -97,12 +92,6 @@ export interface RenderLoop {
   resize(width: number, height: number): void;
   /** Stops, drops updaters and disposes the renderer. */
   dispose(): void;
-}
-
-/** A second view: its camera and where it sits (fractions from the left and top). */
-export interface InsetView {
-  camera: THREE.Camera;
-  rect: { x: number; y: number; w: number; h: number };
 }
 
 /** Largest dt passed to updaters, to survive tab stalls. */
@@ -125,7 +114,6 @@ class PostSlot {
   chain: FrameRenderer | null = null;
   private size: [number, number] | null = null;
   private closed = false;
-  inset: (() => InsetView | null) | null = null;
 
   set(next: FrameRenderer | null): void {
     if (this.chain && this.chain !== next) this.chain.dispose();
@@ -142,22 +130,6 @@ class PostSlot {
   draw(to: Pick<RenderLoopDeps, 'renderer' | 'scene' | 'camera'>, dt: number): void {
     if (this.chain) this.chain.render(dt);
     else to.renderer.render(to.scene, to.camera);
-    this.drawInset(to);
-  }
-
-  private drawInset(to: Pick<RenderLoopDeps, 'renderer' | 'scene'>): void {
-    const view = this.inset?.();
-    const r = to.renderer;
-    if (!view || !this.size || !r.setViewport || !r.setScissor || !r.setScissorTest) return;
-    const [width, height] = this.size;
-    const { x, y, w, h } = view.rect;
-    const box = [x * width, (1 - y - h) * height, w * width, h * height] as const;
-    r.setScissorTest(true);
-    r.setScissor(...box);
-    r.setViewport(...box);
-    r.render(to.scene, view.camera);
-    r.setScissorTest(false);
-    r.setViewport(0, 0, width, height);
   }
 
   resize(width: number, height: number): void {
@@ -235,7 +207,6 @@ export function createRenderLoop(deps: RenderLoopDeps): RenderLoop {
     },
     stop,
     setPost: (next) => post.set(next),
-    setInset: (inset) => void (post.inset = inset),
     hold: (v) => void (held = v),
     get running() {
       return handle !== null;

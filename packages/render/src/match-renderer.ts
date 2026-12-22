@@ -5,7 +5,6 @@ import { createPrewarm, type Prewarm } from './prewarm.js';
 import { createCinema, type Cinema, type CinemaOptions } from './camera/cinema.js';
 import type { CameraMode, CameraRig, CameraRigOptions } from './camera/camera-rig.js';
 import { collectOccluders } from './camera/occluders.js';
-import { LandingInset } from './camera/landing-inset.js';
 import { createMatchRig, wantsStillCamera } from './camera/rig-setup.js';
 import type { Point3 } from './camera/camera-pose.js';
 import type { ExplosionEffects } from './effects/explosion-effects.js';
@@ -88,8 +87,6 @@ export interface MatchRendererDeps {
   rigOptions?: Partial<CameraRigOptions>;
   /** Broadcast extras (replay, slow motion); the TV display turns them on. */
   cinema?: CinemaOptions;
-  /** Enables the landing inset while aiming; told when it shows and hides. */
-  onInset?: (shown: boolean) => void;
 }
 
 /** An extra per-frame layer plugged in via {@link MatchRenderer.addLayer}. */
@@ -122,7 +119,6 @@ interface Built {
   rig: CameraRig;
   wind: WindParticles;
   cinema: Cinema;
-  inset: LandingInset | null;
   material: TerrainMaterial;
   prewarm: Prewarm;
   removers: (() => void)[];
@@ -224,9 +220,6 @@ export class MatchRenderer {
     view.roots.effects.add(...effects, objects.group, hill.group, wind.object);
     const occluders = () => collectOccluders(view.roots.entities);
     const rig = createMatchRig(view.camera, grid, { occluders, ...this.deps.rigOptions });
-    const { onInset } = this.deps;
-    const sdf = (x: number, y: number, z: number): number => grid.sampleLinear({ x, y, z });
-    const inset = onInset ? new LandingInset(view.loop, view.camera, sdf, onInset) : null;
     const cinema = createCinema(
       { view, rig, grid, terrain, material, live: this.buffer },
       [explosions, snails, objects],
@@ -248,7 +241,6 @@ export class MatchRenderer {
       rig,
       wind,
       cinema,
-      inset,
       material,
       prewarm: createPrewarm(view, () => terrain.idle && (props?.settled ?? true)),
       removers: [],
@@ -389,13 +381,11 @@ export class MatchRenderer {
   /** Shows the likely flight path of the current aim to the camera director (null clears it). */
   setAimPath(path: readonly Point3[] | null): void {
     this.built?.rig.director?.setAim(path);
-    this.built?.inset?.setPath(path);
   }
 
   /** Cuts to the victory shot. */
   celebrate(snailIds: readonly string[]): void {
     this.built?.cinema.stop();
-    this.built?.inset?.setPath(null);
     this.built?.rig.setMode('follow');
     this.built?.rig.director?.celebrate(snailIds);
   }

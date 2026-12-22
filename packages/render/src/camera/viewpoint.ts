@@ -97,7 +97,7 @@ function silhouette(
   return hits.length / offsets.length;
 }
 
-/** How near terrain counts as a wall in front of the lens, in metres. */
+/** Anything this near the lens counts as a wall in front of it, in metres. */
 export const NEAR_WALL = 4;
 /** Largest share of the picture near terrain may cover. */
 export const MAX_WALL = 0.25;
@@ -119,12 +119,15 @@ export function wallShare(pose: CameraPose, q: ViewQuery): number {
       };
       const l = Math.hypot(d.x, d.y, d.z);
       total++;
-      for (let t = 0.3; t <= NEAR_WALL; t += 0.35) {
+      const reach = Math.max(NEAR_WALL, pose.distance * 2);
+      for (let t = 0.3; t <= reach; t += t < NEAR_WALL ? 0.35 : 0.8) {
         const k = t / l;
         const x = eye.x + d.x * k;
         const y = eye.y + d.y * k;
         const z = eye.z + d.z * k;
         if (q.sdf(x, y, z) < 0 || inSphere(x, y, z, q.occluders)) {
+          // Further off, only rock rising above the subject walls the picture in.
+          if (t > NEAR_WALL && y < pose.target.y + 1.2) break;
           wall++;
           break;
         }

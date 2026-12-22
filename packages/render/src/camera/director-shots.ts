@@ -119,7 +119,9 @@ export function aimPose(
 ): CameraPose {
   const landing = path[path.length - 1] ?? shooter;
   const apex = path.reduce((a, p) => (p.y > a.y ? p : a), landing);
-  const points = [headOf(shooter, 1.2), headOf(shooter, -0.3), headOf(landing, 0.3), apex];
+  const points = [headOf(shooter, 1.2), headOf(shooter, -0.3)];
+  // A shot into the sea has nothing to show out there; stay with the shooter.
+  if (landing.y > ctx.water + 0.1) points.push(headOf(landing, 0.3), apex);
   const across = sideYaw(shooter, landing, side);
   const behind = Math.atan2(shooter.z - landing.z, shooter.x - landing.x);
   const swing = Math.atan2(Math.sin(behind - across), Math.cos(behind - across));

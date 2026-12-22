@@ -100,6 +100,7 @@ export class Director {
   private activeId: string | null = null;
   private turnStart: Point3 | null = null;
   private clock = 0;
+  private fired = false;
   private sdf: ShotContext['sdf'];
   private lastYaw = 0;
   private lastKind: ShotKind = 'follow';
@@ -130,7 +131,8 @@ export class Director {
 
   /** The likely flight path of the current aim (null when nobody is aiming). */
   setAim(path: readonly Point3[] | null): void {
-    this.aimPath = path && path.length > 1 ? path : null;
+    // Once the shot is away the aim is history, whatever the controller still sends.
+    this.aimPath = !this.fired && path && path.length > 1 ? path : null;
   }
 
   /** Switches to the heroic victory shot of these snails. */
@@ -204,6 +206,10 @@ export class Director {
     this.clock += dt;
     this.sdf = ctx.sdf;
     this.turnChange(s);
+    if (s.projectiles.length > 0) {
+      this.fired = true;
+      this.aimPath = null;
+    }
     this.tickHeld(dt, s);
     const prev = this.lastKind;
     const shot = this.choose(s, ctx);
@@ -254,7 +260,8 @@ export class Director {
     if (kind === 'intro' || kind === 'follow') return snail(this.activeId);
     if (kind === 'aim') {
       const end = this.aimPath?.[this.aimPath.length - 1];
-      return [...snail(this.activeId), ...(end ? [shots.headOf(end, 0.6)] : [])];
+      const dry = end && end.y > (s.terrain?.waterLevel ?? 0) + 0.1;
+      return [...snail(this.activeId), ...(dry ? [shots.headOf(end, 0.6)] : [])];
     }
     if (kind === 'impact' && h?.at)
       return [shots.headOf(h.at, 0.8), ...(h.victims ?? []).flatMap(snail)];
@@ -279,6 +286,7 @@ export class Director {
     const id = s.turn.activeSnailId;
     if (id === this.activeId) return;
     this.activeId = id;
+    this.fired = false;
     this.aimPath = null;
     this.axis = null;
     // The next player is up: last turn's reaction would only be dead time under their banner.

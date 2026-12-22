@@ -29,7 +29,6 @@ export * from './camera/time-warp.js';
 export * from './camera/replay.js';
 export * from './camera/cinema.js';
 export * from './camera/motion.js';
-export * from './camera/landing-inset.js';
 export * from './camera/camera-input-binding.js';
 export * from './environment/index.js';
 export * from './terrain/terrain-replica.js';
