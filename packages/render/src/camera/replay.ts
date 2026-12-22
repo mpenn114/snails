@@ -161,7 +161,10 @@ export class ReplayClip implements RenderStateSource {
   advance(ticks: number): SimEvent[] {
     this.at = Math.min(this.to, this.at + ticks);
     const due: SimEvent[] = [];
-    while (this.nextEvent < this.log.length && (this.log[this.nextEvent] as Stamped).tick <= this.at)
+    while (
+      this.nextEvent < this.log.length &&
+      (this.log[this.nextEvent] as Stamped).tick <= this.at
+    )
       due.push(...(this.log[this.nextEvent++] as Stamped).events);
     return due;
   }

@@ -97,7 +97,9 @@ export function chooseSide(
 ): number {
   const score = (side: number): number => {
     const pose = poseFor(side);
-    const turn = Math.abs(Math.atan2(Math.sin(pose.yaw - currentYaw), Math.cos(pose.yaw - currentYaw)));
+    const turn = Math.abs(
+      Math.atan2(Math.sin(pose.yaw - currentYaw), Math.cos(pose.yaw - currentYaw)),
+    );
     return turn + (sdf && !hasClearView(pose, sdf) ? 10 : 0);
   };
   return score(1) <= score(-1) ? 1 : -1;

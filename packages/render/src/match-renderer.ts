@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { SdfGrid } from '@snails/core';
 import type { GameSnapshot, SimEvent, TerrainStyle } from '@snails/core';
-import { Cinema, type CinemaOptions } from './camera/cinema.js';
+import { createCinema, type Cinema, type CinemaOptions } from './camera/cinema.js';
 import type { CameraMode, CameraRig, CameraRigOptions } from './camera/camera-rig.js';
-import { createMatchRig } from './camera/rig-setup.js';
+import { createMatchRig, wantsStillCamera } from './camera/rig-setup.js';
 import type { Point3 } from './camera/camera-pose.js';
 import type { ExplosionEffects } from './effects/explosion-effects.js';
 import { TechUnlockBurst } from './effects/tech-unlock-burst.js';
@@ -33,7 +33,7 @@ import { SnapshotBuffer } from './interpolation.js';
 import { createGltfModelLoader, type ModelLoader } from './props/model-loader.js';
 import type { PropLayer } from './props/prop-layer.js';
 import type { QualityTier } from './quality.js';
-import type { FrameUpdater, RenderState, RenderStateSource } from './render-loop.js';
+import type { FrameUpdater, RenderState } from './render-loop.js';
 import type { LabelTextureFactory } from './snail-assets.js';
 import { SnailLayer } from './snail-layer.js';
 import { snailViewsFromSnapshot } from './snail-view.js';
@@ -236,7 +236,12 @@ export class MatchRenderer {
     );
     view.roots.effects.add(...effects, objects.group, hill.group, wind.object);
     const rig = createMatchRig(view.camera, grid, this.deps.rigOptions);
-    const cinema = this.makeCinema({ view, rig, grid, terrain, material, explosions, snails, objects });
+    const cinema = createCinema(
+      { view, rig, grid, terrain, material, live: this.buffer },
+      [explosions, snails, objects],
+      this.deps.cinema,
+      wantsStillCamera(this.deps.rigOptions),
+    );
     const built: Built = {
       view,
       terrain,
@@ -280,28 +285,6 @@ export class MatchRenderer {
     });
     layer.setTerrain(grid);
     return layer;
-  }
-
-  private makeCinema(
-    p: Pick<Built, 'view' | 'rig' | 'terrain' | 'material' | 'explosions' | 'snails' | 'objects'> & {
-      grid: SdfGrid;
-    },
-  ): Cinema {
-    const parts = {
-      rig: p.rig,
-      grid: p.grid,
-      scorch: p.material.scorch,
-      terrainIdle: () => p.terrain.idle,
-      effects: (events: readonly SimEvent[]) => {
-        p.explosions.handleEvents(events);
-        p.snails.handleEvents(events);
-        p.objects.handleEvents(events);
-      },
-      setSource: (s: RenderStateSource) => p.view.setSource(s),
-      live: this.buffer,
-    };
-    const opts = this.deps.cinema ?? { broadcast: false };
-    return new Cinema(parts, opts, this.deps.rigOptions?.shakeScale === 0);
   }
 
   private registerUpdaters(b: Built): void {
@@ -414,6 +397,7 @@ export class MatchRenderer {
   setReducedMotion(reduced: boolean): void {
     this.built?.rig.shake.setScale(reduced ? 0 : 1);
     this.built?.cinema.setReducedMotion(reduced);
+    this.built?.rig.director?.setReducedMotion(reduced);
   }
 
   /** Adds camera shake for each explosion, scaled by blast size and distance from the camera. */

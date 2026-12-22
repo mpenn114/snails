@@ -162,7 +162,12 @@ export function impactPose(
 }
 
 /** A wide shot of everything alive, turning slowly. */
-export function widePose(s: GameSnapshot, yaw: number, ctx: ShotContext, pitch: number): CameraPose {
+export function widePose(
+  s: GameSnapshot,
+  yaw: number,
+  ctx: ShotContext,
+  pitch: number,
+): CameraPose {
   const points = s.teams.flatMap((t) => t.snails.filter((n) => n.alive).map((n) => n.position));
   const fit = fitPoints(points.length ? points : [{ x: 0, y: 0, z: 0 }], {
     yaw,
@@ -192,11 +197,11 @@ export function victoryPose(
     yaw: -hero.facing + 0.35 + swing,
     pitch: 0.1,
     lens: ctx.lens,
-    minDistance: 5.5,
-    maxDistance: 16,
+    minDistance: 4,
+    maxDistance: 13,
     margin: 0.55,
   });
-  // Looking above the group drops the snails into the lower half, clear of the title.
-  pose.target.y += pose.distance * 0.1;
+  // Looking above the group drops the snails into the lower third, clear of the title.
+  pose.target.y += pose.distance * 0.24;
   return pose;
 }

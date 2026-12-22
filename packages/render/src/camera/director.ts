@@ -83,7 +83,16 @@ export class Director {
   private turns = 0;
   private replay: { origin: Point3; impact: Point3; t: number } | null = null;
 
-  constructor(private readonly opts: DirectorOptions = {}) {}
+  private still: boolean;
+
+  constructor(opts: DirectorOptions = {}) {
+    this.still = opts.reducedMotion === true;
+  }
+
+  /** Turns swoops and swaying off (or back on). */
+  setReducedMotion(reduced: boolean): void {
+    this.still = reduced;
+  }
 
   /** The current shot kind. */
   get kind(): ShotKind {
@@ -93,7 +102,9 @@ export class Director {
   /** True while an impact, reaction or drowning is still being shown. */
   get busy(): boolean {
     const k = this.held?.kind;
-    return k === 'impact' || k === 'reaction' || k === 'drown' || this.queue.length > 0;
+    const holds = (x: string | undefined): boolean =>
+      x === 'impact' || x === 'reaction' || x === 'drown';
+    return holds(k) || this.queue.some((q) => holds(q.kind));
   }
 
   /** The likely flight path of the current aim (null when nobody is aiming). */
@@ -178,8 +189,10 @@ export class Director {
     keepAboveWater(pose, s.terrain?.waterLevel ?? 0);
     this.lastKind = kind;
     this.lastYaw = pose.yaw;
-    const still = this.opts.reducedMotion === true;
-    const cut = kind !== prev && (kind === 'reaction' || (still && kind !== 'follow'));
+    const still = this.still;
+    // Winners get a hard cut: easing there would drag the lens through the scenery.
+    const cut =
+      kind !== prev && (kind === 'reaction' || kind === 'victory' || (still && kind !== 'follow'));
     return { kind, pose, cut, smooth: SMOOTH[kind] };
   }
 
@@ -324,7 +337,7 @@ export class Director {
     ctx: ShotContext,
   ): CameraPose {
     if (!snail) return shots.widePose(s, this.clock * 0.08, ctx, 0.38);
-    const still = this.opts.reducedMotion === true;
+    const still = this.still;
     return !still && h.t < 0.7 ? shots.highPose(snail) : shots.facePose(snail);
   }
 
@@ -335,7 +348,7 @@ export class Director {
       return f?.snail.alive ? [f.snail] : [];
     });
     if (winners.length === 0) return shots.widePose(s, this.clock * 0.1, ctx, 0.3);
-    const swing = this.opts.reducedMotion ? 0 : Math.sin(this.clock * 0.25) * 0.35;
+    const swing = this.still ? 0 : Math.sin(this.clock * 0.25) * 0.35;
     return shots.victoryPose(winners, swing, ctx);
   }
 }

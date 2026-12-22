@@ -302,7 +302,24 @@ export class CameraRig {
     if (frame.cut) this.needsSnap = true;
     if (!sdf) return frame.pose;
     // Never tip steeply over to dodge rock: looking straight down at the grass is worse.
-    const r = resolveOcclusion(frame.pose, sdf, { ...this.opts.occlusion, maxPitch: 0.85 });
+    // A framed centre can fall inside a hill; lift it out or the camera collapses onto it.
+    for (
+      let i = 0;
+      i < 24 && sdf(frame.pose.target.x, frame.pose.target.y, frame.pose.target.z) < 0.7;
+      i++
+    )
+      frame.pose.target.y += 0.5;
+    const occlusion = this.opts.occlusion;
+    let r = resolveOcclusion(frame.pose, sdf, { ...occlusion, maxPitch: 0.85 });
+    // In a pit the gentle angles end up in the wall: a steeper view beats a face full of soil.
+    if (r.pose.distance < frame.pose.distance * 0.6) {
+      const steep = resolveOcclusion(frame.pose, sdf, {
+        ...occlusion,
+        maxPitch: 1.2,
+        maxRaise: 1.2,
+      });
+      if (steep.pose.distance > r.pose.distance) r = steep;
+    }
     this.enclosedFlag = r.enclosed;
     return r.pose;
   }

@@ -79,8 +79,7 @@ export class Cinema {
     const movedOn =
       ReplayRecorder.isShot(events) ||
       events.some(
-        (e) =>
-          e.type === 'matchEnded' || e.type === 'terrainCarved' || e.type === 'terrainFilled',
+        (e) => e.type === 'matchEnded' || e.type === 'terrainCarved' || e.type === 'terrainFilled',
       );
     if (movedOn) this.pending = null;
     // A late collapse must land on the present ground, but does not cancel a queued replay.
@@ -184,4 +183,35 @@ export class Cinema {
       if (c) c.w = Math.abs(c.w);
     }
   }
+}
+
+/** The match objects a cinema is wired to. */
+export interface CinemaScene {
+  view: { setSource: (source: RenderStateSource) => void };
+  rig: CameraRig;
+  grid: SdfGrid;
+  terrain: { readonly idle: boolean };
+  material: { scorch: ScorchRing };
+  live: RenderStateSource;
+}
+
+/** Wires a cinema to a match; `reactors` replay cosmetic reactions with each clip. */
+export function createCinema(
+  scene: CinemaScene,
+  reactors: readonly { handleEvents: (events: readonly SimEvent[]) => void }[],
+  options: CinemaOptions = { broadcast: false },
+  reducedMotion = false,
+): Cinema {
+  const parts: CinemaParts = {
+    rig: scene.rig,
+    grid: scene.grid,
+    scorch: scene.material.scorch,
+    terrainIdle: () => scene.terrain.idle,
+    effects: (events) => {
+      for (const r of reactors) r.handleEvents(events);
+    },
+    setSource: (source) => scene.view.setSource(source),
+    live: scene.live,
+  };
+  return new Cinema(parts, options, reducedMotion);
 }

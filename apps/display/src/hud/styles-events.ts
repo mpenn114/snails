@@ -60,5 +60,6 @@ export const HUD_REPLAY_CSS = `
 @keyframes rp-bar{from{transform:scaleY(0)}}
 @keyframes rp-in{from{opacity:0;translate:-6vw 0}}
 @keyframes rp-blink{to{opacity:.15}}
+.replaying .bc .board,.replaying .bc .turnbanner,.replaying .bc .callout,.replaying .bc .say,.replaying .bc .next{visibility:hidden}
 .reduced-motion .replay *{animation:none!important}
 `;

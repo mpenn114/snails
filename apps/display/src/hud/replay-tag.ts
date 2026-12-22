@@ -20,6 +20,8 @@ export function mountReplayTag(root: HTMLElement): { show: (reason: ReplayReason
   return {
     show: (reason) => {
       el.hidden = reason === null;
+      // The scoreboard and banners make way for the letterboxed picture.
+      root.classList.toggle('replaying', reason !== null);
       if (reason) headline.textContent = HEADLINES[reason];
     },
   };

@@ -80,7 +80,12 @@ function director(sim: Simulation, teams: readonly string[]) {
           -(target.position.z - snail.position.z),
           target.position.x - snail.position.x,
         );
-        const aim = chooseAim({ ...snail, facing }, target.position, HARNESS_WEAPON, sim.state.wind);
+        const aim = chooseAim(
+          { ...snail, facing },
+          target.position,
+          HARNESS_WEAPON,
+          sim.state.wind,
+        );
         sim.submit({ type: 'aim', snailId: snail.id, facing, ...aim }, snail.teamId);
         showAim({ snailId: snail.id, ...aim });
       }
@@ -112,14 +117,19 @@ export async function runReel(root: HTMLElement, params: URLSearchParams): Promi
   const hp = Number(params.get('hp') ?? 40);
   for (const s of teams.flatMap((t) => t.snails)) s.health = hp;
   const aim = aimWithCamera({ set: () => undefined }, renderer, () => sim.snapshot());
-  const play = director(sim, options.teams.map((t) => t.id));
+  const play = director(
+    sim,
+    options.teams.map((t) => t.id),
+  );
   renderer.pushSnapshot(sim.snapshot());
-  for (let i = 0; i < 4000 && !renderer.terrainMeshes?.idle; i++) await frame(0);
+  for (let i = 0; i < 4000 && !renderer.terrainMeshes?.idle; i++) {
+    await frame(0);
+    if (i % 20 === 0) console.log(`reel meshing ${i}`);
+    await new Promise((r) => setTimeout(r, 30));
+  }
 
   const tick = (): void => {
-    play((a) =>
-      aim.set(a ? { ...a, launch: HARNESS_WEAPON.launch } : null),
-    );
+    play((a) => aim.set(a ? { ...a, launch: HARNESS_WEAPON.launch } : null));
     const events = sim.step(FIXED_DT);
     if (events.length) {
       renderer.handleEvents(events);
