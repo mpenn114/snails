@@ -1,4 +1,4 @@
-import { iconSvg } from '@snails/render';
+import { hasIcon, iconSvg } from '@snails/render';
 import type { WireEvent } from '@snails/protocol';
 import type { ControllerClient } from '../net/client';
 
@@ -15,6 +15,13 @@ export function crateToasts(events: readonly WireEvent[], myTeams: readonly stri
   return events.flatMap((e) =>
     e.type === 'crateCollected' && myTeams.includes(e.teamId) ? [`Crate: ${e.text}`] : [],
   );
+}
+
+/** Icon of the first crate one of `myTeams` collected (the generic crate when unknown). */
+export function crateIcon(events: readonly WireEvent[], myTeams: readonly string[]): string {
+  const hit = events.find((e) => e.type === 'crateCollected' && myTeams.includes(e.teamId));
+  const id = hit?.type === 'crateCollected' ? `item:${hit.defId.replace(/^.*:/, '')}` : '';
+  return hasIcon(id) ? id : 'item:crate';
 }
 
 /** Shows a short toast on this phone when its team collects a crate. Returns a disposer. */
@@ -37,7 +44,7 @@ export function mountCrateToast(
     if (texts.length === 0) return;
     const label = document.createElement('span');
     label.textContent = texts.join(' | ');
-    toast.innerHTML = iconSvg('ui:crate');
+    toast.innerHTML = iconSvg(crateIcon(b.events, getMyTeams()));
     toast.append(label);
     toast.style.display = 'flex';
     clearTimeout(timer);

@@ -25,7 +25,7 @@ const CATEGORY_TEXT: Record<string, string> = {
   area: 'Area attack',
   digger: 'Digs through terrain',
   melee: 'Melee strike in front of you',
-  utility: 'Utility: not an attack',
+  utility: 'Utility: no direct damage',
   special: 'Special: lands after a delay',
 };
 

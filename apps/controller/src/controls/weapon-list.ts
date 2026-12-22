@@ -14,20 +14,36 @@ export interface WeaponLike {
   perTurn?: number | undefined;
   melee?: { reach: number } | undefined;
   requiresTech?: string | undefined;
-  /** Launch spec; `windScale` feeds the arsenal's wind bar. */
-  launch?: { windScale?: number | undefined } | undefined;
+  /** Launch spec: speeds say whether power matters; `windScale` feeds the arsenal's wind bar. */
+  launch?:
+    | {
+        windScale?: number | undefined;
+        minSpeed?: number | undefined;
+        maxSpeed?: number | undefined;
+      }
+    | undefined;
+  /** One-line flavour text shown in the arsenal. */
+  description?: string | undefined;
 }
 
 /** Label of the fire button for a weapon: melee strikes, utilities are used, others fire. */
-export function fireLabel(weapon: Pick<WeaponLike, 'category'> | undefined): string {
+export function fireLabel(
+  weapon: (Pick<WeaponLike, 'category'> & { id?: string }) | undefined,
+): string {
+  if (weapon?.id === 'base:pepper-sneeze') return 'Sneeze';
   if (weapon?.category === 'melee') return 'Bash';
   if (weapon?.category === 'utility') return 'Use';
   return 'Fire';
 }
 
-/** Whether the weapon takes launch power (hold Fire to charge); melee and utilities fire at once. */
-export function needsCharge(weapon: Pick<WeaponLike, 'category'> | undefined): boolean {
-  return weapon !== undefined && weapon.category !== 'melee' && weapon.category !== 'utility';
+/**
+ * Whether the weapon takes launch power (hold Fire to charge). Melee strikes fire at once, as do
+ * utilities with one fixed speed (rope); thrown utilities (wall, swap, mail) are charged.
+ */
+export function needsCharge(weapon: Pick<WeaponLike, 'category' | 'launch'> | undefined): boolean {
+  if (weapon === undefined || weapon.category === 'melee') return false;
+  if (weapon.category !== 'utility') return true;
+  return (weapon.launch?.maxSpeed ?? 0) > (weapon.launch?.minSpeed ?? 0);
 }
 
 /** A team's stock and locks as sent by the server's `inventory` message. */

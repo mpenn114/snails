@@ -71,14 +71,36 @@ export function silhouetteRgba(heights: Uint8Array): Uint8ClampedArray {
 export interface MinimapDot {
   x: number;
   y: number;
-  kind: 'snail' | 'projectile';
+  kind: 'snail' | 'projectile' | 'crate' | 'barrel' | 'mushroom' | 'mine';
   colour: string;
   active: boolean;
 }
 
-/** Snail and projectile dots (dead snails omitted) in minimap pixels. */
+/** Fill colours of the things lying on the map. */
+const ITEM_COLOURS = {
+  crate: '#e0a45a',
+  barrel: '#ff8a3d',
+  mushroom: '#c49bff',
+  mine: '#2b2438',
+} as const;
+
+/** Crate, barrel, mushroom and mine markers in minimap pixels. */
+function itemDots(snapshot: GameSnapshot, proj: MinimapProjection): MinimapDot[] {
+  const items = [
+    ...(snapshot.crates ?? []).map((c) => ({ kind: 'crate' as const, at: c.position })),
+    ...(snapshot.objects ?? []).map((o) => ({ kind: o.kind, at: o.position })),
+  ];
+  return items.map(({ kind, at }) => ({
+    ...proj.toMap(at.x, at.z),
+    kind,
+    colour: ITEM_COLOURS[kind],
+    active: false,
+  }));
+}
+
+/** Item markers, then snail and projectile dots (dead snails omitted), in minimap pixels. */
 export function minimapDots(snapshot: GameSnapshot, proj: MinimapProjection): MinimapDot[] {
-  const dots: MinimapDot[] = [];
+  const dots: MinimapDot[] = itemDots(snapshot, proj);
   const activeId = snapshot.turn.activeSnailId;
   for (const team of snapshot.teams) {
     for (const s of team.snails) {
