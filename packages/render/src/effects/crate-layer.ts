@@ -195,8 +195,7 @@ export class CrateLayer {
       if (e.type === 'crateCollected') {
         this.startPop(e.position, crateBandColour(e.defId));
         this.startFloat(e.position, e.text);
-      }
-      else if (e.type === 'crateDestroyed') this.startPop(e.position, PALETTE.soil);
+      } else if (e.type === 'crateDestroyed') this.startPop(e.position, PALETTE.soil);
     }
   }
 

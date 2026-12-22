@@ -36,8 +36,8 @@ const SWAY = /* glsl */ `
 
 const DITHER = /* glsl */ `
 if (vFade > 0.001) {
-  vec2 c = floor(mod(gl_FragCoord.xy, 4.0));
-  float d = mod(c.x * 2.0 + c.y * 3.0 + floor(c.y / 2.0) * 1.0 + c.x * c.y, 16.0) / 16.0;
+  // Interleaved gradient noise: an even, fine grain instead of a visible dot lattice.
+  float d = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
   if (d < vFade * 0.82) discard;
 }
 #include <dithering_fragment>

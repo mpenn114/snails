@@ -27,6 +27,13 @@ export interface RendererLike {
   setSize(width: number, height: number, updateStyle?: boolean): void;
   setPixelRatio(ratio: number): void;
   dispose(): void;
+  /** Compiles the programs of `scene` ahead of use (WebGLRenderer has these two). */
+  compileAsync?(
+    scene: THREE.Object3D,
+    camera: THREE.Camera,
+    target?: THREE.Scene,
+  ): Promise<unknown>;
+  setRenderTarget?(target: THREE.WebGLRenderTarget | null): void;
 }
 
 /** Frame scheduler (requestAnimationFrame-like). Returns a cancel handle. */
@@ -74,6 +81,8 @@ export interface RenderLoop {
    * direct rendering). The loop disposes the chain on `dispose` and when it is replaced.
    */
   setPost(post: FrameRenderer | null): void;
+  /** While held, updaters run but nothing is drawn (used while shaders compile). */
+  hold(held: boolean): void;
   /** Starts pulling frames (no-op if running or disposed). */
   start(): void;
   /** Halts frame scheduling. */
@@ -161,7 +170,8 @@ export function createRenderLoop(deps: RenderLoopDeps): RenderLoop {
   let source: RenderStateSource | null = deps.source ?? null;
   let handle: number | null = null;
   let last = 0;
-  let disposed = false;
+  let disposed = false,
+    held = false;
   const post = new PostSlot();
   let warp: ((realDt: number) => number) | null = null;
   const timings: LoopTimings = { updateMs: 0, renderMs: 0, avgUpdateMs: 0, avgRenderMs: 0 };
@@ -175,9 +185,8 @@ export function createRenderLoop(deps: RenderLoopDeps): RenderLoop {
     const state = source?.getState() ?? null;
     runUpdaters(updaters, dt, state, warp ? realDt : null);
     const t1 = now();
-    post.draw(deps, dt);
-    const t2 = now();
-    recordTimings(timings, t1 - t, t2 - t1);
+    if (!held) post.draw(deps, dt);
+    recordTimings(timings, t1 - t, now() - t1);
   };
   const stop = (): void => {
     if (handle !== null) scheduler.cancel(handle);
@@ -198,6 +207,7 @@ export function createRenderLoop(deps: RenderLoopDeps): RenderLoop {
     },
     stop,
     setPost: (next) => post.set(next),
+    hold: (v) => void (held = v),
     get running() {
       return handle !== null;
     },
