@@ -17,8 +17,21 @@ export interface TrailVfx {
   spacing: number;
 }
 
+/** Which explosion recipe a weapon uses. */
+export type BurstStyle =
+  | 'fire'
+  | 'salt'
+  | 'slime'
+  | 'water'
+  | 'spore'
+  | 'beetle'
+  | 'drill'
+  | 'paper';
+
 /** Look of one weapon's impact and trail. All multipliers are relative to the MG-09 default. */
 export interface WeaponVfx {
+  /** Explosion recipe. */
+  style: BurstStyle;
   /** Smoke tint (multiplied into the white-to-grey smoke ramp). */
   smokeTint: number;
   /** Smoke ball count multiplier. */
@@ -57,6 +70,7 @@ const FIRE = 0xff6a2a;
 
 /** Default look: the MG-09 explosion (unknown and mod weapons use this). */
 export const DEFAULT_VFX: WeaponVfx = {
+  style: 'fire',
   smokeTint: WHITE,
   smoke: 1,
   spread: 1,
@@ -108,6 +122,7 @@ const PROFILES = new Map<string, WeaponVfx>([
   [
     'base:salt-shaker',
     vfx({
+      style: 'salt',
       smoke: 0.5,
       debrisColours: SALT_CRYSTALS,
       debris: 1.3,
@@ -121,6 +136,7 @@ const PROFILES = new Map<string, WeaponVfx>([
   [
     'base:slime-grenade',
     vfx({
+      style: 'slime',
       smokeTint: SLIME,
       smoke: 0.8,
       debrisColours: GOO,
@@ -135,6 +151,7 @@ const PROFILES = new Map<string, WeaponVfx>([
   [
     'base:slime-rope',
     vfx({
+      style: 'slime',
       smoke: 0.3,
       debrisColours: GOO,
       sparks: 0,
@@ -146,6 +163,7 @@ const PROFILES = new Map<string, WeaponVfx>([
   [
     'base:dew-bomb',
     vfx({
+      style: 'water',
       smokeTint: 0xe6f6ff,
       smoke: 1.2,
       debrisColours: SPLASH,
@@ -160,6 +178,7 @@ const PROFILES = new Map<string, WeaponVfx>([
   [
     'base:spore-cloud',
     vfx({
+      style: 'spore',
       smokeTint: SPORE,
       smoke: 1.8,
       spread: 1.4,
@@ -175,6 +194,7 @@ const PROFILES = new Map<string, WeaponVfx>([
   [
     'base:beetle-barrage',
     vfx({
+      style: 'beetle',
       smokeTint: 0xcfd8c0,
       smoke: 1.6,
       spread: 2.2,
@@ -199,6 +219,7 @@ const PROFILES = new Map<string, WeaponVfx>([
   [
     'base:shell-drill',
     vfx({
+      style: 'drill',
       smoke: 0.6,
       debris: 1.6,
       sparkColour: 0xffe08a,
@@ -224,6 +245,7 @@ const PROFILES = new Map<string, WeaponVfx>([
   [
     'base:snail-mail',
     vfx({
+      style: 'paper',
       smokeTint: PALETTE.uiPaper,
       smoke: 0.9,
       debrisColours: PAPER,

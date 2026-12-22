@@ -1,0 +1,48 @@
+import type { SimEvent, Vec3 } from '@snails/core';
+import type { MatchRenderer } from '@snails/render';
+
+/** Hooks a capture script uses to set off blasts and step time (see `e2e/vfx-sheet.mjs`). */
+export interface BoomHooks {
+  __boom?: (radius: number, weaponId: string, x: number, z: number) => Promise<Vec3>;
+  __advance?: (frames: number) => Promise<void>;
+  __look?: (at: Vec3, distance: number) => void;
+}
+
+const FRAME_MS = 1000 / 60;
+
+/** Highest solid point under (x, z), or `fallback` over open water. */
+function surface(renderer: MatchRenderer, x: number, z: number, fallback: number): number {
+  const grid = renderer.terrainReplica?.grid;
+  if (!grid) return fallback;
+  for (let y = grid.worldSize().y; y > 0; y -= 0.25) if (grid.isSolid({ x, y, z })) return y;
+  return fallback;
+}
+
+/**
+ * Installs `window.__boom` (a synthetic explosion at an offset from `origin`), `__advance` and
+ * `__look`. `pose` is the live shot-camera pose, mutated in place.
+ */
+export function installBoomHooks(
+  renderer: MatchRenderer,
+  frame: (dtMs: number) => Promise<void>,
+  origin: Vec3,
+  pose: { eye: Vec3; look: Vec3 },
+): void {
+  const w = window as unknown as BoomHooks;
+  w.__look = (at, distance) => {
+    pose.look = { x: at.x, y: at.y + distance * 0.1, z: at.z };
+    pose.eye = { x: at.x + distance * 0.5, y: at.y + distance * 0.45, z: at.z + distance * 0.75 };
+  };
+  w.__boom = async (radius, weaponId, dx, dz) => {
+    const x = origin.x + dx;
+    const z = origin.z + dz;
+    const position = { x, y: surface(renderer, x, z, origin.y) + 0.1, z };
+    const events: SimEvent[] = [{ type: 'explosion', position, radius, weaponId }];
+    renderer.handleEvents(events);
+    return position;
+  };
+  w.__advance = async (frames) => {
+    for (let i = 0; i < frames; i++) await frame(FRAME_MS);
+    await frame(0);
+  };
+}

@@ -20,6 +20,7 @@ import {
   type QualityTier,
 } from '@snails/render';
 import { HARNESS_WEAPON, harnessMatchOptions } from './fake-server';
+import { installBoomHooks } from './boom-shot';
 import { reviewKind, reviewTeamCount, setupReview } from './review-scene';
 import { TERRAIN_TEXTURES } from '../terrain-textures';
 
@@ -408,6 +409,7 @@ export async function runShot(canvas: HTMLCanvasElement, params: URLSearchParams
   await applyReact(renderer, params, active?.id, frame);
   await settle();
   await frame(0);
+  installBoomHooks(renderer, frame, snail, pose);
   Object.assign(window as unknown as ShotWindow, {
     __shotInfo: { cam, tier, seed, blast, snail },
     __shotReady: true,

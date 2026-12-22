@@ -6,6 +6,7 @@ import { ExplosionEffects } from './effects/explosion-effects.js';
 import { TechUnlockBurst } from './effects/tech-unlock-burst.js';
 import { ResearchVisuals, type TeamResearchInput } from './research/research-visuals.js';
 import type { TechVisualLookup } from './research/shell-look.js';
+import { gridGroundSampler, groundColoursFor } from './effects/ground-sampler.js';
 import { SplashEffects } from './effects/splash-effects.js';
 import { moodForSeed, moodSeedFromGrid, type MoodName } from './environment/mood.js';
 import { createWindParticles, type WindParticles } from './environment/wind-particles.js';
@@ -217,7 +218,7 @@ export class MatchRenderer {
     const strands = this.makeStrands(q.particleScale);
     const [scheduled, crates] = [new ScheduledLayer(), new CrateLayer()];
     const hill = new HillLayer();
-    const explosions = this.makeExplosions(q.particleScale, q.maxDynamicLights);
+    const explosions = this.makeExplosions(q, grid, mapStyle);
     const props = this.makeProps(grid, waterLevel, q, mapStyle);
     view.roots.entities.add(snails.group, snails.debrisGroup, ...(props ? [props.group] : []));
     const splashes = this.makeSplashes(view, source, waterLevel);
@@ -290,10 +291,12 @@ export class MatchRenderer {
     });
   }
 
-  private makeExplosions(quality: number, maxLights: number): ExplosionEffects {
+  private makeExplosions(q: TierProfile, grid: SdfGrid, style: TerrainStyle): ExplosionEffects {
     return new ExplosionEffects({
-      quality,
-      maxLights,
+      quality: q.particleScale,
+      maxLights: q.maxDynamicLights,
+      ground: gridGroundSampler(grid),
+      colours: groundColoursFor(style),
       ...(this.deps.random ? { random: this.deps.random } : {}),
     });
   }
