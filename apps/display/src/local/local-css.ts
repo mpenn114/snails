@@ -44,9 +44,7 @@ export const LOCAL_CSS = `
 .s-start{font-size:2vw;padding:1.2vh 3vw;color:var(--snl-ink);background:linear-gradient(180deg,#ffd27a,var(--snl-accent));box-shadow:0 .45vw 0 #9a3c12}
 .lh{position:fixed;inset:0;z-index:8;pointer-events:none;font-family:var(--snl-font);color:var(--snl-paper)}
 .lh[hidden],.lh [hidden]{display:none}
-.local-play .board{left:1.6vw;right:auto;top:15vh;bottom:auto;flex-direction:column;align-items:stretch;gap:.7vh;width:34vw;transform:scale(.6);transform-origin:0 0}
-.local-play .board .card{flex:none;width:auto;max-width:none}
-.lh-bar{position:absolute;left:15vw;bottom:1.2vh;width:70vw;display:flex;flex-direction:column;align-items:center;gap:.8vh}
+.lh-bar{position:absolute;right:1vw;bottom:1.2vh;width:70vw;display:flex;flex-direction:column;align-items:center;gap:.8vh}
 .lh-status{font-size:1.5vw;font-weight:900;padding:.4vh 1.4vw;border-radius:999px;background:rgba(28,18,48,.85);border:.18vw solid var(--tc,#888);white-space:nowrap}
 .lh-status b{color:#ffd166;margin-left:.8vw;font-variant-numeric:tabular-nums}
 .lh-row{display:flex;align-items:stretch;gap:.8vw;width:100%}
