@@ -90,7 +90,7 @@ describe('cue planner', () => {
     p.plan({ type: 'turnStart', teamId: 'red', snailId: 'r1', durationMs: 30000 });
     const timer = (ms: number): ServerMessage => ({ type: 'turnTimer', remainingMs: ms });
     expect(p.plan(timer(6000))).toEqual([]);
-    expect(p.plan(timer(4900))).toEqual([{ kind: 'tick', own: true }]);
+    expect(p.plan(timer(4900))).toEqual([{ kind: 'tick', own: true, seconds: 5 }]);
     expect(p.plan(timer(4500))).toEqual([]);
     expect(p.plan(timer(3900))).toHaveLength(1);
     expect(p.plan(timer(0))).toEqual([]);
@@ -119,26 +119,35 @@ describe('haptics', () => {
 });
 
 function fakeCtx() {
+  const param = () => ({
+    value: 0,
+    setValueAtTime: vi.fn(),
+    linearRampToValueAtTime: vi.fn(),
+    exponentialRampToValueAtTime: vi.fn(),
+    setTargetAtTime: vi.fn(),
+  });
   const node = () => ({
     connect: (n: unknown) => n,
-    gain: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
-    frequency: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+    gain: param(),
+    frequency: param(),
+    Q: param(),
+    playbackRate: param(),
     start: vi.fn(),
     stop: vi.fn(),
   });
-  const ctx = {
+  return {
     state: 'suspended',
     currentTime: 0,
-    sampleRate: 100,
+    sampleRate: 1000,
     destination: {},
     resume: vi.fn(async () => undefined),
     close: vi.fn(async () => undefined),
     createOscillator: vi.fn(node),
     createGain: vi.fn(node),
+    createBiquadFilter: vi.fn(node),
     createBufferSource: vi.fn(node),
-    createBuffer: () => ({ getChannelData: () => new Float32Array(100) }),
+    createBuffer: (_c: number, n: number) => ({ getChannelData: () => new Float32Array(n) }),
   };
-  return ctx;
 }
 
 describe('audio engine', () => {
@@ -219,5 +228,19 @@ describe('iOS audio unlock', () => {
     (ctx as { state: string }).state = 'interrupted';
     a.unlock();
     expect(ctx.resume).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('phone audio scope', () => {
+  it('plays own moments and taps, never other players', () => {
+    const ctx = fakeCtx();
+    ctx.state = 'running';
+    const a = createAudioEngine(() => ctx as unknown as AudioContext);
+    a.unlock();
+    ctx.createOscillator.mockClear();
+    a.play({ kind: 'turnStart', own: false });
+    expect(ctx.createOscillator).not.toHaveBeenCalled();
+    a.play({ kind: 'click', own: false });
+    expect(ctx.createOscillator).toHaveBeenCalled();
   });
 });

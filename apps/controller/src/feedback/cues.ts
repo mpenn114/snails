@@ -3,7 +3,20 @@ import type { ServerMessage } from '@snails/protocol';
 
 /** A feedback cue. `own` marks cues that concern this player (haptics fire only for those). */
 export interface Cue {
-  kind: 'turnStart' | 'fire' | 'damage' | 'explosion' | 'tick' | 'select' | 'click';
+  kind:
+    | 'turnStart'
+    | 'fire'
+    | 'damage'
+    | 'explosion'
+    | 'tick'
+    | 'select'
+    | 'click'
+    | 'crate'
+    | 'research'
+    | 'victory'
+    | 'defeat';
+  /** Seconds left, for countdown ticks. */
+  seconds?: number;
   own: boolean;
 }
 
@@ -27,6 +40,34 @@ interface Pos {
   z: number;
 }
 
+/** What the event mapping needs to know about this player. */
+interface Mine {
+  myTeam: string | null;
+  mySnails: ReadonlySet<string>;
+  nearMe: (p: Pos, radius: number) => boolean;
+}
+
+/** Cues for one simulation event. */
+function eventCues(e: ReturnType<typeof decodeEventBatch>[number], me: Mine): Cue[] {
+  switch (e.type) {
+    case 'projectileFired':
+      return [{ kind: 'fire', own: me.mySnails.has(e.snailId) }];
+    case 'explosion':
+      return [{ kind: 'explosion', own: me.nearMe(e.position, e.radius) }];
+    case 'snailDamaged':
+      return me.mySnails.has(e.snailId) ? [{ kind: 'damage', own: true }] : [];
+    case 'crateCollected':
+      return me.mySnails.has(e.snailId) ? [{ kind: 'crate', own: true }] : [];
+    case 'researchCompleted':
+      return e.teamId === me.myTeam ? [{ kind: 'research', own: true }] : [];
+    case 'matchEnded':
+      if (e.status !== 'won' || me.myTeam === null) return [];
+      return [{ kind: e.winnerTeamId === me.myTeam ? 'victory' : 'defeat', own: true }];
+    default:
+      return [];
+  }
+}
+
 /** Creates a planner for `playerId` (needs lobbyState for my team and matchStarted for my snails). */
 export function createCuePlanner(
   playerId: string | null,
@@ -45,19 +86,6 @@ export function createCuePlanner(
       const s = positions.get(id);
       return s !== undefined && Math.hypot(s.x - p.x, s.y - p.y, s.z - p.z) <= near + radius;
     });
-
-  const fromEvents = (msg: Extract<ServerMessage, { type: 'eventBatch' }>): Cue[] => {
-    const out: Cue[] = [];
-    for (const e of decodeEventBatch(msg)) {
-      if (e.type === 'projectileFired') out.push({ kind: 'fire', own: mySnails.has(e.snailId) });
-      else if (e.type === 'explosion') {
-        out.push({ kind: 'explosion', own: nearMe(e.position, e.radius) });
-      } else if (e.type === 'snailDamaged' && mySnails.has(e.snailId)) {
-        out.push({ kind: 'damage', own: true });
-      }
-    }
-    return out;
-  };
 
   const plan = (msg: ServerMessage): Cue[] => {
     switch (msg.type) {
@@ -81,10 +109,11 @@ export function createCuePlanner(
         const sec = Math.ceil(msg.remainingMs / 1000);
         if (sec >= lastTickSec) return [];
         lastTickSec = sec;
-        return [{ kind: 'tick', own: activeTeam !== null && activeTeam === myTeam }];
+        const own = activeTeam !== null && activeTeam === myTeam;
+        return [{ kind: 'tick', own, seconds: sec }];
       }
       case 'eventBatch':
-        return fromEvents(msg);
+        return decodeEventBatch(msg).flatMap((e) => eventCues(e, { myTeam, mySnails, nearMe }));
       default:
         return [];
     }

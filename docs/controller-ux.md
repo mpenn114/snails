@@ -175,8 +175,9 @@ Slides up over a dimmed 3D scene; touching the scene closes it.
 - Fire: a heavy pulse. Own snail hit: a double pulse. Turn start: a long pulse.
 - Research complete: a rising pattern. All haptics respect a settings toggle and
   `navigator.vibrate` availability.
-- Phone audio is minimal and off by default (the big screen carries audio); a toggle enables
-  SFX for single-phone play.
+- Phone audio is minimal (the big screen carries music, ambience and voices): a phone plays
+  only interface taps and its own player's moments (turn, countdown, hits, crates, research,
+  result), with no reverb and few voices. A mute toggle and volume slider turn it off.
 
 ## 7. Performance and battery settings
 

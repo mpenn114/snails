@@ -8,6 +8,7 @@ import {
   pickDefaultTier,
   audioContextFactory,
   createSynth,
+  DEFAULT_LEVELS,
   loadAudioSettings,
   saveAudioSettings,
   muteFromQuery,
@@ -125,20 +126,30 @@ const synth = createSynth({
   createContext: audioContextFactory(window as unknown as AudioWindow),
   muted: audioSettings.muted || muteFromQuery(location.search),
   volume: audioSettings.volume,
+  levels: audioSettings.levels,
 });
 const displayAudio = createDisplayAudio(synth);
-// Host shortcuts, remembered between launches: M toggles mute, [ and ] change the volume.
+// Host shortcuts, remembered between launches: M mutes, N toggles music, [ and ] change volume.
 let displayMuted = audioSettings.muted;
+let musicLevel = audioSettings.levels?.music ?? DEFAULT_LEVELS.music;
 window.addEventListener('keydown', (e) => {
   const step = e.key === ']' ? 0.1 : e.key === '[' ? -0.1 : 0;
-  if (e.key.toLowerCase() !== 'm' && step === 0) return;
+  const key = e.key.toLowerCase();
+  if (key !== 'm' && key !== 'n' && step === 0) return;
   if (step !== 0) synth.setVolume(Math.min(1, Math.max(0, synth.getVolume() + step)));
-  else {
+  else if (key === 'n') {
+    musicLevel = musicLevel > 0 ? 0 : DEFAULT_LEVELS.music;
+    synth.setBusLevel('music', musicLevel);
+  } else {
     displayMuted = !displayMuted;
     synth.setMuted(displayMuted);
   }
   try {
-    saveAudioSettings(window.localStorage, { muted: displayMuted, volume: synth.getVolume() });
+    saveAudioSettings(window.localStorage, {
+      muted: displayMuted,
+      volume: synth.getVolume(),
+      levels: { ...audioSettings.levels, music: musicLevel },
+    });
   } catch {
     // Storage is a convenience only.
   }

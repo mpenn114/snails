@@ -9,6 +9,10 @@ export const HAPTIC_PATTERNS: Readonly<Record<Cue['kind'], number[]>> = {
   tick: [15],
   select: [8],
   click: [6],
+  crate: [30, 40, 30],
+  research: [40, 50, 40, 50, 90],
+  victory: [80, 60, 80, 60, 80, 60, 240],
+  defeat: [240],
 };
 
 /** Environment for haptics (injectable). */
