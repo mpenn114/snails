@@ -92,8 +92,11 @@ async function phoneRow(browser, base, errors) {
     await page.fill('#name', name);
     await page.fill('#room', code);
     await page.click('form.join button[type=submit]');
-    await page.waitForSelector('.lobby .teams');
-    await page.click(`.lobby .teams button[data-v="${team}"]`);
+    // Teams are auto-assigned on join (the `.teams` row is hot-seat only): check the slot chip.
+    await page.waitForFunction(
+      (t) => document.querySelector('.lobby .slot')?.textContent === t,
+      team,
+    );
     await page.click(`.lobby .colours button.pick:not([disabled]) >> nth=${i}`);
     await page.click('.lobby button.ready');
     phones.push(page);

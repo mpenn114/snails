@@ -1,6 +1,13 @@
 import type { LobbyPlayer, MatchSettings } from '@snails/protocol';
 import { matchingPreset } from '@snails/protocol';
-import { cpuCharacter, logoHtml, mapArtSvg, MAP_CARDS, teamMarkerHtml } from '@snails/render';
+import {
+  cpuCharacter,
+  logoHtml,
+  mapArtSvg,
+  MAP_CARDS,
+  teamMarkerHtml,
+  hatArtSvg,
+} from '@snails/render';
 import { readyCount } from './lobby-logic';
 import { injectDisplayMenuStyles } from './lobby-css';
 import { encodeQr, qrToSvg } from './qr';
@@ -61,6 +68,11 @@ function stateBadge(p: LobbyPlayer): string {
 }
 
 /** One player card: avatar, team name, player, state and the snail names that will play. */
+/** The team's chosen hat, perched on its card portrait. */
+function hatBadge(hat: string | undefined): string {
+  return hat ? `<span class="hat">${hatArtSvg(hat)}</span>` : '';
+}
+
 function teamCard(p: LobbyPlayer, snails: number, index: number, fresh: boolean): string {
   const colour = safeColour(p.colour);
   const names = (p.snailNames ?? []).slice(0, snails);
@@ -72,7 +84,7 @@ function teamCard(p: LobbyPlayer, snails: number, index: number, fresh: boolean)
     : `<div class="who">${esc(p.name)}</div>`;
   const hello = fresh ? `<span class="hello">${GREETINGS[index % GREETINGS.length]}</span>` : '';
   return `<section class="team${fresh ? ' fresh' : ''}" style="--tc:${colour};--n:${index}">
-    <div class="avatar">${avatar(p, colour)}</div><div class="team-body">
+    <div class="avatar">${avatar(p, colour)}${hatBadge(p.hat)}</div><div class="team-body">
     <div class="team-head">${teamMarkerHtml(p.colour)}<span class="team-name">${esc(p.teamName || p.name)}</span></div>
     ${who}${roll}</div>${stateBadge(p)}${hello}</section>`;
 }

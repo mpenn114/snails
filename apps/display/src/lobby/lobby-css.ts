@@ -26,7 +26,8 @@ export const DISPLAY_MENU_CSS = `
 .lobby .team{position:relative;display:flex;align-items:center;gap:1vw;padding:.8vw 1vw;border-radius:1.4vw;background:linear-gradient(90deg,color-mix(in srgb,var(--tc) 55%,#1c1230),rgba(28,18,48,.86) 62%);border:.18vw solid var(--tc);box-shadow:0 .6vw 1.6vw rgba(0,0,0,.4);flex:0 1 auto;min-height:0}
 .lobby .team.fresh{animation:lobby-pop .7s cubic-bezier(.2,1.7,.4,1) both}
 @keyframes lobby-pop{from{opacity:0;transform:translateX(8vw) scale(.8) rotate(4deg)}}
-.lobby .avatar{width:5vw;flex:none;animation:lobby-wiggle 3.2s ease-in-out infinite;animation-delay:calc(var(--n)*-.7s);transform-origin:50% 90%}
+.lobby .avatar .hat{position:absolute;left:36%;top:-38%;width:66%;transform:rotate(12deg);filter:drop-shadow(0 .2vw .2vw rgba(0,0,0,.4))}
+.lobby .avatar{position:relative;width:5vw;flex:none;animation:lobby-wiggle 3.2s ease-in-out infinite;animation-delay:calc(var(--n)*-.7s);transform-origin:50% 90%}
 .lobby .avatar svg{display:block;width:100%;height:auto}
 @keyframes lobby-wiggle{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg) translateY(-.3vw)}}
 .lobby .team-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:.25vw}
