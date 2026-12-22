@@ -134,6 +134,7 @@ When `PropLayer` gets a `garden` map style, the greenery is code-built and the m
 - Projectiles: dark back-face outline, a halo and ribbon trail (`ribbon-trail.ts`) in the weapon's colour, smoke wisps, and a small point light on the first `min(2, maxDynamicLights)` shells. Water entry (`splash-effects.ts`) shows a jet, crown, droplets and foam rings (`water-ring.ts`).
 - Warm-up (`prewarm.ts`): drawing is held from match start until the scene is built (at most 6 s) and every program, including stand-ins for lazily created layers, is linked with `compileAsync` against the render target frames really use (15 s cap).
 - Capture: `node e2e/vfx-sheet.mjs` writes time-sequence sheets per recipe and size; `display-crater-flash` (`&fx=3`) and `display-crater-smoke` (`&fx=30`) show single moments.
+- Phones have no bloom and are often used outdoors, so the `mobile` tier lights golden hour and dusk brighter and with a higher sun (`phoneMood` in `environment/mood.ts`).
 - Visual RNG is independent of the sim RNG.
 
 ## Camera system

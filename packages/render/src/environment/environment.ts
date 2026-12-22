@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { QualityTier } from '../quality.js';
 import type { FrameUpdater } from '../render-loop.js';
 import { createFireflies } from './fireflies.js';
-import { MOODS, type MoodName } from './mood.js';
+import { MOODS, phoneMood, type MoodName } from './mood.js';
 import { createLighting, type Bounds3, type Lighting } from './lighting.js';
 import { createSky, type Sky } from './sky.js';
 import { createWater, type Water } from './water.js';
@@ -67,7 +67,7 @@ export function createEnvironment(root: THREE.Group, opts: EnvironmentOptions): 
     },
     setMood(next) {
       mood = next;
-      const m = MOODS[next];
+      const m = opts.tier === 'mobile' ? phoneMood(MOODS[next]) : MOODS[next];
       lighting.setMood(m);
       water.setMood(m);
       sky.setMood(m);

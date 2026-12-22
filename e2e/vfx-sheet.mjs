@@ -1,6 +1,6 @@
 // Time-sequence captures of explosions: `pnpm build && NODE_PATH=$(npm root -g) node e2e/vfx-sheet.mjs`.
 // Writes one PNG per case (frames side by side, 60 fps frame numbers) into VFX_DIR.
-// VFX_CASES=medium,salt limits the run; VFX_QUALITY picks the tier; VFX_WATER=1 adds a sea shot.
+// VFX_CASES=medium,salt limits the run; VFX_QUALITY picks the tier.
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium, startServer, step, watch } from './lib.mjs';

@@ -217,8 +217,7 @@ export class MatchRenderer {
     const strands = makeStrands(q.particleScale, this.deps.random);
     const explosions = makeExplosions(q, grid, mapStyle, this.deps.random);
     const loader = () => this.deps.modelLoader ?? (this.ownedLoader ??= createGltfModelLoader());
-    const base = this.deps.modelBaseUrl;
-    const props = makeProps(grid, waterLevel, q, mapStyle, base, loader);
+    const props = makeProps(grid, waterLevel, q, mapStyle, this.deps.modelBaseUrl, loader);
     view.roots.entities.add(snails.group, snails.debrisGroup, ...(props ? [props.group] : []));
     const splashes = makeSplashes(view, source, waterLevel, this.deps.random);
     const wind = makeWind(grid, q.particleScale, this.deps.random);
