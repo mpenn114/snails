@@ -23,6 +23,9 @@ import type { InventoryView, WeaponLike, WeaponTile } from './weapon-list';
 import { SHEET_CSS } from './sheet.css';
 import { SHEET_HTML, renderCards, wireSheet } from './weapon-sheet';
 import { createEndTurn } from './end-turn';
+import { wireJumpButton } from './jump-button';
+import { trackRetreat } from './retreat';
+import type { Retreat } from './retreat';
 import { iconSvg } from '@snails/render';
 import { aimSource, trackServerAim, wireFireButton } from './fire-button';
 
@@ -45,13 +48,15 @@ export interface ControlsOptions {
 const OWN_HTML = `
   <div class="ctl-stick" aria-label="Move joystick">${iconSvg('ui:move')}<div class="ctl-knob"></div></div>
   <div class="ctl-aim"><div class="ctl-aimvis"></div></div>
-  <button type="button" class="ctl-btn ctl-jump">${iconSvg('ui:jump')}<span>Jump</span></button>
+  <button type="button" class="ctl-btn ctl-jump">${iconSvg('ui:jump')}<span>Jump</span><small aria-hidden="true">${iconSvg('ui:backflip')}hold</small></button>
+  <button type="button" class="ctl-btn ctl-flip" aria-label="Backflip">${iconSvg('ui:backflip')}</button>
   <button type="button" class="ctl-btn ctl-wbtn" aria-haspopup="dialog"><span class="ctl-wicon"></span><span class="ctl-badge"></span></button>
   <button type="button" class="ctl-btn ctl-aimbtn">${iconSvg('ui:aim')}<span class="ctl-btn-label">Aim</span></button>
   <div class="ctl-gauge" role="progressbar" aria-label="Shot power" aria-valuemin="0" aria-valuemax="100">
     <div class="ctl-gauge-fill"></div><span class="ctl-gauge-pct">0%</span>
     <span class="ctl-gauge-hint">Hold Fire to charge, release to shoot</span></div>
   <button type="button" class="ctl-btn ctl-fire" aria-label="Fire: hold to charge power, release to shoot">${iconSvg('ui:fire')}<span class="ctl-fire-label">Fire</span></button>
+  <button type="button" class="ctl-btn ctl-shell" aria-label="Hide in shell: ends your turn, protected until your next one">${iconSvg('ui:retreat')}<span>Hide in shell</span><b class="ctl-shell-time"></b></button>
   ${SHEET_HTML}`;
 
 function q<T extends HTMLElement>(root: HTMLElement, sel: string): T {
@@ -64,21 +69,55 @@ function updateHud(
   hud: HTMLElement,
   tracker: TurnTracker,
   total: { last: number; ms: number },
+  retreat: Retreat,
 ): void {
   const v = tracker.view;
   root.classList.toggle('mine', v.myTurn);
-  const ms = v.timer ? remainingAt(v.timer, Date.now()) : 0;
-  hud.style.display = v.timer ? '' : 'none';
+  const fleeing = retreat.active();
+  const ms = fleeing ? retreat.remaining() : v.timer ? remainingAt(v.timer, Date.now()) : 0;
+  const shown = fleeing || v.timer !== null;
+  hud.style.display = shown ? '' : 'none';
   const t = q(hud, '.ctl-time');
-  t.textContent = v.timer ? formatTimer(ms) : '--';
-  const warn = v.timer !== null && isWarning(ms);
+  t.textContent = shown ? formatTimer(ms) : '--';
+  t.classList.toggle('long', t.textContent.length > 2);
+  q(root, '.ctl-shell-time').textContent = fleeing ? `${Math.ceil(ms / 1000)}` : '';
+  const warn = shown && isWarning(ms);
   t.classList.toggle('warn', warn);
   hud.classList.toggle('warn', warn);
   // A jump upwards is a new turn: it sets the full length of the ring.
-  total.ms = ms > total.last + 2000 ? ms : Math.max(total.ms, ms);
-  total.last = ms;
+  if (!fleeing) {
+    total.ms = ms > total.last + 2000 ? ms : Math.max(total.ms, ms);
+    total.last = ms;
+  }
+  const full = fleeing ? retreat.total() : total.ms;
   const ring = hud.querySelector<SVGElement>('.ctl-ring');
-  if (ring) ring.style.strokeDashoffset = String(100 - (100 * ms) / Math.max(total.ms, ms, 1));
+  if (ring) ring.style.strokeDashoffset = String(100 - (100 * ms) / Math.max(full, ms, 1));
+}
+
+/** In the retreat window the shot is gone: aim and weapons switch off, the shell button shows. */
+function paintRetreat(root: HTMLElement, sheet: HTMLElement, on: boolean): void {
+  if (on) sheet.classList.remove('open');
+  root.classList.toggle('retreat', on);
+  q<HTMLButtonElement>(root, '.ctl-aimbtn').disabled = on;
+  q<HTMLButtonElement>(root, '.ctl-wbtn').disabled = on;
+}
+
+/** Follows the retreat window; `onOpen` lets go of the shot's inputs when it opens. */
+function wireRetreat(
+  client: ControllerClient,
+  root: HTMLElement,
+  sheet: HTMLElement,
+  paint: () => void,
+  onOpen: () => void,
+): Retreat {
+  const retreat = trackRetreat(client);
+  retreat.onChange(() => {
+    const on = retreat.active();
+    if (on) onOpen();
+    paintRetreat(root, sheet, on);
+    paint();
+  });
+  return retreat;
 }
 
 /** Wires buttons plus blur/visibility release; returns a disposer that also releases and disposes gestures. */
@@ -88,7 +127,12 @@ function wireButtons(
   sheet: HTMLElement,
   gestures: Gestures[],
 ): () => void {
-  q(root, '.ctl-jump').addEventListener('click', () => client.send({ type: 'jump' }));
+  const offJump = wireJumpButton(q(root, '.ctl-jump'), {
+    jump: () => client.send({ type: 'jump' }),
+    backflip: () => client.send({ type: 'backflip' }),
+  });
+  q(root, '.ctl-flip').addEventListener('click', () => client.send({ type: 'backflip' }));
+  q(root, '.ctl-shell').addEventListener('click', () => client.send({ type: 'shellRetreat' }));
   q(root, '.ctl-wbtn').addEventListener('click', () => sheet.classList.toggle('open'));
   wireSheet(sheet);
   const release = (): void => gestures.forEach((g) => g.release());
@@ -98,6 +142,7 @@ function wireButtons(
   window.addEventListener('blur', release);
   document.addEventListener('visibilitychange', onVisibility);
   return () => {
+    offJump();
     release();
     gestures.forEach((g) => g.dispose());
     window.removeEventListener('blur', release);
@@ -270,26 +315,30 @@ export function mountControls(
   const tracker = trackTurns(client, opts.playerId);
   const sheet = q(root, '.ctl-sheet');
   const inventory = trackInventory(client);
-  const picker = createPicker(root, client, opts, tracker, inventory, sheet);
-  const rebuild = picker.rebuild;
+  const { rebuild, selected } = createPicker(root, client, opts, tracker, inventory, sheet);
   inventory.onChange(rebuild);
 
   const facing = opts.screenFacing ?? (() => DEFAULT_SCREEN_FACING);
   const steering = trackSteering(client, opts.weapons);
   const aimWiring = wireAimAndFire(root, client, opts, facing, steering.active, () =>
-    needsCharge(opts.weapons.find((w) => w.id === picker.selected())),
+    needsCharge(opts.weapons.find((w) => w.id === selected())),
   );
-  const { gestures } = aimWiring;
   const release = (): void => {
-    gestures.forEach((g) => g.release());
+    aimWiring.gestures.forEach((g) => g.release());
     aimWiring.fire.cancel();
   };
-  const wired = wireButtons(root, client, sheet, gestures);
+  const wired = wireButtons(root, client, sheet, aimWiring.gestures);
 
   const endTurn = createEndTurn(q(root, '.ctl-own'), client);
   const total = { last: 0, ms: 0 };
+  const paint = (): void => updateHud(root, hud, tracker, total, retreat);
+  const retreat = wireRetreat(client, root, sheet, paint, () => {
+    release();
+    opts.aimStore?.setAimMode(false);
+    endTurn.reset();
+  });
   const offAimButton = opts.aimStore ? wireAimButton(q(root, '.ctl-aimbtn'), opts.aimStore) : null;
-  const tick = setInterval(() => updateHud(root, hud, tracker, total), 250);
+  const tick = setInterval(paint, 250);
   const off = tracker.onChange(() => {
     opts.aimStore?.setMyTurn(tracker.view.myTurn);
     if (!tracker.view.myTurn) {
@@ -297,11 +346,11 @@ export function mountControls(
       sheet.classList.remove('open');
       endTurn.reset();
     }
-    updateHud(root, hud, tracker, total);
+    paint();
     rebuild();
   });
   opts.aimStore?.setMyTurn(tracker.view.myTurn);
-  updateHud(root, hud, tracker, total);
+  paint();
   rebuild();
 
   return () => {
@@ -309,6 +358,7 @@ export function mountControls(
     endTurn.dispose();
     clearInterval(tick);
     steering.dispose();
+    retreat.dispose();
     aimWiring.dispose();
     inventory.dispose();
     off();
