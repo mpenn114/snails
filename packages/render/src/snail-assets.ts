@@ -1,16 +1,22 @@
-import { createToonMaterial } from './style/materials.js';
-import { applySkinFinish, skinFinishForTier } from './snail/body-sheen.js';
+import * as THREE from 'three';
+import type { QualityTier } from './quality.js';
+import type { ShellMaterialKind } from './research/shell-look.js';
+import { MarkerAssets } from './snail/active-marker.js';
+import { buildSnailBody, type SnailBodyParts } from './snail/body-geometry.js';
 import {
   createContactShadowGeometry,
   createContactShadowMaterial,
 } from './snail/contact-shadow.js';
-import { PALETTE } from './style/palette.js';
-import { buildSnailBody, type SnailBodyParts } from './snail/body-geometry.js';
+import { buildCross } from './snail/eyes.js';
+import { buildHat, type HatId, type HatModel } from './snail/hats/index.js';
+import { LabelAssets } from './snail/label-assets.js';
+import { buildMouth, type MouthShape } from './snail/mouth.js';
 import { buildShellGeometry, shellParamsFromSeed, type ShellLod } from './snail/shell-geometry.js';
-import type { ShellMaterialKind } from './research/shell-look.js';
 import { createShellMaterial, shellMaterialKey } from './snail/shell-material.js';
-import type { QualityTier } from './quality.js';
-import * as THREE from 'three';
+import { buildStars } from './snail/stars.js';
+import { createToonMaterial } from './style/materials.js';
+
+export * from './snail/label-assets.js';
 
 /** Snail level of detail for a quality tier: full on high/medium, cheap on low/mobile. */
 export function snailLodForTier(tier: QualityTier): ShellLod {
@@ -25,133 +31,40 @@ export interface SnailAssetsOptions {
   lod?: ShellLod;
 }
 
-/** Creates a texture showing `text` (used for name tags), optionally edged in a team colour. */
-export type LabelTextureFactory = (text: string, colour?: number) => THREE.Texture;
-
-/** Default factory: draws the text on a dark backing plate with a team-coloured edge (browser only). */
-export const canvasLabelFactory: LabelTextureFactory = (text, colour) => {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    const edge = colour === undefined ? '#ffffff' : `#${colour.toString(16).padStart(6, '0')}`;
-    ctx.beginPath();
-    ctx.roundRect(8, 16, 496, 96, 40);
-    ctx.fillStyle = 'rgba(14,16,20,0.82)';
-    ctx.fill();
-    ctx.lineWidth = 10;
-    ctx.strokeStyle = edge;
-    ctx.stroke();
-    ctx.font = 'bold 66px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = 10;
-    ctx.strokeStyle = 'rgba(0,0,0,0.9)';
-    ctx.strokeText(text, 256, 66, 440);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(text, 256, 66, 440);
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-};
-
-/** Width of the health bar in metres. */
-export const BAR_WIDTH = 1.2;
-/** Height of the health fill in metres. */
-export const BAR_FILL_H = 0.2;
-/** Fill colour by health: healthy, hurt, critical (paired with the fill length, not colour alone). */
-export const BAR_COLOURS = { ok: 0x7ed957, hurt: 0xf2b134, low: 0xe5484d } as const;
-
-/** Fill colour for a health fraction. */
-export function barColourFor(frac: number): number {
-  return frac > 0.5 ? BAR_COLOURS.ok : frac > 0.25 ? BAR_COLOURS.hurt : BAR_COLOURS.low;
-}
-
-const circle = (n: number, r: number, rot = 0): [number, number][] =>
-  Array.from({ length: n }, (_, i) => {
-    const a = rot + (i / n) * Math.PI * 2;
-    return [Math.cos(a) * r, Math.sin(a) * r];
-  });
-const star = (): [number, number][] =>
-  Array.from({ length: 10 }, (_, i) => {
-    const a = Math.PI / 2 + (i / 10) * Math.PI * 2;
-    const r = i % 2 === 0 ? 0.24 : 0.1;
-    return [Math.cos(a) * r, Math.sin(a) * r];
-  });
-/** Outlines (about 0.5 m wide) of the per-team shape pips: circle, square, triangle, diamond, star, hexagon. */
-const PIP_SHAPES: [number, number][][] = [
-  circle(20, 0.22),
-  circle(4, 0.3, Math.PI / 4),
-  circle(3, 0.3, Math.PI / 2),
-  circle(4, 0.3),
-  star(),
-  circle(6, 0.25),
-];
-/** Number of distinct team pip shapes. */
-export const PIP_SHAPE_COUNT = PIP_SHAPES.length;
-
 /** Geometries and materials shared by every snail in a layer. */
 export class SnailAssets {
-  /** Body, eye stalks and pupil geometry for this level of detail. */
+  /** Body, eye stalks, iris and lid geometry for this level of detail. */
   readonly parts: SnailBodyParts;
   /** Torso with tail and head (vertex colours). */
   readonly body: THREE.BufferGeometry;
-  readonly ring = new THREE.RingGeometry(0.7, 0.85, 24);
-  /** Fill quad anchored at its left edge (scale.x = fraction). */
-  readonly barFill = new THREE.PlaneGeometry(BAR_WIDTH, BAR_FILL_H).translate(BAR_WIDTH / 2, 0, 0);
-  /** Dark track behind the fill. */
-  readonly barTrack = new THREE.PlaneGeometry(BAR_WIDTH + 0.08, BAR_FILL_H + 0.08).translate(
-    BAR_WIDTH / 2,
-    0,
-    -0.001,
-  );
-  /** Team-coloured frame around the track. */
-  readonly barFrame = new THREE.PlaneGeometry(BAR_WIDTH + 0.2, BAR_FILL_H + 0.2).translate(
-    BAR_WIDTH / 2,
-    0,
-    -0.002,
-  );
-  /** Light halo shown around the active snail's bar. */
-  readonly barHalo = new THREE.PlaneGeometry(BAR_WIDTH + 0.34, BAR_FILL_H + 0.34).translate(
-    BAR_WIDTH / 2,
-    0,
-    -0.003,
-  );
-  /** Team shape pips (one per team slot, wrapping) for colour-blind-safe identification. */
-  readonly pips: THREE.BufferGeometry[] = PIP_SHAPES.map(
-    (pts) => new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)))),
-  );
-  readonly pipMat = new THREE.MeshBasicMaterial({
-    color: PALETTE.uiInk,
-    depthTest: false,
-    transparent: true,
-  });
-  readonly bodyMat: THREE.MeshToonMaterial;
+  /** Health bar, pip and number resources. */
+  readonly labels = new LabelAssets();
+  /** Active-snail marker resources. */
+  readonly marker = new MarkerAssets();
+  /** Knocked-out cross eyes. */
+  readonly cross = buildCross();
+  /** Stars circling a dizzy head. */
+  readonly stars = buildStars();
   /** Soft blob drawn on the ground under each snail (grounding). */
   readonly contactMat: THREE.MeshBasicMaterial;
   readonly contactGeometry = createContactShadowGeometry();
-  /** Material of the eye stalks and eyeballs (vertex colours). */
+  /** Material of the eye stalks, eyeballs and lids (vertex colours). */
   readonly eyeMat: THREE.MeshToonMaterial;
-  readonly ringMat = new THREE.MeshBasicMaterial({
-    color: PALETTE.uiPaper,
+  /** Unshaded, so iris and highlights stay bright and glossy. */
+  readonly irisMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  readonly mouthMat = new THREE.MeshBasicMaterial({
+    vertexColors: true,
     side: THREE.DoubleSide,
-    transparent: true,
-    opacity: 0.9,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
   });
-  readonly barTrackMat = new THREE.MeshBasicMaterial({
-    color: PALETTE.uiInk,
-    depthTest: false,
-    transparent: true,
-  });
-  readonly haloMat = new THREE.MeshBasicMaterial({
-    color: PALETTE.uiPaper,
-    depthTest: false,
-    transparent: true,
-  });
+  readonly starMat = new THREE.MeshBasicMaterial({ color: 0xffe14a });
+  /** Material of every hat (vertex colours). */
+  readonly hatMat: THREE.MeshToonMaterial;
 
+  private readonly mouths = new Map<MouthShape, THREE.BufferGeometry>();
+  private readonly hats = new Map<HatId, HatModel>();
   private readonly shells = new Map<number, THREE.BufferGeometry>();
   private readonly shellMats = new Map<string, THREE.MeshToonMaterial>();
   /** Level of detail of the body and shell (0 = full, 1 = cheap mobile). */
@@ -165,16 +78,31 @@ export class SnailAssets {
     this.shellLod = opts.lod ?? snailLodForTier(this.tier);
     this.parts = buildSnailBody(this.shellLod);
     this.body = this.parts.body;
-    this.bodyMat = createToonMaterial({
-      color: 0xffffff,
-      vertexColors: true,
-      rim: 0.35,
-      soft: true,
-      tier: this.tier,
-    });
-    applySkinFinish(this.bodyMat, skinFinishForTier(this.tier));
-    this.eyeMat = createToonMaterial({ color: 0xffffff, vertexColors: true, tier: this.tier });
+    const toon = { color: 0xffffff, vertexColors: true, tier: this.tier, soft: true, rim: 0.25 };
+    this.eyeMat = createToonMaterial(toon);
+    this.hatMat = createToonMaterial(toon);
+    this.hatMat.side = THREE.DoubleSide;
     this.contactMat = createContactShadowMaterial();
+  }
+
+  /** Geometry of a mouth expression (built once). */
+  mouth(shape: MouthShape): THREE.BufferGeometry {
+    let g = this.mouths.get(shape);
+    if (!g) {
+      g = buildMouth(shape, this.shellLod === 0 ? 18 : 8);
+      this.mouths.set(shape, g);
+    }
+    return g;
+  }
+
+  /** A hat model (built once). */
+  hat(id: HatId): HatModel {
+    let h = this.hats.get(id);
+    if (!h) {
+      h = buildHat(id);
+      this.hats.set(id, h);
+    }
+    return h;
   }
 
   /** Shared shell material for a team colour, pattern id and look (cached; crack damage is per snail, see SnailMesh). */
@@ -223,30 +151,20 @@ export class SnailAssets {
 
   /** Frees all shared GPU resources. */
   dispose(): void {
-    const geos = [
-      this.body,
-      this.ring,
-      this.contactGeometry,
-      ...this.parts.stalks,
-      this.parts.pupil,
-      this.parts.lid,
-    ];
-    for (const g of [
-      ...geos,
-      ...this.shells.values(),
-      this.barFill,
-      this.barTrack,
-      this.barFrame,
-      this.barHalo,
-      ...this.pips,
-    ])
-      g.dispose();
+    const { stalks, pupil, lid } = this.parts;
+    const geos = [this.body, this.cross, this.stars, this.contactGeometry, ...stalks, pupil, lid];
+    for (const g of [...geos, ...this.shells.values(), ...this.mouths.values()]) g.dispose();
+    for (const h of this.hats.values()) {
+      h.body.dispose();
+      h.spinner?.dispose();
+    }
     this.shells.clear();
-    const mats = [this.bodyMat, this.eyeMat, this.ringMat, this.contactMat];
-    for (const m of [...mats, ...this.shellMats.values()]) m.dispose();
-    this.barTrackMat.dispose();
-    this.haloMat.dispose();
-    this.pipMat.dispose();
+    this.mouths.clear();
+    this.hats.clear();
+    const mats = [this.eyeMat, this.hatMat, this.irisMat, this.mouthMat, this.starMat];
+    for (const m of [...mats, this.contactMat, ...this.shellMats.values()]) m.dispose();
+    this.labels.dispose();
+    this.marker.dispose();
     this.shellMats.clear();
   }
 }

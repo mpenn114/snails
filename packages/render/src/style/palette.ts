@@ -24,9 +24,10 @@ export const PALETTE = {
   waterShallow: 0x48ddd0,
   waterDeep: 0x1563b4,
   waterFoam: 0xf6fffc,
-  snailSkin: 0xb3a98a,
-  snailBack: 0x8c8a68,
-  snailRim: 0xe2dac0,
+  snailSkin: 0xffc43d,
+  snailBack: 0xf09a1a,
+  snailRim: 0xfff0bd,
+  snailBlush: 0xff5f6e,
   uiInk: 0x2b2438,
   uiPaper: 0xfff6e4,
   uiAccent: 0xff8a3d,
@@ -157,8 +158,8 @@ export const TOON = {
 
 /** Triangle budgets per object class (per instance, at LOD0). */
 export const TRIANGLE_BUDGETS = {
-  snail: 2800,
-  shell: 1300,
+  snail: 12000,
+  shell: 2400,
   prop: 200,
   /** Code-built hero scenery (few instances each). */
   hero: 2500,

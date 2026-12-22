@@ -4,7 +4,11 @@
  */
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('view') as HTMLCanvasElement;
-if (params.has('shot')) {
+const studio = params.get('studio');
+if (studio) {
+  const { runStudio } = await import('@snails/render');
+  await runStudio(canvas, studio);
+} else if (params.has('shot')) {
   const { runShot } = await import('./shot-mode');
   await runShot(canvas, params);
 } else {
