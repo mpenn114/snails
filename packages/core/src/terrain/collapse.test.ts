@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { carveSphere } from './carve.js';
 import { collapseFloating, findFloatingClusters, resolveCollapse } from './collapse.js';
 import { SdfGrid } from './sdf-grid.js';
+import { cpuMs } from './cpu-clock.testkit.js';
 
 /** Air grid with a solid ground slab (y 0..2). */
 function ground(n = 24): SdfGrid {
@@ -72,8 +73,8 @@ describe('collapse', () => {
   it('handles a 64^3 grid quickly', () => {
     const g = new SdfGrid(64, 64, 64, 1, -1);
     carveSphere(g, { x: 32, y: 32, z: 32 }, 10);
-    const t = Date.now();
+    const t = cpuMs();
     expect(findFloatingClusters(g)).toHaveLength(0);
-    expect(Date.now() - t).toBeLessThan(5000);
+    expect(cpuMs() - t).toBeLessThan(5000);
   });
 });
