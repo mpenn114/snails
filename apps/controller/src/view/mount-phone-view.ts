@@ -13,6 +13,7 @@ export function mountPhoneView(
   client: ControllerClient,
   doc: Document = document,
   aimStore?: AimStore,
+  playerId?: string,
 ): (() => void) & { handle: PhoneViewHandle } {
   const container = doc.createElement('div');
   container.id = 'phone-view';
@@ -28,7 +29,7 @@ export function mountPhoneView(
   paint(false);
   toggle.className = BTN_CLASS;
   let on = false;
-  const handle: PhoneViewHandle = attachPhoneView(client, container, undefined, aimStore);
+  const handle: PhoneViewHandle = attachPhoneView(client, container, undefined, aimStore, playerId);
   toggle.addEventListener('click', () => {
     on = !on;
     paint(on);

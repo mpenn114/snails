@@ -43,6 +43,11 @@ export function createRoomHandler(
       }
       onIntent?.(ctx.roomCode, ctx, intent);
     },
+    onSocial(ctx, msg) {
+      const room = rooms.getRoom(ctx.roomCode);
+      const member = room?.members.get(ctx.sessionToken);
+      if (room && member) room.handleSocial(member, msg);
+    },
     onPing() {},
   };
 }

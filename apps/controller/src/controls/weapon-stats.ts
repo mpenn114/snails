@@ -1,5 +1,5 @@
 import { areas, statuses, subMunitions } from '@snails/content-base';
-import type { WeaponLike } from './weapon-list';
+import type { WeaponLike } from '@snails/protocol';
 
 /** Headline numbers of a weapon, for the arsenal cards. */
 export interface WeaponStats {

@@ -58,6 +58,7 @@ try {
   }
 
   const host = phones[0].page;
+  await phones[0].page.click('.lobby .settings summary');
   await host.check('.lobby .settings [data-key="demo"]');
   await host.check('.lobby .settings [data-key="lazyStart"]'); // slow GL must not expire turns
   step('host ticked the Weapons demo map');

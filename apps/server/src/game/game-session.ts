@@ -8,7 +8,6 @@ import {
   type MotionSpec,
   type WeaponLaunchSpec,
   getAim,
-  isWeaponLocked,
   weaponAvailability,
 } from '@snails/core';
 import {
@@ -36,23 +35,27 @@ import {
   type TeamControlState,
   type TurnIntent,
 } from './intent.js';
+import { turnFacts } from './social.js';
+import type { TurnFacts } from './social.js';
 
 import { loadServerContent } from './server-content.js';
 import {
   wireCrates,
   wireHill,
+  wireInventory,
   wireObjects,
   wireScheduled,
   nextSnail,
   wireSnails,
 } from './wire-views.js';
+import { hatFields, type HatChoice, type RosterTeam } from './team-hats.js';
 import { researchFields } from './privacy.js';
 import { mayCommandTurn, researchTeamFor, pickActivePlayer } from './rotation.js';
 
 export type { GameIntent, IntentResult } from './intent.js';
 
 /** One team of a session and the players controlling it. */
-export interface SessionTeam {
+export interface SessionTeam extends HatChoice {
   id: string;
   name: string;
   colour: string;
@@ -111,7 +114,7 @@ export interface MatchStartedPayload {
   seed: number;
   terrain: TerrainParams;
   settings: MatchSettings;
-  teams: { id: string; name: string; colour: string; snails: { id: string; name: string }[] }[];
+  teams: RosterTeam[];
 }
 
 const FRAME_MS = 16;
@@ -199,6 +202,7 @@ export class GameSession {
         id: t.id,
         name: t.name,
         colour: t.colour,
+        ...hatFields(this.opts.teams, t.id),
         snails: t.snails.map((s) => ({ id: s.id, name: s.name })),
       })),
     };
@@ -206,19 +210,7 @@ export class GameSession {
 
   /** Every team's weapon stock and tech locks (the `inventory` wire message). */
   inventoryMessage(): Inventory {
-    const weapons = this.match.weapons.list();
-    return {
-      type: 'inventory',
-      teams: this.match.sim.state.teams.map((t) => ({
-        teamId: t.id,
-        stock: { ...t.inventory },
-        locked: Object.fromEntries(
-          weapons.flatMap((w) =>
-            w.requiresTech !== undefined && isWeaponLocked(t, w) ? [[w.id, w.requiresTech]] : [],
-          ),
-        ),
-      })),
-    };
+    return wireInventory(this.match.sim.state, this.match.weapons.list());
   }
 
   /** Current simulation tick. */
@@ -264,6 +256,11 @@ export class GameSession {
   /** Id of the team whose turn it is, or null. */
   get activeTeamId(): string | null {
     return this.match.sim.state.turn.activeTeamId ?? null;
+  }
+
+  /** What the waiting-player features need to know about the turn. */
+  turnView(): TurnFacts {
+    return turnFacts(this.match.sim.state);
   }
 
   /**

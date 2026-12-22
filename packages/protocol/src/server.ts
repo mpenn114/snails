@@ -11,6 +11,7 @@ import {
 import { EventBatch, TerrainHistory } from './events.js';
 import { Snapshot } from './snapshot.js';
 import { PROTOCOL_VERSION } from './version.js';
+import { EmoteShown, PredictionResult } from './social.js';
 
 /** Sent after a successful hello. */
 export const Welcome = z.object({
@@ -34,6 +35,8 @@ export const LobbyPlayer = z.object({
   colour: Colour.nullable(),
   /** Team name chosen by the player (absent for CPUs, whose `name` is the team name). */
   teamName: z.string().optional(),
+  /** Hat the player (or CPU) chose for their team; absent means a mix. */
+  hat: z.string().optional(),
   /** The player's snail names in order (absent for CPUs). */
   snailNames: z.array(z.string()).optional(),
   ready: z.boolean(),
@@ -69,6 +72,8 @@ export const MatchStarted = z.object({
       id: TeamId,
       name: z.string(),
       colour: Colour,
+      /** Hat every snail of the team wears; absent means a mix. */
+      hat: z.string().optional(),
       snails: z.array(z.object({ id: z.string(), name: z.string() })),
     }),
   ),
@@ -178,6 +183,8 @@ export const ServerMessage = z.discriminatedUnion('type', [
   Snapshot,
   EventBatch,
   TerrainHistory,
+  EmoteShown,
+  PredictionResult,
   ErrorMessage,
 ]);
 

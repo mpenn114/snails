@@ -1,8 +1,8 @@
 import type { ControllerClient } from '../net/client';
 import { tryCapture } from '../platform/pointer';
 import type { AimStore } from './aim-store';
-import { createFireCharge, powerLabel } from './fire-charge';
-import type { FireCharge } from './fire-charge';
+import { createFireCharge, powerLabel } from '@snails/protocol';
+import type { FireCharge } from '@snails/protocol';
 
 /** Aim elevation used before anything is known (core's default aim). */
 const FALLBACK_ANGLE = Math.PI / 4;

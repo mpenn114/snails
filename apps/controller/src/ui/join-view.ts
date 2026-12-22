@@ -22,10 +22,10 @@ export function mountJoinView(
   form.className = 'join';
   form.innerHTML = `${logoHtml('Slow, slimy, explosive')}
     <div class="m-card field">
-    <h2>Join the game</h2>
+    <h2>Join the party</h2>
     <input id="name" placeholder="Your name" maxlength="32" autocomplete="nickname" aria-label="Your name" />
     <input id="room" placeholder="ROOM" maxlength="4" autocapitalize="characters" autocomplete="off" aria-label="Room code" />
-    <button class="primary" type="submit">Join</button></div><p class="status" role="status"></p>`;
+    <button class="primary" type="submit">Join the game</button></div><p class="status" role="status"></p>`;
   root.appendChild(form);
   const name = form.querySelector<HTMLInputElement>('#name')!;
   const room = form.querySelector<HTMLInputElement>('#room')!;

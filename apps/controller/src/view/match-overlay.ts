@@ -70,6 +70,11 @@ export class MatchOverlay {
     this.camera.turnStart();
   }
 
+  /** Id of the snail whose turn it is (from the latest snapshot). */
+  get activeSnailId(): string | null {
+    return this.snapshot?.turn.activeSnailId ?? null;
+  }
+
   /** Relayed aim of the active snail. */
   aimPreview(snailId: string, angle: number): void {
     this.camera.aimPreview(snailId, angle);

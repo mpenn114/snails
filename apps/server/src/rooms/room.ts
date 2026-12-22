@@ -18,7 +18,7 @@ import {
   nextCpuId,
   type CpuTeam,
 } from './cpu-teams.js';
-import type { IntentMessage } from '../net/connection.js';
+import type { IntentMessage, SocialMessage } from '../net/connection.js';
 import type {
   CpuDifficulty,
   CpuPersonality,
@@ -37,12 +37,16 @@ export type LobbyAction =
   | { type: 'toggleTeam'; teamId: string }
   | { type: 'setColour'; colour: string }
   | { type: 'setTeamName'; name: string }
+  | { type: 'setHat'; hat: string | null }
   | { type: 'setSnailNames'; names: string[] }
   | { type: 'setReady'; ready: boolean }
   | { type: 'setSettings'; settings: MatchSettingsInput }
   | { type: 'addCpu'; difficulty: CpuDifficulty; personality: CpuPersonality }
   | { type: 'removeCpu'; teamId: string }
-  | { type: 'startMatch'; settings: MatchSettingsInput };
+  | { type: 'startMatch'; settings: MatchSettingsInput }
+  | { type: 'rematch'; newMap: boolean }
+  | { type: 'toLobby' }
+  | { type: 'leaveRoom' };
 
 /** One connected participant, stored by session token. */
 export interface Member {
@@ -58,6 +62,8 @@ export interface Member {
   colour: string | null;
   /** Team name (cleaned, at most 16 characters); the first team of a phone uses it as is. */
   teamName?: string;
+  /** Chosen team hat; undefined means a mix. */
+  hat?: string;
   /** Snail names in order (always {@link MAX_SNAIL_NAMES} entries; a match uses the first N). */
   snailNames?: string[];
   ready: boolean;
@@ -79,6 +85,8 @@ export interface ActiveMatch {
   membersChanged(): void;
   /** Handles a gameplay intent from a member. */
   intent(member: Member, intent: IntentMessage): void;
+  /** Handles an emote or prediction from a member. */
+  social?(member: Member, msg: SocialMessage): void;
   /** Current simulation tick (latency instrumentation). */
   currentTick?(): number;
   /** Stops timers and the simulation. */
@@ -144,6 +152,11 @@ export class Room {
     this.match?.membersChanged();
   }
 
+  /** Routes an emote or prediction; only a running match takes them, and only from phones. */
+  handleSocial(member: Member, msg: SocialMessage): void {
+    if (member.role === 'controller') this.match?.social?.(member, msg);
+  }
+
   /** Routes an intent: displays may never send one; otherwise the running match decides. */
   handleIntent(member: Member, intent: IntentMessage): void {
     if (member.role !== 'controller') {
@@ -173,6 +186,7 @@ export class Room {
       teamIds: [...m.teamIds],
       colour: m.colour,
       ...(m.teamName ? { teamName: m.teamName } : {}),
+      ...(m.hat ? { hat: m.hat } : {}),
       ...(m.snailNames ? { snailNames: [...m.snailNames] } : {}),
       ready: m.ready,
       connected: m.connected,
@@ -206,9 +220,44 @@ export class Room {
 
   /** Applies a lobby action from `member`; errors go back to that member only. */
   handleLobbyAction(member: Member, action: LobbyAction): void {
+    if (action.type === 'leaveRoom') return this.remove(member.token);
+    if (action.type === 'rematch' || action.type === 'toLobby') {
+      const failed = this.afterMatch(member, action);
+      if (failed) member.send({ type: 'error', code: failed[0], message: failed[1] });
+      return;
+    }
     const err = this.apply(member, action);
     if (err) member.send({ type: 'error', code: err[0], message: err[1] });
     else this.broadcastLobby();
+  }
+
+  /**
+   * Rematch and back-to-lobby: allowed for the host phone and for the TV (a display), so a
+   * one-tap rematch works on the big screen. Broadcasts on success.
+   */
+  private afterMatch(
+    member: Member,
+    action: { type: 'rematch'; newMap: boolean } | { type: 'toLobby' },
+  ): Failure {
+    if (member.role !== 'display' && member.id !== this.hostId)
+      return ['not_host', 'Only the host can do that'];
+    if (this.phase !== 'playing') return ['bad_message', 'No match to leave'];
+    if (action.type === 'toLobby') {
+      this.endMatch();
+      return undefined;
+    }
+    this.match?.stop();
+    this.match = null;
+    this.onMatchEnd?.();
+    if (action.newMap) this.settings = { ...this.settings, seed: this.freshSeed() };
+    this.onSettingsChange(this.settings);
+    this.broadcastLobby();
+    this.onMatchStart(this.settings, [...this.members.values()]);
+    return undefined;
+  }
+
+  private freshSeed(): number {
+    return Math.floor(this.random() * 0x100000000) >>> 0;
   }
 
   private apply(member: Member, action: LobbyAction): Failure {
@@ -216,6 +265,10 @@ export class Room {
     if (action.type === 'startMatch') return this.start(member, action.settings);
     if (this.phase !== 'lobby') return ['not_in_lobby', 'Match already started'];
     switch (action.type) {
+      case 'rematch':
+      case 'toLobby':
+      case 'leaveRoom':
+        return undefined;
       case 'setTeam':
         member.teamIds = [action.teamId];
         member.teamId = action.teamId;
@@ -231,6 +284,10 @@ export class Room {
         return this.setColour(member, action.colour);
       case 'setTeamName':
         member.teamName = nameOr(action.name, this.defaultTeamName());
+        return undefined;
+      case 'setHat':
+        if (action.hat) member.hat = action.hat;
+        else delete member.hat;
         return undefined;
       case 'setSnailNames':
         this.setSnailNames(member, action.names);

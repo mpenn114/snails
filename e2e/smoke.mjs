@@ -146,6 +146,7 @@ try {
 
   // Lazy start: the turn timer waits for the first input, so slow software-GL pages cannot let a
   // turn expire before the test acts.
+  await phones[0].page.click('.lobby .settings summary');
   await phones[0].page.check('.lobby .settings [data-key="lazyStart"]');
   // No wind: a random gale can carry even a steep lob off the map, which leaves no crater.
   await phones[0].page.selectOption('.lobby .settings [data-key="wind"]', 'off');

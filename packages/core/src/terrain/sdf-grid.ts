@@ -197,11 +197,30 @@ export class SdfGrid {
     const tx = fx - x0;
     const ty = fy - y0;
     const tz = fz - z0;
-    const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
-    const row = (y: number, z: number): number =>
-      lerp(this.get(x0, y, z), this.get(x0 + 1, y, z), tx);
-    const plane = (z: number): number => lerp(row(y0, z), row(y0 + 1, z), ty);
-    return lerp(plane(z0), plane(z0 + 1), tz);
+    const inside =
+      x0 >= 0 && y0 >= 0 && z0 >= 0 && x0 < this.nx - 1 && y0 < this.ny - 1 && z0 < this.nz - 1;
+    const i = this.index(x0, y0, z0);
+    const low = inside ? this.rowValue(i, tx) : this.edgeRow(x0, y0, z0, tx);
+    const up = inside ? this.rowValue(i + this.nx, tx) : this.edgeRow(x0, y0 + 1, z0, tx);
+    const step = this.nx * this.ny;
+    const low2 = inside ? this.rowValue(i + step, tx) : this.edgeRow(x0, y0, z0 + 1, tx);
+    const up2 = inside
+      ? this.rowValue(i + step + this.nx, tx)
+      : this.edgeRow(x0, y0 + 1, z0 + 1, tx);
+    const near = low + (up - low) * ty;
+    return near + (low2 + (up2 - low2) * ty - near) * tz;
+  }
+
+  /** Blend of two x-neighbours, both inside the grid. */
+  private rowValue(i: number, t: number): number {
+    const a = this.data[i] as number;
+    return a + ((this.data[i + 1] as number) - a) * t;
+  }
+
+  /** Blend of two x-neighbours where either may be outside (air). */
+  private edgeRow(x: number, y: number, z: number, t: number): number {
+    const a = this.get(x, y, z);
+    return a + (this.get(x + 1, y, z) - a) * t;
   }
 
   /** Field gradient at a point via central differences (one cell step). */

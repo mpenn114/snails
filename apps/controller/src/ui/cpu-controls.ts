@@ -1,4 +1,5 @@
 import type { ClientMessage, CpuDifficulty, CpuInfo, CpuPersonality } from '@snails/protocol';
+import { CPU_CHARACTERS } from '@snails/render';
 import { choiceHtml } from './lobby-html';
 
 /** Difficulty options in display order. */
@@ -37,13 +38,21 @@ export function cpuSummary(c: CpuInfo): string {
   return `${cpuLabel(c.difficulty)}, ${cpuLabel(c.personality)}`;
 }
 
-/** Markup for the host-only "+ CPU" panel. */
-export const CPU_PANEL_HTML = `<fieldset class="cpu-panel"><legend>Add a CPU team</legend>
-  <div class="row cpu-diff"></div><div class="row cpu-pers"></div>
-  <button class="cpu-add" type="button">+ CPU</button></fieldset>`;
+/** Markup for the host-only "+ CPU" panel: character cards, a difficulty row and the add button. */
+export const CPU_PANEL_HTML = `<fieldset class="cpu-panel m-card"><legend>Add a CPU rival</legend>
+  <div class="row cpu-pers"></div><div class="row cpu-diff"></div>
+  <button class="cpu-add" type="button">+ Add rival</button></fieldset>`;
+
+/** Character cards for the personality row. */
+function characterCards(on: CpuPersonality): string {
+  return CPU_CHARACTERS.map(
+    (c) =>
+      `<button type="button" class="pick character${c.id === on ? ' on' : ''}" data-v="${c.id}">${c.art}<b>${c.name}</b><small>${c.title}</small></button>`,
+  ).join('');
+}
 
 /**
- * Paints the difficulty and personality segmented buttons.
+ * Paints the difficulty buttons and character cards.
  * @param el panel container
  * @param difficulty selected difficulty
  * @param personality selected personality
@@ -53,18 +62,16 @@ export function paintCpuPanel(
   difficulty: CpuDifficulty,
   personality: CpuPersonality,
 ): void {
-  const fill = (sel: string, items: readonly string[], on: string): void => {
-    el.querySelector(sel)!.innerHTML = choiceHtml(
-      items.map(cpuLabel),
-      cpuLabel(on),
-      new Set(),
-      'team',
-    );
-    for (const b of el.querySelectorAll<HTMLElement>(`${sel} button`))
-      b.dataset['v'] = (b.dataset['v'] ?? '').toLowerCase();
-  };
-  fill('.cpu-diff', CPU_DIFFICULTIES, difficulty);
-  fill('.cpu-pers', CPU_PERSONALITIES, personality);
+  const diff = el.querySelector('.cpu-diff')!;
+  diff.innerHTML = choiceHtml(
+    CPU_DIFFICULTIES.map(cpuLabel),
+    cpuLabel(difficulty),
+    new Set(),
+    'team',
+  );
+  for (const b of diff.querySelectorAll<HTMLElement>('button'))
+    b.dataset['v'] = (b.dataset['v'] ?? '').toLowerCase();
+  el.querySelector('.cpu-pers')!.innerHTML = characterCards(personality);
 }
 
 /**

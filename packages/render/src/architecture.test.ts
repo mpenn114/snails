@@ -60,12 +60,15 @@ function namedImports(clause: string): string[] {
 /**
  * The display harness (apps/display/src/harness) is a local fake server: it legitimately creates
  * and steps a sim to feed the renderer, so it may import core's driving API. Everything else in
- * render/display (and all package/Node-builtin bans) still applies to it.
+ * render/display (and all package/Node-builtin bans) still applies to it. So does the decorative
+ * garden behind the title screen (lobby/diorama.ts), a sim nobody plays.
  */
 function isHarnessFile(file: string): boolean {
   const f = file.split(sep).join('/');
   return (
-    f.includes('apps/display/src/harness/') || f.endsWith('apps/display/src/match/terrain-init.ts')
+    f.includes('apps/display/src/harness/') ||
+    f.endsWith('apps/display/src/match/terrain-init.ts') ||
+    f.endsWith('apps/display/src/lobby/diorama.ts')
   );
 }
 

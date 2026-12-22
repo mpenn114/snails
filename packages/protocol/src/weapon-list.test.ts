@@ -7,7 +7,7 @@ import {
   weaponBlock,
   type InventoryView,
   type WeaponLike,
-} from './weapon-list';
+} from './weapon-list.js';
 
 const WEAPONS: WeaponLike[] = [
   { id: 'rocket', name: 'Rocket', ammo: 3, category: 'projectile' },

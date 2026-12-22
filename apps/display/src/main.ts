@@ -18,9 +18,11 @@ import { DisplayClient, relativeWsUrl } from './net/client';
 import { fetchInfo, buildJoinUrl } from './lobby/lobby-logic';
 import { mountHelpPanel } from './lobby/help-panel';
 import { mountLobbyScreen } from './lobby/lobby-view';
+import { mountFrontDoor } from './lobby/front-door';
 import type { LobbyModel } from './lobby/lobby-view';
 import { MatchAdapter } from './match/match-adapter';
 import { bannerText, mountBanner } from './match/research-banner';
+import { teamHatLookup } from '@snails/render';
 import { technologies } from '@snails/content-base';
 import { buildTerrainInit } from './match/terrain-init';
 import { mountDebugOverlay } from './debug/debug-overlay';
@@ -28,6 +30,7 @@ import { createTerrainProbe } from './debug/terrain-probe';
 import { TERRAIN_TEXTURES } from './terrain-textures';
 import { createBroadcast } from './hud/broadcast';
 import { createDisplaySynth, mountHostControls } from './hud/host-controls';
+import { mountSocial } from './hud/social';
 import { loadPrefs } from './hud/preferences';
 import { rosterFacts } from './hud/roster';
 
@@ -118,6 +121,8 @@ const debug = mountDebugOverlay(location.search);
 client.onMessage = (m) => {
   if (m.type === 'snapshot') debug.onSnapshot(m.tick);
   adapter.handle(m);
+  // After `handle`, which builds the new match's snail layer.
+  if (m.type === 'matchStarted') renderer.snailLayer?.setHatOf(teamHatLookup(m.teams));
   if (m.type === 'lobbyState' && m.phase === 'lobby') {
     void info.then((i) => {
       const model: LobbyModel = {
@@ -134,6 +139,17 @@ client.onMessage = (m) => {
     help.hide();
   }
 };
+// Front door: title diorama, solo play on this computer and the rematch hook. Wraps onMessage.
+if (!params.get('demo'))
+  mountFrontDoor({
+    root: document.getElementById('lobby-root') as HTMLElement,
+    renderer,
+    client,
+    lobby,
+    wsUrl: relativeWsUrl(location),
+    still: motion.shakeScale === 0,
+    dismissVictory: () => broadcast.skip(),
+  });
 const demo = params.get('demo');
 if (demo === 'reel') {
   lobby.hide();
@@ -164,3 +180,4 @@ client.onMessage = (m) => {
   prevOnMessage(m);
   displayAudio.handle(m);
 };
+mountSocial(client, renderer, root, broadcast);

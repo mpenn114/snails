@@ -1,3 +1,4 @@
+import { EMOTE_ICONS } from './emotes.js';
 import { ITEM_ICONS } from './items.js';
 import { TECH_ICONS } from './techs.js';
 import { UI_ICONS } from './ui.js';
@@ -15,11 +16,12 @@ export interface IconOptions {
 }
 
 /** Icon namespaces. Weapon and technology ids overlap, so technologies use `tech:`. */
-export type IconKind = 'weapon' | 'tech' | 'item' | 'ui';
+export type IconKind = 'weapon' | 'tech' | 'item' | 'emote' | 'ui';
 
 const SETS: Readonly<Record<IconKind, Readonly<Record<string, string>>>> = {
   weapon: { ...WEAPON_ICONS, ...GARDEN_WEAPON_ICONS },
   item: ITEM_ICONS,
+  emote: EMOTE_ICONS,
   tech: TECH_ICONS,
   ui: UI_ICONS,
 };
@@ -42,7 +44,7 @@ function lookup(id: string): string | null {
   const prefix = colon < 0 ? '' : id.slice(0, colon);
   const name = id.slice(colon + 1);
   const kinds: IconKind[] =
-    prefix === 'tech' || prefix === 'ui' || prefix === 'item'
+    prefix === 'tech' || prefix === 'ui' || prefix === 'item' || prefix === 'emote'
       ? [prefix]
       : prefix
         ? ['weapon']
