@@ -10,6 +10,12 @@ export interface MovementConfig {
   jumpForwardSpeed: number;
   /** Initial upward jump speed in m/s. */
   jumpUpSpeed: number;
+  /** Apex height of a backflip in metres. */
+  backflipHeight: number;
+  /** Distance a backflip carries the snail backwards on flat ground, in metres. */
+  backflipDistance: number;
+  /** Seconds a snail needs after landing a backflip. */
+  backflipRecovery: number;
   /** Collision sphere radius of a snail in metres. */
   radius: number;
   /** Largest ledge a snail steps up or down while crawling, in metres. */
@@ -26,6 +32,9 @@ export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
   maxSlope: (50 * Math.PI) / 180,
   jumpForwardSpeed: 2.5,
   jumpUpSpeed: 5,
+  backflipHeight: 2.5,
+  backflipDistance: 1.2,
+  backflipRecovery: 0.8,
   radius: 0.5,
   stepHeight: 0.3,
   turnRate: 2.5,

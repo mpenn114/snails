@@ -19,8 +19,10 @@ import type { BalanceTiming, MatchRecord } from './stats.js';
 /** Options of a headless balance run. */
 export interface BalanceOptions {
   registries: ContentRegistries;
-  /** Seeds `1..matches` are played. */
+  /** Seeds `firstSeed..firstSeed+matches-1` are played. */
   matches: number;
+  /** First seed (default 1), so large samples can be split into parallel runs. */
+  firstSeed?: number;
   mode?: 'elimination' | 'researchRace';
   snailsPerTeam?: number;
   /** Hard cap on turns per match (default 60). */
@@ -147,7 +149,7 @@ export function runBalanceMatch(o: BalanceOptions, seed: number): MatchRecord {
   };
 }
 
-/** Runs seeds `1..matches` and returns every record. */
+/** Runs the options' seeds and returns every record. */
 export function runBalance(o: BalanceOptions): MatchRecord[] {
-  return Array.from({ length: o.matches }, (_, i) => runBalanceMatch(o, i + 1));
+  return Array.from({ length: o.matches }, (_, i) => runBalanceMatch(o, (o.firstSeed ?? 1) + i));
 }

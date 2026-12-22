@@ -24,6 +24,5 @@ export const seedPodMine = {
     },
   ],
   aiHint: { radius: 2.5, maxDamage: 26, knockback: 6 },
-  ammo: 2,
-  requiresTech: 'spiked-whorl',
+  ammo: 1,
 } satisfies WeaponDefinition;

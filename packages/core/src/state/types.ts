@@ -49,6 +49,14 @@ export interface Snail {
   lastHitByTeam?: string;
   /** Jumps made since leaving the ground (multi-jump techs); unset while grounded. */
   jumpsUsed?: number;
+  /** Drawn into its shell (shell retreat) until its own next turn begins. */
+  shelled?: boolean;
+  /** Respawned King of the Hill hatchling. */
+  hatchling?: boolean;
+  /** Set during a backflip so that landing starts the recovery. */
+  flipping?: boolean;
+  /** Seconds left before the snail can crawl or jump again after a backflip. */
+  recovery?: number;
   /** Turn number in which the Citadel shield already absorbed a hit for this snail. */
   shieldTurn?: number;
   /** Position at its team's previous turn start (`healPerStillTurn` bookkeeping). */
@@ -191,6 +199,8 @@ export interface MoveIntent {
   turn?: number;
   /** A jump is pending and will be consumed by the movement system. */
   jumpRequested: boolean;
+  /** A backflip was asked for. */
+  backflipRequested?: boolean;
 }
 
 /** A team of snails. */
@@ -299,6 +309,8 @@ export interface HillState {
   scores: Record<string, number>;
   /** Score that wins. */
   target: number;
+  /** Round at which each wiped-out team gets a hatchling. */
+  respawns?: Record<string, number>;
 }
 
 /** Match outcome. */

@@ -90,6 +90,11 @@ export const CancelResearch = z.object({
   seq: IntentSeq,
 });
 
+/** A high hop backwards. */
+export const Backflip = z.object({ type: z.literal('backflip'), seq: IntentSeq });
+/** Draw into the shell, ending the turn. */
+export const ShellRetreat = z.object({ type: z.literal('shellRetreat'), seq: IntentSeq });
+
 /** Heartbeat; `t` is an opaque client timestamp echoed by `pong`. */
 export const Ping = z.object({ type: z.literal('ping'), t: z.number() });
 
@@ -109,6 +114,8 @@ export const ClientMessage = z.discriminatedUnion('type', [
   StartMatch,
   Move,
   Jump,
+  Backflip,
+  ShellRetreat,
   Aim,
   Steer,
   SelectWeapon,

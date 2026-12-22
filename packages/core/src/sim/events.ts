@@ -168,6 +168,8 @@ export interface SnailLandedEvent {
 /** A snail launched itself into a jump (`air` for an extra mid-air jump). */
 export interface SnailJumpedEvent {
   type: 'snailJumped';
+  /** True for a backflip. */
+  flip?: boolean;
   snailId: string;
   air: boolean;
 }
@@ -457,6 +459,8 @@ export const SIM_EVENT_TYPES: readonly SimEventType[] = [
   'snailDrowned',
   'snailLanded',
   'snailJumped',
+  'snailShelled',
+  'snailRespawned',
   'commandRejected',
   'statusApplied',
   'statusExpired',

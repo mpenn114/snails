@@ -116,7 +116,8 @@ describe('CPU turn planner', () => {
     expect(withRetreat.length).toBeGreaterThan(0);
     for (const p of withRetreat) {
       const r = p.retreat!;
-      const last = r[r.length - 1]!.command;
+      expect(['endTurn', 'shell']).toContain(r[r.length - 1]!.command.type);
+      const last = r[r.length - 2]!.command;
       expect(last.type === 'move' && last.direction === 0).toBe(true);
       const ticks = r.map((c) => c.atTick);
       expect(ticks).toEqual([...ticks].sort((x, y) => x - y));

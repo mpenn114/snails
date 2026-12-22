@@ -47,8 +47,24 @@ export interface MushroomBouncedEvent {
   position: Vec3;
 }
 
+/** A snail drew into its shell. */
+export interface SnailShelledEvent {
+  type: 'snailShelled';
+  snailId: string;
+}
+
+/** A King of the Hill hatchling appeared. */
+export interface SnailRespawnedEvent {
+  type: 'snailRespawned';
+  snailId: string;
+  teamId: string;
+  position: Vec3;
+}
+
 /** Events of walls, vortexes, mines, barrels and mushrooms. */
 export type GadgetEvent =
+  | SnailShelledEvent
+  | SnailRespawnedEvent
   | TerrainFilledEvent
   | SnailsPulledEvent
   | ObjectAddedEvent
