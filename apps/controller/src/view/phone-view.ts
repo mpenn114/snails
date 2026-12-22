@@ -27,6 +27,7 @@ import { phonePixelRatio } from './pixel-ratio';
 import { capPixelRatio, isIos } from '../platform/ios';
 import type { PlatformNavigator } from '../platform/ios';
 import { TERRAIN_TEXTURES } from '../terrain-textures';
+import { hideCrowdingSnail } from './snail-clearance';
 
 /**
  * Phone follow camera: three-quarter view (about 40 degrees to the side, a little higher) so the
@@ -37,6 +38,8 @@ const PHONE_RIG_OPTIONS = {
   followPitch: 0.55,
   // The aim camera looks up along the shot: the camera sits below its look-at point.
   limits: { minPitch: AIM_MIN_PITCH },
+  // Against cliffs, swing and rise rather than creep into the snail's own shell.
+  occlusion: { escapeDistance: 4.5 },
 } as const;
 
 /** Subset of the WebGL renderer touched when scaling resolution. */
@@ -211,7 +214,12 @@ export class PhoneView {
       now: () => this.deps.now(),
     });
     if (this.aiming) overlay.camera.setAiming(true);
-    r.view.addUpdater(() => overlay.update());
+    r.view.addUpdater(() => {
+      overlay.update();
+      const layer = r.snailLayer;
+      const camera = r.view?.camera;
+      if (layer && camera) hideCrowdingSnail(layer, camera.position, overlay.activeSnailId);
+    });
     this.overlay = overlay;
     this.startAimView(r, overlay);
   }
