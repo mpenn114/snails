@@ -9,8 +9,10 @@ export const spikedWhorl = {
   cost: 35,
   researchTurns: 2,
   prerequisites: ['calcified-shell'],
-  description: 'Spikes: melee attackers take 10 damage; Shell Bash +30% damage.',
+  description:
+    'Spikes: melee attackers take 10 damage; Shell Bash +30% damage. Unlocks Seed Pod Mine.',
   effects: [
+    { type: 'unlockWeapon', weaponId: 'base:seed-pod-mine' },
     { type: 'modifyStat', stat: 'meleeThorns', op: 'add', value: 10 },
     { type: 'modifyWeapon', weaponId: 'base:shell-bash', stat: 'damage', op: 'mul', value: 1.3 },
   ],

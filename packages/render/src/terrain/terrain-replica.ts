@@ -1,4 +1,4 @@
-import { carvedCellValue, maxCarveScale } from '@snails/core';
+import { carvedCellValue, fillSolid, maxCarveScale } from '@snails/core';
 import type { FallenCluster, SdfGrid, SimEvent } from '@snails/core';
 
 /** Minimal dirty-marking surface of a mesh manager (or anything remeshing chunks). */
@@ -33,7 +33,7 @@ export class TerrainReplica {
   /** Number of carve and collapse events applied so far (live and history). */
   applied = 0;
 
-  /** Applies relevant events (carve, collapse); everything else and repeats are ignored. */
+  /** Applies relevant events (carve, fill, collapse); everything else and repeats are ignored. */
   applyEvents(events: readonly SimEvent[]): void {
     this.apply(events, true);
   }
@@ -54,6 +54,12 @@ export class TerrainReplica {
         this.seen.add(e);
         this.applied++;
         this.carve(e.centre, e.radius, e.power);
+        this.markChunks(e.chunks);
+      } else if (e.type === 'terrainFilled') {
+        this.seen.add(e);
+        this.applied++;
+        // Core's fill is the only writer, so the replica runs the very same function.
+        fillSolid(this.grid, e);
         this.markChunks(e.chunks);
       } else if (e.type === 'terrainCollapsed') {
         this.seen.add(e);

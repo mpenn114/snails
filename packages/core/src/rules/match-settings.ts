@@ -69,6 +69,8 @@ export const MatchSettingsSchema = z.object({
   suddenDeathWaterRise: z.number().min(0.1).max(5).default(1),
   /** Rounds over which maximum health falls to 1 (drain and both). */
   suddenDeathDrainRounds: z.number().int().min(1).max(20).default(5),
+  /** Map hazards: exploding pufferball barrels and bouncy mushrooms. */
+  hazards: z.enum(['off', 'on']).default('on'),
   /** Fall damage preset. */
   fallDamage: z.enum(FALL_DAMAGE_SETTINGS).default('on'),
   /** When off, explosions do not damage teammates (self damage still applies). */

@@ -10,6 +10,7 @@ export const sporeCloud = {
   id: 'base:spore-cloud',
   name: 'Spore Cloud',
   category: 'area',
+  description: 'Do not inhale. Snails inside will inhale.',
   launch: { minSpeed: 3, maxSpeed: 18, gravityScale: 1, windScale: 2, projectileRadius: 0.2 },
   fuseSeconds: 0,
   effects: [{ type: 'spawn', spawn: { what: 'area', areaId: 'base:spore-cloud' } }],

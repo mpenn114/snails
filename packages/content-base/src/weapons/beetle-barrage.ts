@@ -11,6 +11,7 @@ export const beetleBarrage = {
   id: 'base:beetle-barrage',
   name: 'Beetle Barrage',
   category: 'special',
+  description: 'Six beetles. One flare. No refunds.',
   launch: { minSpeed: 3, maxSpeed: 20, gravityScale: 1, windScale: 0.5, projectileRadius: 0.15 },
   fuseSeconds: 0,
   effects: [

@@ -9,6 +9,7 @@ export const dewBomb = {
   id: 'base:dew-bomb',
   name: 'Dew Bomb',
   category: 'area',
+  description: 'One very large drop. Snails do not swim.',
   launch: { minSpeed: 3, maxSpeed: 18, gravityScale: 1, windScale: 0.7, projectileRadius: 0.2 },
   fuseSeconds: 0,
   effects: [

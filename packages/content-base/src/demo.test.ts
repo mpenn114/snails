@@ -11,6 +11,7 @@ import { basePack } from './index.js';
 
 const { registries } = loadContentPacks([basePack]);
 const weapons = registries.weapons.list();
+const offered = weapons.filter((w) => !w.hidden);
 const TEAMS = [
   { id: 'a', name: 'A', colour: '#f00' },
   { id: 'b', name: 'B', colour: '#00f' },
@@ -41,7 +42,7 @@ describe('Weapons demo match', () => {
   it('unlocks and stocks every weapon for every team', () => {
     const m = demoMatch();
     for (const team of m.sim.state.teams) {
-      for (const w of weapons) {
+      for (const w of offered) {
         expect(team.inventory?.[w.id]).toBe(99);
         if (w.requiresTech) expect(team.researched).toContain(w.requiresTech);
       }
@@ -101,11 +102,12 @@ describe('Weapons demo match', () => {
 });
 
 describe('every base weapon', () => {
-  it('covers all 12 base weapons', () => {
-    expect(weapons).toHaveLength(12);
+  it('covers all 22 base weapons (plus the hidden conker)', () => {
+    expect(offered).toHaveLength(22);
+    expect(weapons.filter((w) => w.hidden).map((w) => w.id)).toEqual(['base:conker']);
   });
 
-  it.each(weapons.map((w) => w.id))('%s fires in the demo match and is deterministic', (id) => {
+  it.each(offered.map((w) => w.id))('%s fires in the demo match and is deterministic', (id) => {
     const a = demoMatch();
     const b = demoMatch();
     const teamId = a.sim.state.turn.activeTeamId;

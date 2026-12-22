@@ -94,6 +94,16 @@ export const FIRE_VOICES: Readonly<Record<string, FireVoice>> = {
   'base:pebble-roller': { pitch: 0.6, noise: 0.3, len: 1.1, wave: 'sine' },
   'base:shell-bash': { pitch: 0.9, noise: 0.4, len: 0.6, wave: 'square' },
   'base:snail-mail': { pitch: 1.4, noise: 0.2, len: 0.8, wave: 'triangle' },
+  'base:lettuce-wall': { pitch: 0.8, noise: 0.5, len: 1, wave: 'triangle' },
+  'base:dew-whirl': { pitch: 1.5, noise: 0.6, len: 1.4, wave: 'sine' },
+  'base:pepper-sneeze': { pitch: 1.1, noise: 0.9, len: 0.7, wave: 'sawtooth' },
+  'base:seed-pod-mine': { pitch: 0.75, noise: 0.3, len: 0.8, wave: 'square' },
+  'base:conker-splitter': { pitch: 0.95, noise: 0.35, len: 0.9, wave: 'triangle' },
+  'base:acid-rain': { pitch: 0.85, noise: 0.7, len: 1.3, wave: 'sawtooth' },
+  'base:egg-timer': { pitch: 1.7, noise: 0.1, len: 0.6, wave: 'square' },
+  'base:frost-lettuce': { pitch: 1.8, noise: 0.25, len: 1, wave: 'triangle' },
+  'base:salt-lamp': { pitch: 1.3, noise: 0.4, len: 1, wave: 'sine' },
+  'base:swap-slug': { pitch: 0.65, noise: 0.1, len: 1.3, wave: 'sine' },
 };
 
 /**

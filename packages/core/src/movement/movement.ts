@@ -6,7 +6,7 @@ import type { Snail, Vec3 } from '../state/types.js';
 import { findGround, groundNormal, isSphereColliding, sphereSweep } from '../terrain/collision.js';
 import type { ContentRegistry } from '../content/registry.js';
 import type { StatusDefinition } from '../content/types.js';
-import { statusMoveSpeedMultiplier } from '../status/status-system.js';
+import { statusJumpMultiplier, statusMoveSpeedMultiplier } from '../status/status-system.js';
 import { crawlBlockedBySnail } from './snail-collision.js';
 import { DEFAULT_MOVEMENT_CONFIG, type MovementConfig } from './movement-config.js';
 
@@ -45,10 +45,21 @@ export function movementSystem(
       if (snail.grounded === false) stepAirborne(ctx, snail, config);
       else {
         const slow = statuses ? statusMoveSpeedMultiplier(snail, statuses) : 1;
-        const cfg = techMovementConfig(ctx, snail, config);
-        stepGrounded(ctx, snail, slow === 1 ? cfg : { ...cfg, crawlSpeed: cfg.crawlSpeed * slow });
+        const jump = statuses ? statusJumpMultiplier(snail, statuses) : 1;
+        stepGrounded(ctx, snail, hindered(techMovementConfig(ctx, snail, config), slow, jump));
       }
     }
+  };
+}
+
+/** Movement parameters after status multipliers on crawl and jump speed. */
+function hindered(cfg: MovementConfig, slow: number, jump: number): MovementConfig {
+  if (slow === 1 && jump === 1) return cfg;
+  return {
+    ...cfg,
+    crawlSpeed: cfg.crawlSpeed * slow,
+    jumpUpSpeed: cfg.jumpUpSpeed * jump,
+    jumpForwardSpeed: cfg.jumpForwardSpeed * jump,
   };
 }
 

@@ -9,6 +9,7 @@ export const snailMail = {
   id: 'base:snail-mail',
   name: 'Snail Mail',
   category: 'utility',
+  description: 'Post yourself. Delivery next turn, signature not required.',
   launch: { minSpeed: 3, maxSpeed: 18, gravityScale: 1, windScale: 0.3, projectileRadius: 0.15 },
   fuseSeconds: 0,
   effects: [

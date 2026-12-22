@@ -70,6 +70,16 @@ export function statusMoveSpeedMultiplier(
   return m;
 }
 
+/** Product of the jump speed multipliers of the snail's statuses (1 if none). */
+export function statusJumpMultiplier(
+  snail: Snail,
+  statuses: ContentRegistry<StatusDefinition>,
+): number {
+  let m = 1;
+  for (const s of snail.statuses ?? []) m *= statuses.get(s.id)?.jumpMultiplier ?? 1;
+  return m;
+}
+
 function tickSnail(
   ctx: SimContext,
   snail: Snail,

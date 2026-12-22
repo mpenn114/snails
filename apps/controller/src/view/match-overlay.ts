@@ -91,7 +91,12 @@ export class MatchOverlay {
   onEvents(events: readonly SimEvent[]): void {
     const now = this.deps.now();
     this.feed.push(events, now, this.name);
-    if (events.some((e) => e.type === 'terrainCarved' || e.type === 'terrainCollapsed')) {
+    if (
+      events.some(
+        (e) =>
+          e.type === 'terrainCarved' || e.type === 'terrainCollapsed' || e.type === 'terrainFilled',
+      )
+    ) {
       this.minimap.terrainChanged();
     }
   }

@@ -10,6 +10,7 @@ export const shellDrill = {
   id: 'base:shell-drill',
   name: 'Shell Drill',
   category: 'digger',
+  description: "Tunnel through your problems, or someone else's cover.",
   launch: { minSpeed: 12, maxSpeed: 12, gravityScale: 0, windScale: 0, projectileRadius: 0.25 },
   fuseSeconds: 0,
   motion: { kind: 'drill', length: 8, tubeRadius: 0.8, power: 20 },

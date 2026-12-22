@@ -128,6 +128,27 @@ const plain = [
     groupId: z.string(),
     position: V,
   }),
+  z.object({ type: z.literal('snailsPulled'), position: V, radius: z.number() }),
+  z.object({
+    type: z.literal('objectAdded'),
+    objectId: z.string(),
+    kind: z.enum(['barrel', 'mushroom', 'mine']),
+    position: V,
+  }),
+  z.object({
+    type: z.literal('objectTriggered'),
+    objectId: z.string(),
+    kind: z.enum(['barrel', 'mushroom', 'mine']),
+    position: V,
+  }),
+  z.object({
+    type: z.literal('objectRemoved'),
+    objectId: z.string(),
+    kind: z.enum(['barrel', 'mushroom', 'mine']),
+    position: V,
+    reason: z.enum(['exploded', 'water', 'expired']),
+  }),
+  z.object({ type: z.literal('mushroomBounced'), objectId: z.string(), position: V }),
   z.object({ type: z.literal('snailMoved'), snailId: z.string(), from: V, to: V }),
   z.object({
     type: z.literal('ropeAttached'),
@@ -215,6 +236,17 @@ const plain = [
   z.object({ type: z.literal('researchCompleted'), teamId: z.string(), techId: z.string() }),
 ] as const;
 
+const filledBase = {
+  type: z.literal('terrainFilled'),
+  centre: V,
+  axis: z.object({ x: z.number(), z: z.number() }),
+  width: z.number(),
+  height: z.number(),
+  thickness: z.number(),
+  keepOut: z.array(V),
+  keepOutRadius: z.number(),
+};
+
 const carvedBase = {
   type: z.literal('terrainCarved'),
   centre: V,
@@ -226,6 +258,7 @@ const carvedBase = {
 export const SimEventData = z.discriminatedUnion('type', [
   ...plain,
   z.object({ ...carvedBase, chunks: ids }),
+  z.object({ ...filledBase, chunks: ids }),
   z.object({
     ...collapsedBase,
     chunks: ids,
@@ -240,6 +273,7 @@ export type SimEventData = z.infer<typeof SimEventData>;
 export const WireEvent = z.discriminatedUnion('type', [
   ...plain,
   z.object({ ...carvedBase, chunkDeltas: ids }),
+  z.object({ ...filledBase, chunkDeltas: ids }),
   z.object({
     ...collapsedBase,
     chunkDeltas: ids,
@@ -275,7 +309,7 @@ export type TerrainHistory = z.infer<typeof TerrainHistory>;
 
 /** Whether a simulation event changes the terrain (and so belongs in the history). */
 export function isTerrainEvent(e: { type: string }): boolean {
-  return e.type === 'terrainCarved' || e.type === 'terrainCollapsed';
+  return e.type === 'terrainCarved' || e.type === 'terrainCollapsed' || e.type === 'terrainFilled';
 }
 
 /** Delta-encodes an ascending id list (first value kept as is). */
@@ -295,7 +329,7 @@ export function deltaDecode(deltas: readonly number[]): number[] {
 }
 
 function encodeEvent(e: SimEventData): WireEvent {
-  if (e.type === 'terrainCarved') {
+  if (e.type === 'terrainCarved' || e.type === 'terrainFilled') {
     const { chunks, ...rest } = e;
     return { ...rest, chunkDeltas: deltaEncode(chunks) };
   }
@@ -307,7 +341,7 @@ function encodeEvent(e: SimEventData): WireEvent {
 }
 
 function decodeEvent(e: WireEvent): SimEventData {
-  if (e.type === 'terrainCarved') {
+  if (e.type === 'terrainCarved' || e.type === 'terrainFilled') {
     const { chunkDeltas, ...rest } = e;
     return { ...rest, chunks: deltaDecode(chunkDeltas) };
   }
