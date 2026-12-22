@@ -21,6 +21,8 @@ export const TRIALS_CSS = `
 .t-track{position:fixed;left:1.2vw;bottom:1.4vh;z-index:9;width:22vw;display:flex;flex-direction:column;gap:.4vh;padding:1.2vh 1vw;border-radius:1.2vw;background:rgba(28,18,48,.9);border:.18vw solid #ffd166;font-family:var(--snl-font);color:var(--snl-paper);font-size:1.15vw;font-weight:800;pointer-events:none}
 .t-track b{font-size:1.4vw;color:#ffd166}.t-goalline{font-size:1vw;opacity:.85}.t-target{font-size:.9vw;opacity:.8}
 body.in-trial .lh-bar{width:68vw}
+/* Nothing shows through behind the verdict. */
+body.trial-over .lh,body.trial-over .bc,body.trial-over .t-track,body.trial-over .t-mark{visibility:hidden}
 .t-over{position:fixed;inset:0;z-index:24;display:flex;align-items:center;justify-content:center;background:rgba(16,9,30,.45);font-family:var(--snl-font);color:var(--snl-paper)}
 .t-result{min-width:34vw}.t-result h2{font-size:4vw}
 .t-result.lost h2{color:var(--snl-foam)}

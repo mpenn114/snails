@@ -1,4 +1,10 @@
-import { completedEffects, type GameState, type TechRegistry } from '@snails/core';
+import {
+  completedEffects,
+  suggestResearch,
+  type GameState,
+  type TechnologyDefinition,
+  type TechRegistry,
+} from '@snails/core';
 import type { ServerMessage, Snapshot, WireEvent, WireTeamEntry } from '@snails/protocol';
 
 /** Event types only the owning team's controllers may see (`researchCompleted` is public). */
@@ -12,7 +18,7 @@ export const PRIVATE_EVENT_TYPES: ReadonlySet<string> = new Set([
 /** The research part of a decoded snapshot: preset plus per-team entries (all private data included). */
 export function researchFields(
   state: Pick<GameState, 'research' | 'teams'>,
-  techs?: TechRegistry,
+  techs?: TechRegistry & { list?(): TechnologyDefinition[] },
 ): Pick<Snapshot, 'research' | 'teams'> {
   if (!state.research || state.research === 'off') return {};
   const teams: WireTeamEntry[] = state.teams.map((t) => ({
@@ -20,6 +26,10 @@ export function researchFields(
     researching: t.research?.active != null,
     ...(t.researched.length > 0 ? { researched: [...t.researched] } : {}),
     ...teamFlags(t, techs),
+    // Public so the TV can mark a team that forgot to research (it says nothing about which).
+    ...(techs?.list && suggestResearch(state as GameState, t, techs.list(), techs, 1).length > 0
+      ? { idle: true }
+      : {}),
     ...(t.research ? { research: structuredClone(t.research) } : {}),
   }));
   return { research: state.research, teams };
@@ -71,6 +81,7 @@ export function filterSnapshot(snap: Snapshot, viewerTeams: readonly string[]): 
         ...(t.researching === undefined ? {} : { researching: t.researching }),
         ...(t.researched === undefined ? {} : { researched: t.researched }),
         ...(t.flags ? { flags: t.flags } : {}),
+        ...(t.idle ? { idle: true } : {}),
       };
     }),
   };
