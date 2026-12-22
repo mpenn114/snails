@@ -3,7 +3,6 @@ import type { CameraPose, Point3 } from './camera-pose.js';
 import { yawBehindFacing } from './camera-pose.js';
 import { centreOf, chooseSide, fitPoints, sideYaw, type Lens } from './shot-math.js';
 import type { SdfSampler } from './camera-occlusion.js';
-import { clamp } from './damping.js';
 
 /** What the shot builders need to know about the frame. */
 export interface ShotContext {

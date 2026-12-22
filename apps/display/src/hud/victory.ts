@@ -75,6 +75,11 @@ export class VictoryScreen {
     this.timer = setInterval(() => this.tick(), 33);
   }
 
+  /** Dims what is behind the sequence once the lobby has returned underneath it. */
+  overLobby(behind: boolean): void {
+    this.el.classList.toggle('over-lobby', behind);
+  }
+
   /** Skips to the next stage. */
   next(): void {
     if (!this.data) return;

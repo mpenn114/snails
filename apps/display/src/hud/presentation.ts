@@ -120,6 +120,8 @@ export class Presentation {
   /** Hides the in-match HUD; the end sequence (if running) stays on top of the lobby. */
   setVisible(visible: boolean): void {
     this.el.hidden = !visible;
+    // Over the lobby the title and awards need a backdrop of their own.
+    this.victory.overLobby(!visible);
     if (!visible && !this.ended) this.victory.stop();
   }
 
@@ -189,6 +191,8 @@ export class Presentation {
   /** Feed every live event batch. */
   events(events: readonly SimEvent[]): void {
     const moments = this.tracker.events(events);
+    // Stray text from the last blast does not belong over the victory card.
+    if (this.ended) return;
     for (const m of moments) this.show(m);
     const top = topAnnouncement(moments);
     if (top)
