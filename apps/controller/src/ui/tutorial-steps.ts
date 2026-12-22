@@ -3,14 +3,18 @@ import type { PrefsStorage } from './prefs-store';
 
 /** One coach-mark step. */
 export interface TutorialStep {
-  id: 'move' | 'aim' | 'power' | 'weapon' | 'fire';
+  id: 'move' | 'aim' | 'power' | 'weapon' | 'fire' | 'wait';
   title: string;
   body: string;
 }
 
 /** The first-turn coach marks, in order. */
 export const TUTORIAL_STEPS: readonly TutorialStep[] = [
-  { id: 'move', title: 'Move', body: 'Drag the left stick to crawl. Tap Jump to hop over gaps.' },
+  {
+    id: 'move',
+    title: 'Move',
+    body: 'Drag the left stick to crawl. Tap Jump to hop over gaps; hold it or swipe it for a backflip.',
+  },
   {
     id: 'aim',
     title: 'Aim',
@@ -26,7 +30,16 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     title: 'Weapons and techs',
     body: 'Tap the weapon button to open your arsenal. Tap the flask to research new tech.',
   },
-  { id: 'fire', title: 'Fire', body: 'Fire ends your turn. Take cover before the timer runs out.' },
+  {
+    id: 'fire',
+    title: 'Fire, then hide',
+    body: 'After your shot you have a few seconds: crawl to cover, or tap Hide in shell to take less damage.',
+  },
+  {
+    id: 'wait',
+    title: 'While others play',
+    body: 'Call Hit, Miss or Kill for points, and react with an emote over your snail.',
+  },
 ];
 
 /** Window event that opens the tutorial on demand (the help button and the settings panel). */
