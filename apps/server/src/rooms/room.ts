@@ -18,7 +18,7 @@ import {
   nextCpuId,
   type CpuTeam,
 } from './cpu-teams.js';
-import type { IntentMessage } from '../net/connection.js';
+import type { IntentMessage, SocialMessage } from '../net/connection.js';
 import type {
   CpuDifficulty,
   CpuPersonality,
@@ -79,6 +79,8 @@ export interface ActiveMatch {
   membersChanged(): void;
   /** Handles a gameplay intent from a member. */
   intent(member: Member, intent: IntentMessage): void;
+  /** Handles an emote or prediction from a member. */
+  social?(member: Member, msg: SocialMessage): void;
   /** Current simulation tick (latency instrumentation). */
   currentTick?(): number;
   /** Stops timers and the simulation. */
@@ -142,6 +144,11 @@ export class Room {
     member.connected = true;
     this.broadcastLobby();
     this.match?.membersChanged();
+  }
+
+  /** Routes an emote or prediction; only a running match takes them, and only from phones. */
+  handleSocial(member: Member, msg: SocialMessage): void {
+    if (member.role === 'controller') this.match?.social?.(member, msg);
   }
 
   /** Routes an intent: displays may never send one; otherwise the running match decides. */

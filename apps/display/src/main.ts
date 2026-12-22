@@ -28,6 +28,7 @@ import { createTerrainProbe } from './debug/terrain-probe';
 import { TERRAIN_TEXTURES } from './terrain-textures';
 import { createBroadcast } from './hud/broadcast';
 import { createDisplaySynth, mountHostControls } from './hud/host-controls';
+import { mountSocial } from './hud/social';
 import { loadPrefs } from './hud/preferences';
 import { rosterFacts } from './hud/roster';
 
@@ -161,3 +162,4 @@ client.onMessage = (m) => {
   prevOnMessage(m);
   displayAudio.handle(m);
 };
+mountSocial(client, renderer, root, broadcast);

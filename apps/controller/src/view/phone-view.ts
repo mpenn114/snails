@@ -20,6 +20,7 @@ import { QualityGovernor } from './quality-governor';
 import type { QualityLevel } from './quality-governor';
 import { buildTerrainInit } from './terrain-init';
 import { MatchOverlay } from './match-overlay';
+import { PhoneExtras } from './phone-extras';
 import { createPerfProbe, perfProbeRequested } from './perf-probe';
 import type { PerfSample, RendererInfoLike } from './perf-probe';
 import { guardContextLoss } from './context-guard';
@@ -27,6 +28,7 @@ import { phonePixelRatio } from './pixel-ratio';
 import { capPixelRatio, isIos } from '../platform/ios';
 import type { PlatformNavigator } from '../platform/ios';
 import { TERRAIN_TEXTURES } from '../terrain-textures';
+import { hideCrowdingSnail } from './snail-clearance';
 
 /**
  * Phone follow camera: three-quarter view (about 40 degrees to the side, a little higher) so the
@@ -37,6 +39,8 @@ const PHONE_RIG_OPTIONS = {
   followPitch: 0.55,
   // The aim camera looks up along the shot: the camera sits below its look-at point.
   limits: { minPitch: AIM_MIN_PITCH },
+  // Against cliffs, swing and rise rather than creep into the snail's own shell.
+  occlusion: { escapeDistance: 4.5 },
 } as const;
 
 /** Subset of the WebGL renderer touched when scaling resolution. */
@@ -66,6 +70,8 @@ export class PhoneView {
   /** Identity of the match the renderer was built for (seed, terrain, demo flag). */
   private builtFor: string | null = null;
   private overlay: MatchOverlay | null = null;
+  private extras: PhoneExtras | null = null;
+  private playerId: string | null = null;
   private aiming = false;
   private aimStore: AimStore | null = null;
   private aimView: AimView | null = null;
@@ -119,6 +125,7 @@ export class PhoneView {
     const techVisuals = new Map(technologies.map((t) => [t.id, t.visual]));
     this.renderer.setTechVisuals((id) => techVisuals.get(id));
     this.renderer.setTier(this.governor.settings.tier);
+    this.extras = new PhoneExtras(this.renderer, container, () => this.playerId);
     window.addEventListener('resize', this.onResize);
     window.addEventListener('orientationchange', this.onResize);
     document.addEventListener('visibilitychange', this.onVisibility);
@@ -171,6 +178,7 @@ export class PhoneView {
       const snap = this.mapper.map(decoded);
       r.setResearchTeams(decoded.teams);
       r.pushSnapshot(snap);
+      this.extras?.onMessage(msg, [], snap.projectiles);
       this.overlay?.onSnapshot(snap);
       this.aimView?.onSnapshot(snap);
     } else if (msg.type === 'terrainHistory') {
@@ -178,9 +186,13 @@ export class PhoneView {
     } else if (msg.type === 'eventBatch') {
       const events = decodeEventBatch(msg) as unknown as SimEvent[];
       r.handleEvents(events);
+      this.extras?.onMessage(msg, events);
       this.overlay?.onEvents(events);
     } else if (msg.type === 'turnStart') {
       this.overlay?.turnStart();
+      this.extras?.onMessage(msg);
+    } else if (msg.type === 'emoteShown' || msg.type === 'lobbyState') {
+      this.extras?.onMessage(msg);
     } else if (msg.type === 'aimPreview') {
       this.overlay?.aimPreview(msg.snailId, msg.angle);
     }
@@ -190,6 +202,11 @@ export class PhoneView {
   setAiming(aiming: boolean): void {
     this.aiming = aiming;
     this.overlay?.camera.setAiming(aiming);
+  }
+
+  /** Whose phone this is. */
+  setPlayer(playerId: string): void {
+    this.playerId = playerId;
   }
 
   /** Camera yaw of the render rig (radians), or null before the rig exists. */
@@ -211,7 +228,12 @@ export class PhoneView {
       now: () => this.deps.now(),
     });
     if (this.aiming) overlay.camera.setAiming(true);
-    r.view.addUpdater(() => overlay.update());
+    r.view.addUpdater(() => {
+      overlay.update();
+      const layer = r.snailLayer;
+      const camera = r.view?.camera;
+      if (layer && camera) hideCrowdingSnail(layer, camera.position, overlay.activeSnailId);
+    });
     this.overlay = overlay;
     this.startAimView(r, overlay);
   }
@@ -254,6 +276,8 @@ export class PhoneView {
     this.notice?.remove();
     this.notice = null;
     this.stopBattery?.();
+    this.extras?.dispose();
+    this.extras = null;
     this.stopAim?.();
     this.stopAim = null;
     this.overlay?.dispose();
