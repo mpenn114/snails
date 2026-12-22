@@ -8,6 +8,7 @@ import {
   pickDefaultTier,
   detectGpu,
   injectTheme,
+  showLoadingScreen,
 } from '@snails/render';
 import type { QualityTier } from '@snails/render';
 import type { GameSnapshot } from '@snails/core';
@@ -63,7 +64,14 @@ const renderer = new MatchRenderer({
   terrainTextures: TERRAIN_TEXTURES,
   rigOptions: { panSlowdown: motion.panSlowdown, shakeScale: motion.shakeScale },
   makeView: ({ bounds, waterLevel }) =>
-    createGameView(canvas, { tier, terrainBounds: bounds, waterLevel, postProcessing: true }),
+    createGameView(canvas, {
+      tier,
+      terrainBounds: bounds,
+      waterLevel,
+      postProcessing: true,
+      // Asking for compile logs makes each program's first use wait on the driver.
+      onRenderer: (r) => (r.debug.checkShaderErrors = !import.meta.env.PROD),
+    }),
   cinema: { broadcast: true, onReplay: (reason) => replayTag.show(reason) },
 });
 renderer.setTier(tier);
@@ -118,6 +126,9 @@ const debug = mountDebugOverlay(location.search);
 client.onMessage = (m) => {
   if (m.type === 'snapshot') debug.onSnapshot(m.tick);
   adapter.handle(m);
+  if (m.type === 'matchStarted' && renderer.prewarmed) {
+    showLoadingScreen(document.body, renderer.prewarmed);
+  }
   // After `handle`, which builds the new match's snail layer.
   if (m.type === 'matchStarted') renderer.snailLayer?.setHatOf(teamHatLookup(m.teams));
   if (m.type === 'lobbyState' && m.phase === 'lobby') {

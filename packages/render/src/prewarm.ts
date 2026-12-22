@@ -49,6 +49,10 @@ function sampleLayers(): { group: THREE.Group; dispose: () => void } {
   const layers = [projectiles, areas, objects, scheduled, crates];
   const group = new THREE.Group();
   group.add(...layers.map((l) => l.group));
+  // The scene already holds every light; a sample's own would link a second set of programs.
+  const lights: THREE.Object3D[] = [];
+  group.traverse((o) => void ((o as THREE.Light).isLight && lights.push(o)));
+  for (const light of lights) light.removeFromParent();
   return {
     group,
     dispose: () => {
@@ -57,10 +61,16 @@ function sampleLayers(): { group: THREE.Group; dispose: () => void } {
   };
 }
 
+/** Resolves when frames are drawn; `progress` (0..1) says how far loading has got. */
+export type LoadTask = Promise<void> & { progress(): number };
+
+/** Share of the loading bar taken by building the scene; compiling shaders is the rest. */
+const BUILD_SHARE = 0.7;
+
 /** A running warm-up: resolve `ready` before the first frame matters; dispose with the match. */
 export interface Prewarm {
   updater: FrameUpdater;
-  ready: Promise<void>;
+  ready: LoadTask;
   dispose(): void;
 }
 
@@ -69,16 +79,26 @@ export interface Prewarm {
  * first shot stalls the screen. Rendering is held until the scene has been built (`isBuilt`) and
  * the programs are linked. The stand-in objects are kept (never shown) so their programs stay.
  */
-export function createPrewarm(view: GameView, isBuilt: () => boolean): Prewarm {
+export function createPrewarm(
+  view: GameView,
+  terrain: { idle: boolean; progress: number },
+  props: { settled: boolean } | null = null,
+): Prewarm {
   let waited = 0;
   let started = false;
   let samples: ReturnType<typeof sampleLayers> | null = null;
   let disposed = false;
   let done: () => void = () => undefined;
-  const ready = new Promise<void>((resolve) => (done = resolve));
+  let finished = false;
+  const progress = (): number => {
+    if (finished) return 1;
+    return started ? BUILD_SHARE : terrain.progress * BUILD_SHARE;
+  };
+  const ready = Object.assign(new Promise<void>((resolve) => (done = resolve)), { progress });
   view.holdRendering?.(true);
   const finish = (): void => {
     view.holdRendering?.(false);
+    finished = true;
     done();
   };
   return {
@@ -86,7 +106,7 @@ export function createPrewarm(view: GameView, isBuilt: () => boolean): Prewarm {
     updater: (dt, state) => {
       if (started || disposed) return;
       waited += dt;
-      if (waited < MAX_WAIT && !(state && isBuilt())) return;
+      if (waited < MAX_WAIT && !(state && terrain.idle && (props?.settled ?? true))) return;
       started = true;
       if (!view.compile) return finish();
       samples = sampleLayers();

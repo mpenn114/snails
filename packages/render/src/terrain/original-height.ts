@@ -1,7 +1,6 @@
 import { ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType } from 'three';
 import { LinearFilter, RedFormat } from 'three';
 import type { SdfGrid } from '@snails/core';
-import { surfaceHeight } from '../props/prop-plan.js';
 
 /** Height stored for columns that were all air (never counts as carved ground). */
 export const NO_SURFACE_HEIGHT = -100;
@@ -14,18 +13,31 @@ export interface OriginalHeightMap {
   heights: Float32Array;
 }
 
+/**
+ * Height of the highest surface in node column (i, k). The field is linear in y between nodes, so
+ * walking the stored values gives the same answer as sampling, at a small fraction of the cost.
+ */
+function columnHeight(grid: SdfGrid, i: number, k: number): number {
+  const { data, nx, ny, cellSize } = grid;
+  let at = grid.index(i, ny - 1, k);
+  let prev = data[at] as number;
+  if (prev < 0) return (ny - 1) * cellSize;
+  for (let j = ny - 2; j >= 0; j--) {
+    at -= nx;
+    const v = data[at] as number;
+    if (v < 0) return (j + 1 - prev / (prev - v)) * cellSize;
+    prev = v;
+  }
+  return NO_SURFACE_HEIGHT;
+}
+
 /** Scans the grid once: the highest solid surface of each (x, z) column. View-only. */
 export function buildOriginalHeightMap(grid: SdfGrid): OriginalHeightMap {
   const width = grid.nx;
   const depth = grid.nz;
   const heights = new Float32Array(width * depth);
-  const max = grid.worldSize();
   for (let k = 0; k < depth; k++) {
-    for (let i = 0; i < width; i++) {
-      const x = Math.min(i * grid.cellSize, max.x - 1e-4);
-      const z = Math.min(k * grid.cellSize, max.z - 1e-4);
-      heights[k * width + i] = surfaceHeight(grid, x, z) ?? NO_SURFACE_HEIGHT;
-    }
+    for (let i = 0; i < width; i++) heights[k * width + i] = columnHeight(grid, i, k);
   }
   return { width, depth, heights };
 }

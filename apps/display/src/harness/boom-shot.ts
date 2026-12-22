@@ -6,6 +6,8 @@ export interface BoomHooks {
   __boom?: (radius: number, weaponId: string, x: number, z: number) => Promise<Vec3>;
   __advance?: (frames: number, stride?: number) => Promise<void>;
   __look?: (at: Vec3, distance: number) => void;
+  /** Splashes into the first open water found walking away from the origin. */
+  __splash?: (radius: number) => Vec3;
 }
 
 const FRAME_MS = 1000 / 60;
@@ -32,6 +34,18 @@ export function installBoomHooks(
   w.__look = (at, distance) => {
     pose.look = { x: at.x, y: at.y + distance * 0.1, z: at.z };
     pose.eye = { x: at.x + distance * 0.4, y: at.y + distance * 0.65, z: at.z + distance * 0.65 };
+  };
+  w.__splash = (radius) => {
+    let x = origin.x;
+    const z = origin.z;
+    while (surface(renderer, x, z, -1) > 0 && x < origin.x + 80) x += 1;
+    x += 3;
+    // The splash layer is internal to the renderer; only this capture harness reaches in.
+    const { built } = renderer as unknown as {
+      built: { splashes: { spawn(s: { x: number; z: number; radius: number }): void } };
+    };
+    built.splashes.spawn({ x, z, radius });
+    return { x, y: 0, z };
   };
   w.__boom = async (radius, weaponId, dx, dz) => {
     const x = origin.x + dx;
