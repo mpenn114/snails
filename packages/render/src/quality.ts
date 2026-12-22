@@ -195,3 +195,17 @@ export function pickDefaultTier(h: TierHints): QualityTier {
   if (h.dpr > 2 && h.hardwareConcurrency < 8) return 'medium';
   return h.hardwareConcurrency >= 8 ? 'high' : 'medium';
 }
+
+/** The GPU renderer string reported by WebGL, or undefined when it is unavailable or hidden. */
+export function detectGpu(doc: Document): string | undefined {
+  try {
+    const gl = doc.createElement('canvas').getContext('webgl');
+    const info = gl?.getExtension('WEBGL_debug_renderer_info');
+    if (!gl || !info) return undefined;
+    const name: unknown = gl.getParameter(info.UNMASKED_RENDERER_WEBGL);
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return typeof name === 'string' ? name : undefined;
+  } catch {
+    return undefined;
+  }
+}

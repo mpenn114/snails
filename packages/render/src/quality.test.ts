@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
   applyQuality,
+  detectGpu,
   pickDefaultTier,
   QUALITY_TABLE,
   QUALITY_TIERS,
@@ -85,5 +86,26 @@ describe('pickDefaultTier', () => {
       'high',
     );
     expect(pickDefaultTier({ ...base, hardwareConcurrency: 6, dpr: 3 })).toBe('medium');
+  });
+});
+
+describe('detectGpu', () => {
+  const doc = (gl: unknown): Document =>
+    ({ createElement: () => ({ getContext: () => gl }) }) as unknown as Document;
+
+  it('returns the unmasked renderer, so weak GPUs get the low tier', () => {
+    const gl = {
+      getExtension: (n: string) => (n.includes('debug') ? { UNMASKED_RENDERER_WEBGL: 1 } : null),
+      getParameter: () => 'ANGLE (Google, SwiftShader)',
+    };
+    const gpuHint = detectGpu(doc(gl));
+    expect(gpuHint).toContain('SwiftShader');
+    expect(pickDefaultTier({ isMobile: false, dpr: 1, hardwareConcurrency: 16, gpuHint })).toBe(
+      'low',
+    );
+  });
+
+  it('is undefined without WebGL', () => {
+    expect(detectGpu(doc(null))).toBeUndefined();
   });
 });
