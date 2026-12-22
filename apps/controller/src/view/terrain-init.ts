@@ -12,5 +12,9 @@ export function buildTerrainInit(
   demo = false,
 ): MatchInit {
   const { grid } = generateMatchTerrain(terrain, new RngStreams(seed).terrain, demo);
-  return { grid, waterLevel: terrain.waterLevel };
+  return {
+    grid,
+    waterLevel: terrain.waterLevel,
+    ...(terrain.style ? { mapStyle: terrain.style } : {}),
+  };
 }

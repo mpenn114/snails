@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import type { SdfGrid } from '@snails/core';
-import { LIGHTING, PALETTE } from '../style/palette.js';
-import { defaultSunDirection } from './sky.js';
+import { PALETTE } from '../style/palette.js';
+import { sunDirectionFromAngles } from './sky.js';
+import { MOODS, type Mood } from './mood.js';
+import { createNoiseTexture, createWaterMapTexture } from './water-maps.js';
 import { tierProfile, type QualityTier, type WaterQuality } from '../quality.js';
-import { buildWaterHeightMap, createOriginalHeightTexture } from '../terrain/original-height.js';
+import { buildWaterHeightMap, type OriginalHeightMap } from '../terrain/original-height.js';
 import { WATER_FRAG, WATER_VERT } from './water-shader.js';
 
 /** Water options. */
@@ -25,6 +27,8 @@ export interface Water {
   readonly level: number;
   /** Moves the surface to `level` (sudden death raises it); view-only, a no-op when unchanged. */
   setLevel(level: number): void;
+  /** Recolours the water and its reflections for a time of day. */
+  setMood(mood: Mood): void;
   /** Advances the animation clock by `dt` seconds. */
   update(dt: number): void;
   /** Current animation time (s). */
@@ -111,14 +115,15 @@ function createWaterMaterial(
     uniforms: {
       ...THREE.UniformsUtils.clone(THREE.UniformsLib['fog']),
       uTime: { value: 0 },
-      uShallow: { value: new THREE.Color(PALETTE.waterShallow) },
-      uDeep: { value: new THREE.Color(PALETTE.waterDeep) },
-      uSkyTop: { value: new THREE.Color(PALETTE.skyTop) },
-      uSkyMid: { value: new THREE.Color(PALETTE.skyMid) },
-      uSkyHorizon: { value: new THREE.Color(PALETTE.skyHorizon) },
+      uShallow: { value: new THREE.Color() },
+      uDeep: { value: new THREE.Color() },
+      uSkyTop: { value: new THREE.Color() },
+      uSkyMid: { value: new THREE.Color() },
+      uSkyHorizon: { value: new THREE.Color() },
       uFoam: { value: new THREE.Color(PALETTE.waterFoam) },
-      uSunDir: { value: defaultSunDirection() },
-      uSunColor: { value: new THREE.Color(LIGHTING.sunColor) },
+      uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+      uSunColor: { value: new THREE.Color() },
+      uNoise: { value: createNoiseTexture() },
       uOpacity: { value: opacity },
       uLevel: { value: level },
       uWaveAmp: { value: WAVE_AMP },
@@ -128,6 +133,45 @@ function createWaterMaterial(
       uHasMap: { value: 0 },
     },
   });
+}
+
+function applyMood(u: Record<string, THREE.IUniform>, mood: Mood): void {
+  const colours: [string, number][] = [
+    ['uShallow', mood.waterShallow],
+    ['uDeep', mood.waterDeep],
+    ['uSkyTop', mood.skyTop],
+    ['uSkyMid', mood.skyMid],
+    ['uSkyHorizon', mood.haze],
+    ['uSunColor', mood.sunColor],
+  ];
+  for (const [name, hex] of colours) (u[name]!.value as THREE.Color).setHex(hex);
+  (u['uSunDir']!.value as THREE.Vector3).copy(
+    sunDirectionFromAngles(mood.sunElevationDeg, mood.sunAzimuthDeg),
+  );
+}
+
+/** Owns the height + shore distance texture and points the shader at it. */
+function createShoreMap(u: Record<string, THREE.IUniform>, startLevel: number) {
+  let tex: THREE.DataTexture | null = null;
+  let terrain: { map: OriginalHeightMap; cell: number } | null = null;
+  const upload = (level: number): void => {
+    if (!terrain) return;
+    tex?.dispose();
+    tex = createWaterMapTexture(terrain.map, level, terrain.cell);
+    u['uHeights']!.value = tex;
+  };
+  return {
+    upload,
+    setTerrain(grid: SdfGrid, level: number = startLevel): void {
+      terrain = { map: buildWaterHeightMap(grid, level), cell: grid.cellSize };
+      upload(level);
+      const ws = grid.worldSize();
+      (u['uInvSize']!.value as THREE.Vector2).set(1 / ws.x, 1 / ws.z);
+      (u['uHalf']!.value as THREE.Vector4).set(ws.x / 2, ws.z / 2, ws.x / 2, ws.z / 2);
+      u['uHasMap']!.value = 1;
+    },
+    dispose: (): void => tex?.dispose(),
+  };
 }
 
 /** Creates a large animated water surface at `level` extending beyond the bounds. */
@@ -151,8 +195,9 @@ export function createWater(opts: WaterOptions): Water {
   mesh.frustumCulled = false;
   mesh.renderOrder = 1;
   let time = 0;
-  let heightTex: THREE.DataTexture | null = null;
   const u = material.uniforms as Record<string, THREE.IUniform>;
+  applyMood(u, MOODS.noon);
+  const shore = createShoreMap(u, opts.level);
   let level = opts.level;
   return {
     mesh,
@@ -165,7 +210,9 @@ export function createWater(opts: WaterOptions): Water {
       level = next;
       mesh.position.y = next;
       u['uLevel']!.value = next;
+      shore.upload(next);
     },
+    setMood: (mood) => applyMood(u, mood),
     update(dt) {
       time += dt;
       u['uTime']!.value = time;
@@ -173,20 +220,13 @@ export function createWater(opts: WaterOptions): Water {
     get time() {
       return time;
     },
-    setTerrain(grid) {
-      heightTex?.dispose();
-      heightTex = createOriginalHeightTexture(buildWaterHeightMap(grid, level));
-      const ws = grid.worldSize();
-      u['uHeights']!.value = heightTex;
-      (u['uInvSize']!.value as THREE.Vector2).set(1 / ws.x, 1 / ws.z);
-      (u['uHalf']!.value as THREE.Vector4).set(ws.x / 2, ws.z / 2, ws.x / 2, ws.z / 2);
-      u['uHasMap']!.value = 1;
-    },
+    setTerrain: (grid) => shore.setTerrain(grid, level),
     dispose() {
       geometry.dispose();
       material.dispose();
       emptyMap.dispose();
-      heightTex?.dispose();
+      (u['uNoise']!.value as THREE.Texture).dispose();
+      shore.dispose();
     },
   };
 }

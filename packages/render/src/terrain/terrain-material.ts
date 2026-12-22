@@ -7,8 +7,8 @@ import {
   createToonMaterial,
   toonTierVariant,
 } from '../style/materials.js';
-import { PALETTE } from '../style/palette.js';
-import type { SdfGrid } from '@snails/core';
+import { PALETTE, TERRAIN_THEMES } from '../style/palette.js';
+import type { SdfGrid, TerrainStyle } from '@snails/core';
 import {
   NO_SNOW,
   buildOriginalHeightMap,
@@ -43,6 +43,8 @@ export interface TerrainPalette {
   sand: number;
   clay: number;
   snow: number;
+  /** Second strata colour of cliffs. */
+  rockAlt: number;
 }
 
 /** Default earthy palette. */
@@ -56,6 +58,7 @@ export const DEFAULT_TERRAIN_PALETTE: TerrainPalette = {
   sand: PALETTE.sand,
   clay: PALETTE.clay,
   snow: 0xeef3f6,
+  rockAlt: PALETTE.rockAlt,
 };
 
 /** Default snow start height: disabled (it is derived from the original terrain when given). */
@@ -82,6 +85,8 @@ export interface TerrainMaterialOptions {
   textures?: TerrainTextureSources;
   /** Texture fetcher override (tests); defaults to `THREE.TextureLoader`. */
   fetchTexture?: TextureFetch;
+  /** Extra share of bare sandy ground between the turf, 0..0.3 (default 0). */
+  bare?: number;
   /** Palette overrides. */
   palette?: Partial<TerrainPalette>;
   /**
@@ -104,7 +109,7 @@ export interface TerrainMaterial extends MeshToonMaterial {
 /** World metres per texture tile for grass, dirt and rock. */
 export const TERRAIN_TEXTURE_SCALE = [3.2, 2.6, 4] as const;
 /** How strongly each layer's texture detail modulates its palette colour (0 flat, 1 full). */
-export const TERRAIN_TEXTURE_CONTRAST = [0.85, 0.8, 0.75] as const;
+export const TERRAIN_TEXTURE_CONTRAST = [0.12, 0.14, 0.22] as const;
 
 const SOFT_RAMP_WIDTH = 0.1;
 const SOFT_RAMP_SIZE = 64;
@@ -135,6 +140,11 @@ export function createSoftToonRamp(bands: 2 | 3): DataTexture {
   return tex;
 }
 
+/** Ground colours and bareness of a map style. */
+export function terrainThemeOptions(style: TerrainStyle): TerrainMaterialOptions {
+  return { palette: TERRAIN_THEMES[style], bare: style === 'canyon' ? 0.17 : 0 };
+}
+
 /** Returns material options for a quality tier. */
 export function terrainMaterialOptionsForTier(tier: QualityTier): TerrainMaterialOptions {
   return { detail: tierProfile(tier).terrainDetail, tier };
@@ -154,6 +164,7 @@ function buildUniforms(
     uTerrainGrassEdge: { value: new Color(palette.grassEdge) },
     uTerrainSoil: { value: new Color(palette.soil) },
     uTerrainRock: { value: new Color(palette.rock) },
+    uTerrainRockAlt: { value: new Color(palette.rockAlt) },
     uTerrainDeep: { value: new Color(palette.deepSoil) },
     uTerrainSand: { value: new Color(palette.sand) },
     uTerrainClay: { value: new Color(palette.clay) },
@@ -163,9 +174,10 @@ function buildUniforms(
     uTerrainScorch: { value: new Color(palette.scorch) },
     uTerrainDeepHeight: { value: opts.deepHeight ?? 0 },
     uTerrainDeepBand: { value: opts.deepBand ?? 8 },
+    uTerrainBare: { value: opts.bare ?? 0 },
     uTerrainTexScale: { value: new Vector3(1 / sg, 1 / sd, 1 / sr) },
     uTerrainTexContrast: { value: new Vector3(...TERRAIN_TEXTURE_CONTRAST) },
-    uTerrainNormalStrength: { value: 0.45 },
+    uTerrainNormalStrength: { value: 0.12 },
     uTerrainTexGrass: { value: neutral.color },
     uTerrainTexDirt: { value: neutral.color },
     uTerrainTexRock: { value: neutral.color },
@@ -277,4 +289,18 @@ export function createTerrainMaterialForTier(
   overrides: TerrainMaterialOptions = {},
 ): TerrainMaterial {
   return createTerrainMaterial({ ...terrainMaterialOptionsForTier(tier), ...overrides });
+}
+
+/** The terrain material of one match: tier detail, map-style colours and the carved-ground map. */
+export function createMatchTerrainMaterial(
+  tier: QualityTier,
+  match: { grid: SdfGrid; waterLevel: number; mapStyle: TerrainStyle },
+  textures?: TerrainTextureSources,
+): TerrainMaterial {
+  return createTerrainMaterialForTier(tier, {
+    ...terrainThemeOptions(match.mapStyle),
+    originalGrid: match.grid,
+    waterLevel: match.waterLevel,
+    ...(textures ? { textures } : {}),
+  });
 }

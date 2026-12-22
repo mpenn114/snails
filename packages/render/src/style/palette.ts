@@ -5,24 +5,25 @@
 
 /** Named palette colours grouped by role. */
 export const PALETTE = {
-  skyTop: 0x7fb4e6,
-  skyMid: 0x9ccaf0,
-  skyHorizon: 0xffe2b8,
-  haze: 0xf6d9b4,
-  sunLight: 0xffd9a0,
-  hemiSky: 0xbcd8f0,
-  hemiGround: 0x6b5a3c,
-  grassTop: 0x86b04a,
-  grassEdge: 0x5c8a34,
-  soil: 0x946a48,
-  deepSoil: 0x5e4230,
-  clay: 0xb4684a,
-  sand: 0xd8c27a,
-  rock: 0x9a968c,
-  scorch: 0x2e2622,
-  waterShallow: 0x62c7c9,
-  waterDeep: 0x2a7f9e,
-  waterFoam: 0xf4fbf6,
+  skyTop: 0x2a78dc,
+  skyMid: 0x6ab8f4,
+  skyHorizon: 0xfff0d2,
+  haze: 0xcfeafa,
+  sunLight: 0xfff0d4,
+  hemiSky: 0xc6e0ff,
+  hemiGround: 0x9c8c78,
+  grassTop: 0x7dbb3c,
+  grassEdge: 0x4e9234,
+  soil: 0x96603f,
+  deepSoil: 0x5a3a44,
+  clay: 0xb9694a,
+  sand: 0xe6cd8c,
+  rock: 0xaf8068,
+  rockAlt: 0xd3ab80,
+  scorch: 0x2a201e,
+  waterShallow: 0x48ddd0,
+  waterDeep: 0x1563b4,
+  waterFoam: 0xf6fffc,
   snailSkin: 0xffc43d,
   snailBack: 0xf09a1a,
   snailRim: 0xfff0bd,
@@ -44,8 +45,56 @@ export const TERRAIN_COLOR_NAMES: readonly PaletteName[] = [
   'clay',
   'sand',
   'rock',
+  'rockAlt',
   'scorch',
 ];
+
+/** Terrain colours a map style overrides (keys match the terrain material's palette). */
+export interface TerrainTheme {
+  grass: number;
+  grassEdge: number;
+  soil: number;
+  deepSoil: number;
+  clay: number;
+  sand: number;
+  rock: number;
+  rockAlt: number;
+}
+
+/** Ground colours per map style; `island` is the default {@link PALETTE} look. */
+export const TERRAIN_THEMES: Readonly<
+  Record<'island' | 'archipelago' | 'highlands' | 'caverns' | 'canyon', Partial<TerrainTheme>>
+> = {
+  island: {},
+  archipelago: { grass: 0x86c43e, sand: 0xf1dca0, rock: 0x9c7f78, rockAlt: 0xcdae8c },
+  highlands: {
+    grass: 0x74ab48,
+    grassEdge: 0x467f3e,
+    soil: 0x85604a,
+    rock: 0x7f7d92,
+    rockAlt: 0xaaa3a6,
+  },
+  caverns: {
+    grass: 0x5f9f63,
+    grassEdge: 0x357356,
+    soil: 0x6e4e5c,
+    deepSoil: 0x3c2e4e,
+    clay: 0x8d5a78,
+    rock: 0x695e86,
+    rockAlt: 0x8f7fa0,
+    sand: 0xc9b69a,
+  },
+  canyon: {
+    grass: 0x9fa650,
+    grassEdge: 0x6f8040,
+    soil: 0xa8603c,
+    deepSoil: 0x6b3438,
+    clay: 0xc96b45,
+    sand: 0xedc384,
+    rock: 0xb4603f,
+    rockAlt: 0xdc9a63,
+  },
+};
 
 /** The 8 team shell colours, index = team slot. Saturated, separated for colour-blind play. */
 export const TEAM_COLORS: readonly number[] = [
@@ -74,19 +123,19 @@ export const TEAM_COLOR_NAMES: readonly string[] = [
 /** Sun and sky light parameters. Angles in degrees, intensities in three.js units. */
 export const LIGHTING = {
   sunColor: PALETTE.sunLight,
-  sunIntensity: 2.4,
+  sunIntensity: 2.8,
   /** Degrees above the horizon. */
-  sunElevationDeg: 32,
+  sunElevationDeg: 44,
   /** Degrees clockwise from +Z towards +X. */
   sunAzimuthDeg: 235,
   hemiSkyColor: PALETTE.hemiSky,
   hemiGroundColor: PALETTE.hemiGround,
-  hemiIntensity: 1.1,
+  hemiIntensity: 1.8,
   exposure: 1.0,
-  /** Tone mapper name; maps to THREE.AgXToneMapping. */
-  toneMapping: 'agx',
+  /** Tone mapper name; maps to THREE.NeutralToneMapping (keeps saturated colours). */
+  toneMapping: 'neutral',
   /** Fog start as a fraction of the camera far plane. */
-  fogStartFraction: 0.22,
+  fogStartFraction: 0.2,
   /** Fog end as a fraction of the camera far plane. */
   fogEndFraction: 0.85,
   fogColor: PALETTE.haze,
@@ -112,6 +161,9 @@ export const TRIANGLE_BUDGETS = {
   snail: 12000,
   shell: 2400,
   prop: 200,
+  /** Code-built hero scenery (few instances each). */
+  hero: 2500,
+  tuft: 60,
   projectile: 120,
   particle: 40,
 } as const;
@@ -198,15 +250,15 @@ export function simulateCvd(hex: number, kind: CvdKind): number {
  */
 export const LOOK = {
   /** Scale on the sun intensity (higher contrast against the fill). */
-  sunScale: 1.18,
+  sunScale: 1.05,
   /** Scale on the hemisphere ambient. */
-  hemiScale: 0.72,
+  hemiScale: 0.85,
   /** Cool sky-blue tint of the fill/rim light. */
-  fillColor: 0x8fb6ff,
-  fillIntensity: 0.85,
+  fillColor: 0x9a9cff,
+  fillIntensity: 0.65,
   /** Wet-skin sheen colour (sky bounce) and strength per tier row. */
   skinSheenColor: 0xfff4dc,
   /** Contact shadow under each snail: colour, centre opacity. */
-  contactColor: 0x140e08,
-  contactOpacity: 0.7,
+  contactColor: 0x1e1644,
+  contactOpacity: 0.55,
 } as const;

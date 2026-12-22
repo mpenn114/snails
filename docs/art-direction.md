@@ -4,8 +4,9 @@ Source of truth for how Snails looks ([ADR-0009](adr/0009-stylised-low-poly-art-
 values here are mirrored in `packages/render/src/style/palette.ts`; change both together. Colour
 hex values below are sRGB.
 
-**One line:** stylised low poly with soft toon lighting; a miniature garden seen at snail scale in
-warm late-afternoon sun with long soft shadows; cute and comic, never gross.
+**One line:** stylised low poly with soft toon lighting; a bright, saturated miniature garden
+diorama seen at snail scale; soft blue-violet shadows; cute and comic, never gross. The time of day
+varies by match (see Lighting).
 
 ## 1. Palette
 
@@ -13,24 +14,25 @@ Terrain is muted and earthy; shells and UI accents are the saturated things on s
 
 | Role | Name | Hex |
 | --- | --- | --- |
-| Sky | `skyTop` | `#7fb4e6` |
-| Sky | `skyMid` | `#9ccaf0` |
-| Sky | `skyHorizon` | `#ffe2b8` |
-| Haze (fog) | `haze` | `#f6d9b4` |
-| Sun light | `sunLight` | `#ffd9a0` |
-| Fill | `hemiSky` | `#bcd8f0` |
-| Fill | `hemiGround` | `#6b5a3c` |
-| Grass top | `grassTop` | `#86b04a` |
-| Grass edge (dark rim, undersides) | `grassEdge` | `#5c8a34` |
-| Soil | `soil` | `#946a48` |
-| Deep soil | `deepSoil` | `#5e4230` |
-| Clay (terrain material) | `clay` | `#b4684a` |
-| Sand (terrain material) | `sand` | `#d8c27a` |
-| Rock | `rock` | `#9a968c` |
-| Scorch (craters, burn) | `scorch` | `#2e2622` |
-| Water shallow | `waterShallow` | `#62c7c9` |
-| Water deep | `waterDeep` | `#2a7f9e` |
-| Water foam | `waterFoam` | `#f4fbf6` |
+| Sky | `skyTop` | `#2a78dc` |
+| Sky | `skyMid` | `#6ab8f4` |
+| Sky | `skyHorizon` | `#fff0d2` |
+| Haze (fog) | `haze` | `#cfeafa` |
+| Sun light | `sunLight` | `#fff0d4` |
+| Fill | `hemiSky` | `#c6e0ff` |
+| Fill | `hemiGround` | `#9c8c78` |
+| Grass top | `grassTop` | `#7dbb3c` |
+| Grass edge (dark rim, undersides) | `grassEdge` | `#4e9234` |
+| Soil | `soil` | `#96603f` |
+| Deep soil | `deepSoil` | `#5a3a44` |
+| Clay (terrain material) | `clay` | `#b9694a` |
+| Sand (terrain material) | `sand` | `#e6cd8c` |
+| Rock | `rock` | `#af8068` |
+| Rock, second strata | `rockAlt` | `#d3ab80` |
+| Scorch (craters, burn) | `scorch` | `#2a201e` |
+| Water shallow | `waterShallow` | `#48ddd0` |
+| Water deep | `waterDeep` | `#1563b4` |
+| Water foam | `waterFoam` | `#f6fffc` |
 | Snail body skin (honey) | `snailSkin` | `#ffc43d` |
 | Snail back | `snailBack` | `#f09a1a` |
 | Snail belly and skirt | `snailRim` | `#fff0bd` |
@@ -59,17 +61,28 @@ Pattern and decal channels in [snail-visuals.md](snail-visuals.md) remain the se
 
 ## 2. Lighting
 
-| Parameter | Value |
+The values in the palette and `LIGHTING` are the **noon** look.
+
+| Parameter | Value (noon) |
 | --- | --- |
-| Sun colour / intensity | `#ffd9a0` / 2.4 |
-| Sun elevation / azimuth | 32 degrees above horizon / 235 degrees (clockwise from +Z towards +X), so shadows fall long to the north-east |
-| Hemisphere sky / ground / intensity | `#bcd8f0` / `#6b5a3c` / 1.1 |
-| Tone mapping | AgX (`THREE.AgXToneMapping`), exposure 1.0 |
-| Fog (haze) colour | `#f6d9b4`, linear, start 0.22 and end 0.85 of camera far |
+| Sun colour / intensity | `#fff0d4` / 2.8 |
+| Sun elevation / azimuth | 44 degrees above horizon / 235 degrees (clockwise from +Z towards +X) |
+| Hemisphere sky / ground / intensity | `#c6e0ff` / `#9c8c78` / 1.8 |
+| Tone mapping | Khronos PBR Neutral (keeps saturated colours), exposure 1.0 |
+| Fog (haze) colour | the mood's horizon colour, linear, start 0.2 and end 0.85 of camera far |
 
 Shadow softness (PCF radius in texels, map size): High 3 / 2048, Medium 2 / 1024, Low 1 / 512,
-Mobile none (use a cheap blob shadow decal under each snail). Shadows are tinted by the hemisphere
-fill, never black: darkest lit band stays at 58% brightness.
+Mobile none (blob shadow decal under each snail). Shadows are tinted blue-violet, never black: the
+sun keeps 20% of its light in shadow and the hemisphere and fill lights are cool.
+
+### Time-of-day moods
+
+`environment/mood.ts` defines four art-directed looks: **morning** (peach horizon, pink clouds),
+**noon** (clear blue), **golden** (orange sun, lilac sky) and **dusk** (violet sky, stars,
+fireflies, brighter fill so play stays readable). Each sets sky, clouds, horizon silhouettes, haze,
+sun, ambient, fill and water colours. The mood is a pure cosmetic function of the match seed
+(derived from the start terrain, so every screen agrees; noon 38%, morning 32%, golden 20%, dusk
+10%). `?mood=` forces one in the screenshot harness.
 
 ## 3. Shading rules
 
@@ -78,15 +91,14 @@ fill, never black: darkest lit band stays at 58% brightness.
 - Flat facets are welcome; do not smooth-shade away low-poly character on props. Terrain uses
   smoothed normals quantised through the toon ramp.
 - Low roughness (0.25 to 0.4) only for shells and water. Everything else is matte (roughness 1).
-- Terrain only: three CC0 tileable textures (grass, dirt, rock; `packages/content-base/assets/textures/`)
-  sampled triplanar in world space. They are neutralised to mean grey, so the palette above
-  supplies the hue and the texture only adds low-contrast detail. Grass on up-facing surfaces
-  with a soft noisy edge, dirt on slopes and below the cap, rock on steep walls and deep down.
-  Terrain uses smooth normals with a softened toon ramp. Phones: one projected sample per
-  layer, 512 px, no normal maps. Everything else stays untextured (procedural or flat colour).
-- Post (TV display only): High tier runs N8AO ambient occlusion, mild bloom, a slight warm grade
-  (1.04 / 1.0 / 0.93), a light vignette, AgX tone mapping and SMAA through the pmndrs
-  `postprocessing` composer; Medium runs AgX + SMAA; Low and phones render straight to the canvas.
+- Terrain is painted procedurally in the shader: clean colour fields with soft patches. The three
+  CC0 textures (`packages/content-base/assets/textures/`) only add a very faint grain. Terrain uses
+  smooth normals with a softened toon ramp. Phones: one projected sample per layer, no normal
+  maps. Map styles override the ground colours (`TERRAIN_THEMES`).
+- Post (TV display only): High tier runs N8AO ambient occlusion (violet tinted), soft bloom, a
+  slight grade (more saturation, blue-violet shadows), a barely-there vignette, neutral tone
+  mapping and SMAA through the pmndrs `postprocessing` composer; Medium runs neutral tone mapping +
+  SMAA; Low and phones render straight to the canvas.
 - Outline: optional, High tier on the display only (inverted-hull or post pass), 2 px, `uiInk`
   at 70% opacity. Never on phones.
 - Rim light on shells (fresnel, `sunLight`, 25% strength) helps silhouettes at TV distance.
@@ -104,18 +116,17 @@ fill, never black: darkest lit band stays at 58% brightness.
 
 ## 5. Per-element guidance
 
-**Terrain.** Grass cap: thin (about 0.25 m) `grassTop` layer on surfaces whose normal faces up
-(normal.y above 0.6), blending to `grassEdge` over the last 0.1 m of the rim. Below the cap, soil
-strata alternate `soil` and `deepSoil` in horizontal bands about 1 m thick with wobbly (low
-frequency noise) boundaries; rock patches (`rock`) appear in deeper strata and on steep walls
-(normal.y below 0.3). Craters expose whatever strata they cut and get a 0.3 m `scorch` ring that
-fades over 10 s of play to 40% strength (not fully, so history remains).
+**Terrain.** Turf on up-facing soil with a scalloped, dripping lip hanging over cliff tops and a
+shadow under it. Cliffs are warm layered strata (`rock` / `rockAlt`) with lit ledges and dark
+seams. Craters show a soil profile (humus, soil, `clay`, sand, `deepSoil`) with a `scorch` ring
+that fades over 10 s of play to 40% strength (not fully, so history remains).
 
-**Props.** Instanced, purely cosmetic, never block aim or collision. Mushrooms (red cap with
-cream dots, tan cap, white stalk), pebbles (`rock` with 10% value jitter), clover (three round
-leaves, `grassEdge`), leaves (curled, autumn tints from `uiAccent`, `soil`), grass tufts (3 tris
-blades). Keep props at least 1 m from spawn points and off steep walls. Spawn deterministic from
-the map seed; cosmetic RNG only.
+**Props.** Instanced, purely cosmetic, never block aim or collision. Swaying grass tufts and
+clover, plus composed vignettes of oversized garden things (toadstools, daisies, dandelions,
+flowerpots, a gnome, watering can, trowel, plant label, fence, bottle caps, leaves, pebbles;
+crystals and glowing mushrooms in caverns, succulents and twigs in canyon). Hero pieces may use up
+to 2500 triangles (`TRIANGLE_BUDGETS.hero`), a tuft 60. Keep tall pieces away from spawns; they
+dither out when they would hide a snail. Spawn deterministic from the map seed; cosmetic RNG only.
 
 **Snails.** The mascot: a plump honey-yellow body with a cream belly, wavy foot skirt, rosy
 cheeks, big round head with a charming mouth, curved eye stalks with large glossy eyes (iris,

@@ -43,7 +43,7 @@ function fakeModules() {
     ToneMappingEffect: class {
       n = 'agx';
     },
-    ToneMappingMode: { AGX: 9 },
+    ToneMappingMode: { NEUTRAL: 8 },
     Effect: class {
       n = 'warm';
       uniforms = new Map();

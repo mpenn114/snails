@@ -5,7 +5,7 @@ import { tierProfile } from '../quality.js';
 export interface PostConfig {
   mode: Exclude<PostMode, 'none'>;
   /** Screen-space ambient occlusion (N8AO), `full` only. */
-  ao: { radius: number; distanceFalloff: number; intensity: number } | null;
+  ao: { radius: number; distanceFalloff: number; intensity: number; color: number } | null;
   /** Bloom, `full` only. */
   bloom: { intensity: number; threshold: number; smoothing: number } | null;
   /** Warm colour grade: linear RGB multiplier applied before tone mapping, `full` only. */
@@ -27,11 +27,11 @@ export interface PostConfig {
 export const POST_CONFIGS: Readonly<Record<Exclude<PostMode, 'none'>, PostConfig>> = {
   full: {
     mode: 'full',
-    ao: { radius: 1.2, distanceFalloff: 1.0, intensity: 2.2 },
-    bloom: { intensity: 0.22, threshold: 0.85, smoothing: 0.4 },
-    warm: [1.04, 1.0, 0.93],
-    grade: { shadowTint: [0.88, 0.97, 1.1], contrast: 1.16, saturation: 1.14 },
-    vignette: { offset: 0.32, darkness: 0.46 },
+    ao: { radius: 1.1, distanceFalloff: 1.0, intensity: 1.5, color: 0x2a1c5e },
+    bloom: { intensity: 0.38, threshold: 0.92, smoothing: 0.25 },
+    warm: [1.02, 1.0, 0.98],
+    grade: { shadowTint: [0.95, 0.96, 1.1], contrast: 1.06, saturation: 1.16 },
+    vignette: { offset: 0.3, darkness: 0.22 },
   },
   basic: { mode: 'basic', ao: null, bloom: null, warm: null, grade: null, vignette: null },
 };

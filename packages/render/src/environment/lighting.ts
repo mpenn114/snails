@@ -1,5 +1,6 @@
 import { LIGHTING, LOOK, SHADOW_SOFTNESS } from '../style/palette.js';
-import { defaultSunDirection } from './sky.js';
+import { defaultSunDirection, sunDirectionFromAngles } from './sky.js';
+import type { Mood } from './mood.js';
 import * as THREE from 'three';
 import { tierProfile, type QualityTier } from '../quality.js';
 
@@ -64,6 +65,8 @@ export interface Lighting {
   /** Cool shadowless fill / rim light opposite the sun. */
   fill: THREE.DirectionalLight;
   fogColor: THREE.Color;
+  /** Relights for a time of day (sun angle and colours, ambient, fill, fog). */
+  setMood(mood: Mood): void;
   /** Applies distance haze (the sky dome is a separate mesh) to a scene. */
   applyTo(scene: THREE.Scene): void;
   dispose(): void;
@@ -90,7 +93,7 @@ export function createLighting(opts: LightingOptions): Lighting {
   // rims silhouettes (warm sun / cool fill balance).
   const fill = new THREE.DirectionalLight(LOOK.fillColor, LOOK.fillIntensity);
   const sd = (opts.sunDirection ?? defaultSunDirection()).clone().normalize();
-  fill.position.set(-sd.x, Math.max(0.25, sd.y * 0.6), -sd.z).multiplyScalar(40);
+  placeFill(fill, sd);
   fill.name = 'cool-fill';
   const frustum = fitShadowFrustum(opts.bounds, opts.sunDirection ?? defaultSunDirection());
   sun.position.copy(frustum.position);
@@ -108,23 +111,56 @@ export function createLighting(opts: LightingOptions): Lighting {
     cam.updateProjectionMatrix();
     sun.shadow.mapSize.set(size, size);
     sun.shadow.radius = SHADOW_SOFTNESS[opts.tier].radius;
+    // Soft, coloured shadows: never let the sun contribution drop to nothing.
+    sun.shadow.intensity = 0.8;
     sun.shadow.bias = -0.0005;
     sun.shadow.normalBias = 0.05;
   }
   group.add(hemisphere, sun, sun.target, fill);
+  const fog = new THREE.Fog(fogColor, frustum.far * 1.5, frustum.far * 4);
+  const rig = { hemisphere, sun, fill, fog, fogColor };
   return {
     group,
     hemisphere,
     sun,
     fill,
     fogColor,
+    setMood: (mood) => relight(rig, opts.bounds, mood),
     applyTo(scene) {
       scene.background = null;
-      scene.fog = new THREE.Fog(fogColor, frustum.far * 1.5, frustum.far * 4);
+      scene.fog = fog;
     },
     dispose() {
       sun.shadow.dispose();
       hemisphere.dispose();
     },
   };
+}
+
+interface Rig {
+  hemisphere: THREE.HemisphereLight;
+  sun: THREE.DirectionalLight;
+  fill: THREE.DirectionalLight;
+  fog: THREE.Fog;
+  fogColor: THREE.Color;
+}
+
+function placeFill(fill: THREE.DirectionalLight, sunDir: THREE.Vector3): void {
+  fill.position.set(-sunDir.x, Math.max(0.25, sunDir.y * 0.6), -sunDir.z).multiplyScalar(40);
+}
+
+function relight(rig: Rig, bounds: Bounds3, mood: Mood): void {
+  const dir = sunDirectionFromAngles(mood.sunElevationDeg, mood.sunAzimuthDeg);
+  rig.sun.position.copy(fitShadowFrustum(bounds, dir).position);
+  rig.sun.color.setHex(mood.sunColor);
+  rig.sun.intensity = mood.sunIntensity * LOOK.sunScale;
+  rig.sun.shadow.intensity = mood.shadowIntensity;
+  rig.hemisphere.color.setHex(mood.hemiSky);
+  rig.hemisphere.groundColor.setHex(mood.hemiGround);
+  rig.hemisphere.intensity = mood.hemiIntensity * LOOK.hemiScale;
+  rig.fill.color.setHex(mood.fillColor);
+  rig.fill.intensity = mood.fillIntensity;
+  placeFill(rig.fill, dir);
+  rig.fogColor.setHex(mood.haze);
+  rig.fog.color.setHex(mood.haze);
 }
