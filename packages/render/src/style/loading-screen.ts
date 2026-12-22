@@ -7,6 +7,7 @@ import { LOGO_CSS, logoSvg } from './logo.js';
 
 /** Short hints, one at a time under the bar. */
 export const LOADING_TIPS: readonly string[] = [
+  'On a phone? Turn it sideways for a wider view.',
   'Craters stay: dig a bunker, or dig the ground out from under a rival.',
   'Water is deadly. A small nudge near the edge beats a big blast.',
   'Watch the wind before a long lob.',

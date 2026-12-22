@@ -122,7 +122,9 @@ export class SplashEffects {
   }
 
   /** Starts a splash at (x, z) on the water surface. */
-  spawn(s: Splash): void {
+  spawn(splash: Splash): void {
+    // Drawn larger than life so a drowning reads from across the room.
+    const s = { ...splash, radius: splash.radius * 1.4 };
     this.ring(s.x, s.z, s.radius * 2.1, 0, 1);
     this.ring(s.x, s.z, s.radius * 1.2, 0.18, 0.8);
     this.column(s);

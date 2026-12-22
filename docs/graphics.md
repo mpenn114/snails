@@ -135,6 +135,8 @@ When `PropLayer` gets a `garden` map style, the greenery is code-built and the m
 - Warm-up (`prewarm.ts`): drawing is held from match start until the scene is built (at most 6 s) and every program, including stand-ins for lazily created layers, is linked with `compileAsync` against the render target frames really use (15 s cap).
 - Capture: `node e2e/vfx-sheet.mjs` writes time-sequence sheets per recipe and size; `display-crater-flash` (`&fx=3`) and `display-crater-smoke` (`&fx=30`) show single moments.
 - Phones have no bloom and are often used outdoors, so the `mobile` tier lights golden hour and dusk brighter and with a higher sun (`phoneMood` in `environment/mood.ts`).
+- Loading: from match start until the warm-up resolves, `showLoadingScreen` (`style/loading-screen.ts`) covers the TV and phone views with the logo, a progress bar (terrain chunks meshed, then shader compile) and tips.
+- Scenery: `makeScenery` (`match-factories.ts`) groups wind motes, `AmbientLife` (butterflies, petals, gulls, a boat; fliers off under reduced motion) and `SlimeTrail`.
 - Visual RNG is independent of the sim RNG.
 
 ## Camera system
