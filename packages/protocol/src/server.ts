@@ -1,3 +1,4 @@
+import { TrialRef, TrialState } from './trial.js';
 import { z } from 'zod';
 import {
   Colour,
@@ -67,6 +68,8 @@ export const MatchStarted = z.object({
   seed: z.number().int(),
   terrain: TerrainParams,
   settings: MatchSettings,
+  /** Set for a solo trial: the client builds this arena instead of generating terrain. */
+  trial: TrialRef.optional(),
   teams: z.array(
     z.object({
       id: TeamId,
@@ -174,6 +177,7 @@ export const ServerMessage = z.discriminatedUnion('type', [
   Welcome,
   LobbyState,
   MatchStarted,
+  TrialState,
   TurnStart,
   TurnTimer,
   AimPreview,

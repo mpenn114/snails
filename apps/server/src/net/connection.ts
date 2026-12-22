@@ -88,6 +88,7 @@ const LOBBY_TYPES = new Set([
   'rematch',
   'toLobby',
   'leaveRoom',
+  'startTrial',
 ]);
 const INTENT_TYPES = new Set([
   'move',
