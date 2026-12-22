@@ -38,7 +38,14 @@ import {
 } from './intent.js';
 
 import { loadServerContent } from './server-content.js';
-import { wireCrates, wireHill, wireObjects, wireScheduled, wireSnails } from './wire-views.js';
+import {
+  wireCrates,
+  wireHill,
+  wireObjects,
+  wireScheduled,
+  nextSnail,
+  wireSnails,
+} from './wire-views.js';
 import { researchFields } from './privacy.js';
 import { mayCommandTurn, researchTeamFor, pickActivePlayer } from './rotation.js';
 
@@ -456,6 +463,7 @@ export class GameSession {
         timeRemaining: s.turn.timeRemaining,
         turnNumber: s.turn.turnNumber,
       },
+      ...nextSnail(s),
       snails: wireSnails(s),
       ...researchFields(s, this.match.content.technologies),
       projectiles: s.projectiles.map((p) => ({

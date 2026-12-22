@@ -27,6 +27,9 @@ export interface DirectorFrame {
   cut: boolean;
   /** Smoothing time in seconds. */
   smooth: number;
+  /** Points that must be in view, and how far the viewpoint may swing to show them. */
+  subjects: Point3[];
+  turn: number;
 }
 
 /** Director tuning. */
@@ -48,6 +51,20 @@ interface Held {
   victims?: string[];
   snailId?: string;
 }
+
+/** How far each shot may swing its yaw to find a clear view (chase and aim keep their side). */
+const TURN: Partial<Record<ShotKind, number>> = {
+  aim: 0.4,
+  chase: 0.4,
+  follow: 0.8,
+  replay: 0.8,
+  impact: 0.8,
+  intro: 1.4,
+  reaction: 1.4,
+  drown: Math.PI,
+  crate: Math.PI,
+  victory: Math.PI,
+};
 
 const SMOOTH: Record<ShotKind, number> = {
   follow: 0.5,
@@ -193,7 +210,8 @@ export class Director {
     // Winners get a hard cut: easing there would drag the lens through the scenery.
     const cut =
       kind !== prev && (kind === 'reaction' || kind === 'victory' || (still && kind !== 'follow'));
-    return { kind, pose, cut, smooth: SMOOTH[kind] };
+    const subjects = this.subjects(kind, s);
+    return { kind, pose, cut, smooth: SMOOTH[kind], subjects, turn: TURN[kind] ?? 0 };
   }
 
   private replayShot(
@@ -214,6 +232,30 @@ export class Director {
       maxDistance: 30,
     });
     return pose;
+  }
+
+  /** The things a shot is about. */
+  private subjects(kind: ShotKind, s: GameSnapshot): Point3[] {
+    const snail = (id: string | null | undefined): Point3[] => {
+      const p = shots.findSnail(s, id)?.snail.position;
+      return p ? [shots.headOf(p, 0.35), shots.headOf(p, 1)] : [];
+    };
+    const h = this.held;
+    if (kind === 'victory') return (this.winners ?? []).slice(0, 2).flatMap(snail);
+    if (kind === 'reaction') return snail(h?.snailId);
+    if (kind === 'intro' || kind === 'follow') return snail(this.activeId);
+    if (kind === 'aim') {
+      const end = this.aimPath?.[this.aimPath.length - 1];
+      return [...snail(this.activeId), ...(end ? [shots.headOf(end, 0.6)] : [])];
+    }
+    if (kind === 'impact' && h?.at)
+      return [shots.headOf(h.at, 0.8), ...(h.victims ?? []).flatMap(snail)];
+    const shell = s.projectiles[0]?.position;
+    if (kind === 'chase') return shell ? [{ ...shell }] : [];
+    if (kind === 'drown' && h?.at) return [{ ...h.at, y: (s.terrain?.waterLevel ?? h.at.y) + 0.5 }];
+    if (kind === 'replay' && this.replay) return [shots.headOf(this.replay.impact, 0.8)];
+    const crate = s.crates?.find((c) => !c.grounded);
+    return kind === 'crate' && crate ? [{ ...crate.position }] : [];
   }
 
   private turnChange(s: GameSnapshot): void {
@@ -262,7 +304,7 @@ export class Director {
     const crate = s.crates?.find((c) => !c.grounded);
     if (crate && !this.aimPath) {
       const p = shots.headOf(crate.position, 0);
-      return ['crate', { target: p, yaw: this.lastYaw, pitch: 0.12, distance: 12 }];
+      return ['crate', { target: p, yaw: this.lastYaw, pitch: 0.12, distance: 8 }];
     }
     if (h) return [h.kind, this.heldPose(h, s, ctx)];
     const active = shots.findSnail(s, this.activeId)?.snail;
@@ -314,12 +356,12 @@ export class Director {
       }
       case 'reaction':
         return snail
-          ? shots.facePose(snail, 5.2, 0.55, 0.2)
+          ? shots.facePose(snail, 3.6, 0.55, 0.1)
           : shots.impactPose(at, 2, [], this.lastYaw, ctx);
       case 'drown': {
         const level = s.terrain?.waterLevel ?? at.y;
         const target = { x: at.x, y: level + 0.5, z: at.z };
-        return { target, yaw: this.lastYaw, pitch: 0.2, distance: 9 - h.t };
+        return { target, yaw: this.lastYaw, pitch: 0.24, distance: 7 - h.t };
       }
       case 'intro':
         return this.introPose(h, snail ?? null, s, ctx);

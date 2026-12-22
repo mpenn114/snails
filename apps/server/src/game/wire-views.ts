@@ -1,3 +1,4 @@
+import { peekNextActive } from '@snails/core';
 import type { GameState, Snail } from '@snails/core';
 import type { CrateState, ObjectState, DecodedSnapshot, ScheduledState } from '@snails/protocol';
 
@@ -68,4 +69,10 @@ export function wireSnails(s: GameState): DecodedSnapshot['snails'] {
       ...(n.hatchling ? { hatchling: true } : {}),
     })),
   );
+}
+
+/** The snapshot's "next up" snail, when there is one. */
+export function nextSnail(s: GameState): { nextSnailId?: string } {
+  const next = peekNextActive(s);
+  return next ? { nextSnailId: next.snailId } : {};
 }

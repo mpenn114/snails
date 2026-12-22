@@ -1,4 +1,4 @@
-import type { GameSnapshot } from '@snails/core';
+import { peekNextActive, type GameSnapshot } from '@snails/core';
 
 /** One team's health bar. */
 export interface TeamBar {
@@ -22,6 +22,13 @@ export interface TeamBar {
   /** Completed technologies, and whether research is running. */
   techs: number;
   researching: boolean;
+}
+
+/** The snail that plays next. */
+export interface NextUp {
+  name: string;
+  team: string;
+  colour: string;
 }
 
 /** Public research state of one team. */
@@ -49,8 +56,8 @@ export interface HudModel {
   bars: TeamBar[];
   /** Set once the match ended: winning team (`name` null for a draw). */
   winner: { name: string | null; colour: string | null; reason?: 'research' | 'hill' } | null;
-  /** The team that plays after this one, or null. */
-  next?: { name: string; colour: string } | null;
+  /** Who plays after this turn, or null. */
+  next?: NextUp | null;
   /** Standing announcement (sudden death is on), or null. */
   notice: string | null;
 }
@@ -70,15 +77,13 @@ export const EMPTY_HUD: HudModel = {
   notice: null,
 };
 
-/** The next team in turn order that still has a snail alive (null if there is no other). */
-function nextTeam(s: GameSnapshot): { name: string; colour: string } | null {
-  const at = s.teams.findIndex((t) => t.id === s.turn.activeTeamId);
-  if (at < 0) return null;
-  for (let i = 1; i < s.teams.length; i++) {
-    const t = s.teams[(at + i) % s.teams.length]!;
-    if (t.snails.some((n) => n.alive)) return { name: t.name, colour: t.colour };
-  }
-  return null;
+/** The snail due to act after this turn, by core's rotation (null if it is the same one). */
+function nextUp(s: GameSnapshot): NextUp | null {
+  const next = peekNextActive(s);
+  if (!next || next.snailId === s.turn.activeSnailId) return null;
+  const team = s.teams.find((t) => t.id === next.teamId);
+  const snail = team?.snails.find((n) => n.id === next.snailId);
+  return team && snail ? { name: snail.name, team: team.name, colour: team.colour } : null;
 }
 
 /** Builds the HUD model from a renderable snapshot; `timerMs` overrides the snapshot clock. */
@@ -116,7 +121,7 @@ export function hudFromSnapshot(
     turnColour: activeTeam?.colour ?? null,
     turnSnail: activeSnail?.name ?? null,
     turnSnailId: activeSnail?.id ?? null,
-    next: nextTeam(s),
+    next: nextUp(s),
     round: Math.floor(Math.max(0, s.turn.turnNumber - 1) / Math.max(1, s.teams.length)) + 1,
     wind: { strength: s.wind.strength, direction: s.wind.direction },
     turnSeconds: Math.round((extra.turnMs ?? 0) / 1000),
