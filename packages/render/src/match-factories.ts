@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SdfGrid } from '@snails/core';
-import type { TerrainStyle } from '@snails/core';
+import type { SimEvent, TerrainStyle } from '@snails/core';
 import { ExplosionEffects } from './effects/explosion-effects.js';
 import { gridGroundSampler, groundColoursFor } from './effects/ground-sampler.js';
 import { ProjectileLayer } from './effects/projectile-layer.js';
@@ -101,4 +101,15 @@ export function makeProps(
     shadows,
     garden: style,
   });
+}
+
+/** Leaves a scorch mark under every explosion, when the terrain material keeps them. */
+export function scorchBlasts(
+  scorch: { add(x: number, y: number, z: number, radius: number): void } | undefined,
+  events: readonly SimEvent[],
+): void {
+  if (!scorch) return;
+  for (const e of events) {
+    if (e.type === 'explosion') scorch.add(e.position.x, e.position.y, e.position.z, e.radius);
+  }
 }

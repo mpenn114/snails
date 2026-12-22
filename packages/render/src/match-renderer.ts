@@ -19,6 +19,7 @@ import {
   makeExplosions,
   makeProjectiles,
   makeProps,
+  scorchBlasts,
   makeSplashes,
   makeStrands,
   makeWind,
@@ -385,12 +386,9 @@ export class MatchRenderer {
     this.built?.snails.handleEvents(events);
     this.built?.unlock.handleEvents(events);
     this.shakeCamera(events);
-    const scorch = this.built?.material.scorch;
-    if (!scorch) return;
-    for (const e of events) {
-      if (e.type === 'explosion') scorch.add(e.position.x, e.position.y, e.position.z, e.radius);
-    }
-    this.built?.cinema.after(events);
+    if (!this.built) return;
+    scorchBlasts(this.built.material.scorch, events);
+    this.built.cinema.after(events);
   }
 
   /** Shows the likely flight path of the current aim to the camera director (null clears it). */
