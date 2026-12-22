@@ -78,7 +78,7 @@ export interface GameView {
   /** Stops drawing (updaters keep running) until released; absent in test doubles. */
   holdRendering?(held: boolean): void;
   /** Links every program of the scene and of `extra` (not added) without blocking the thread. */
-  compile?(extra: THREE.Object3D): Promise<void>;
+  compile?(extra: THREE.Object3D, signal?: AbortSignal): Promise<void>;
   /** Switches the cosmetic time-of-day look. */
   setMood(mood: MoodName): void;
   /** Switches tier at runtime (pixel ratio, shadow flag, draw distance); see applyQuality. */
@@ -132,10 +132,10 @@ function warmupControls(
   camera: THREE.Camera,
 ): Pick<GameView, 'holdRendering' | 'compile'> {
   return {
-    holdRendering: (held) => loop.hold(held && deps.renderer.compileAsync !== undefined),
-    compile: async (extra) => {
+    holdRendering: (held) => loop.hold(held && deps.renderer.compile !== undefined),
+    compile: async (extra, signal) => {
       const offscreen = await post.ready();
-      await compileFor(deps.renderer, offscreen, scene, camera, extra);
+      await compileFor(deps.renderer, offscreen, scene, camera, extra, signal);
     },
   };
 }
