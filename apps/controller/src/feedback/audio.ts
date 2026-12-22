@@ -44,6 +44,10 @@ export const CUE_MAP: Readonly<Record<Cue['kind'], CueRequest>> = {
   tick: { id: 'timerWarning' },
   select: { id: 'weaponSelect' },
   click: { id: 'uiClick' },
+  crate: { id: 'cratePickup' },
+  research: { id: 'researchComplete' },
+  victory: { id: 'victory' },
+  defeat: { id: 'defeat' },
 };
 
 function readMuted(storage: MuteStorage | undefined): boolean {
@@ -67,7 +71,15 @@ export function createAudioEngine(
 ): AudioEngine {
   const stored = loadAudioSettings(storage);
   let muted = readMuted(storage) || stored.muted;
-  const synth = createSynth({ createContext, muted, volume: stored.volume });
+  // Phones are cheap: no reverb, few voices, no music or ambience.
+  const synth = createSynth({
+    createContext,
+    muted,
+    volume: stored.volume,
+    levels: stored.levels,
+    reverb: false,
+    maxVoices: 8,
+  });
   const setMuted = (m: boolean): void => {
     muted = m;
     synth.setMuted(m);
@@ -81,7 +93,11 @@ export function createAudioEngine(
   return {
     unlock: synth.unlock,
     isUnlocked: synth.isUnlocked,
-    play: (cue) => synth.play(CUE_MAP[cue.kind]),
+    // Only this player's own moments and interface taps: the TV plays everything else.
+    play: (cue) => {
+      if (!cue.own && cue.kind !== 'select' && cue.kind !== 'click') return;
+      synth.play({ ...CUE_MAP[cue.kind], ...(cue.seconds ? { seconds: cue.seconds } : {}) });
+    },
     isMuted: () => muted,
     setMuted,
     setVolume: (v) => {
