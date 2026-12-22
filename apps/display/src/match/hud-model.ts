@@ -16,6 +16,19 @@ export interface TeamBar {
   score: number | null;
   /** Score needed to win (King of the Hill), or null. */
   target: number | null;
+  /** Living and starting snails, for the pips. */
+  alive: number;
+  total: number;
+  /** Completed technologies, and whether research is running. */
+  techs: number;
+  researching: boolean;
+}
+
+/** Public research state of one team. */
+export interface TeamResearchInfo {
+  id: string;
+  researching?: boolean | undefined;
+  researched?: readonly string[] | undefined;
 }
 
 /** Everything the HUD shows. */
@@ -25,6 +38,12 @@ export interface HudModel {
   turnColour: string | null;
   /** Active snail name, or null. */
   turnSnail: string | null;
+  turnSnailId: string | null;
+  /** Round number from 1 (a round is one turn per team). */
+  round: number;
+  wind: { strength: number; direction: number };
+  /** Full length of the current turn in seconds (0 when unknown). */
+  turnSeconds: number;
   /** Whole seconds left in the turn. */
   timerSeconds: number;
   bars: TeamBar[];
@@ -39,6 +58,10 @@ export const EMPTY_HUD: HudModel = {
   turnTeam: null,
   turnColour: null,
   turnSnail: null,
+  turnSnailId: null,
+  round: 1,
+  wind: { strength: 0, direction: 0 },
+  turnSeconds: 0,
   timerSeconds: 0,
   bars: [],
   winner: null,
@@ -51,14 +74,20 @@ export function hudFromSnapshot(
   timerMs: number | null,
   winner: HudModel['winner'],
   notice: string | null = null,
+  extra: { research?: readonly TeamResearchInfo[] | undefined; turnMs?: number } = {},
 ): HudModel {
   const activeTeam = s.teams.find((t) => t.id === s.turn.activeTeamId);
   const activeSnail = activeTeam?.snails.find((n) => n.id === s.turn.activeSnailId);
   const bars = s.teams.map((t): TeamBar => {
     const health = t.snails.reduce((a, n) => a + (n.alive ? Math.max(0, n.health) : 0), 0);
     const maxHealth = t.snails.reduce((a, n) => a + n.maxHealth, 0);
+    const research = extra.research?.find((r) => r.id === t.id);
     return {
       teamId: t.id,
+      alive: t.snails.filter((n) => n.alive).length,
+      total: t.snails.length,
+      techs: research?.researched?.length ?? 0,
+      researching: research?.researching === true,
       name: t.name,
       colour: t.colour,
       health,
@@ -73,6 +102,10 @@ export function hudFromSnapshot(
     turnTeam: activeTeam?.name ?? null,
     turnColour: activeTeam?.colour ?? null,
     turnSnail: activeSnail?.name ?? null,
+    turnSnailId: activeSnail?.id ?? null,
+    round: Math.floor(Math.max(0, s.turn.turnNumber - 1) / Math.max(1, s.teams.length)) + 1,
+    wind: { strength: s.wind.strength, direction: s.wind.direction },
+    turnSeconds: Math.round((extra.turnMs ?? 0) / 1000),
     timerSeconds: Math.max(0, Math.ceil((timerMs ?? s.turn.timeRemaining * 1000) / 1000)),
     bars,
     winner,
