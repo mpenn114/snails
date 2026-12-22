@@ -11,6 +11,7 @@ import {
   throwDebris,
   type Burst,
 } from './burst-parts.js';
+import { egg, leaf, magic, nut, pepper } from './burst-recipes-extra.js';
 import { PUFF_KIND } from './cloud-puffs.js';
 import type { BurstStyle, WeaponVfx } from './weapon-vfx.js';
 
@@ -23,7 +24,7 @@ export interface GroundColours {
   dust: number;
 }
 
-type Recipe = (b: Burst, p: WeaponVfx, g: GroundColours) => void;
+export type Recipe = (b: Burst, p: WeaponVfx, g: GroundColours) => void;
 
 const EMBERS = [0xff9a2a, 0xffc24a, 0xff5a1a];
 
@@ -37,6 +38,11 @@ function soilClods(b: Burst, g: GroundColours, amount = 1): void {
   throwDebris(b, { kind: 'clod', colours: [g.rock], amount: base * 0.13, size: 0.11, speed: 1.2 });
 }
 
+/** The profile's own debris colours, or `fallback`. */
+function palette(p: WeaponVfx, fallback: readonly number[]): readonly number[] {
+  return p.debrisColours?.map((c) => c.colour) ?? fallback;
+}
+
 /** The classic: fire, black-to-grey smoke, sparks, dirt and dust. */
 const fire: Recipe = (b, p, g) => {
   fireball(b, 0xff7a14, 1);
@@ -47,24 +53,27 @@ const fire: Recipe = (b, p, g) => {
   soilClods(b, g, p.debris);
 };
 
-/** A white burst of jagged crystals and glitter. */
+/** A bright burst of jagged crystals and glitter: salt, frost or lamp rock. */
 const salt: Recipe = (b, p, g) => {
-  fireball(b, 0x8fc4ff, 0.45);
+  const colours = palette(p, [0xffffff, 0xd8ecff, 0xbcd8ff]);
+  const main = colours[0] ?? 0xffffff;
+  fireball(b, p.tint, 0.45);
   dustSkirt(b, 0xf2f6ff, 0.8);
-  smokeColumn(b, { colour: 0xdfe9fb, end: 0xffffff, amount: 0.55, linger: 0.7 });
-  sparkShower(b, { colours: [0xffffff, 0xcfe4ff], amount: p.sparks, width: 0.8, speed: 1.25 });
-  embers(b, [0xffffff, 0xbfe0ff], 2);
-  const shards = { kind: 'crystal', colours: [0xffffff, 0xd8ecff, 0xbcd8ff] } as const;
+  smokeColumn(b, { colour: main, end: 0xffffff, amount: 0.55, linger: 0.7 });
+  sparkShower(b, { colours: [0xffffff, main], amount: p.sparks, width: 0.8, speed: 1.25 });
+  embers(b, [0xffffff, main], 2);
+  const shards = { kind: 'crystal', colours } as const;
   throwDebris(b, { ...shards, amount: 12 + b.radius * 7, size: 0.15, life: 1.7 });
   soilClods(b, g, 0.35);
 };
 
 /** Green goo: wobbling globs, drips and puddles. */
-const slime: Recipe = (b, _p, g) => {
-  const goo = [0x9bdc3c, 0x7cc42c, 0xc4f25a];
-  fireball(b, 0x4fb012, 0.55);
-  dustSkirt(b, 0xb4e060, 0.7);
-  smokeColumn(b, { colour: 0x6da822, end: 0xc8ee80, amount: 0.6, linger: 0.75 });
+const slime: Recipe = (b, p, g) => {
+  const goo = palette(p, [0x9bdc3c, 0x7cc42c, 0xc4f25a]);
+  const main = goo[0] ?? p.tint;
+  fireball(b, p.tint, 0.55);
+  dustSkirt(b, main, 0.7);
+  smokeColumn(b, { colour: p.tint, end: main, amount: 0.6, linger: 0.75 });
   throwDebris(b, { kind: 'blob', colours: goo, amount: 14 + b.radius * 6, size: 0.17, life: 1.6 });
   sparkShower(b, { colours: goo, amount: 0.9, gain: 1.2, width: 2.2, speed: 0.7, gravity: 16 });
   splats(b, goo, 7 + b.radius, 2.4);
@@ -158,4 +167,9 @@ export const RECIPES: Readonly<Record<BurstStyle, Recipe>> = {
   beetle,
   drill,
   paper,
+  leaf,
+  nut,
+  egg,
+  pepper,
+  magic,
 };

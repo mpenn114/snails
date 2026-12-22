@@ -199,7 +199,8 @@ export class ExplosionEffects {
       s.light.color.set(prof.flashColour);
       s.light.visible = true;
     }
-    s.flash.start(b.x, b.y + b.radius * 0.25, b.z, prof.flashColour, this.random());
+    const hot = prof.style === 'fire' ? 0xffb818 : prof.flashColour;
+    s.flash.start(b.x, b.y + b.radius * 0.25, b.z, hot, this.random());
     const tint = prof.style === 'fire' ? this.colours.dust : prof.ringColour;
     s.wave.start(b, b.radius * 2.3, tint, WAVE_LIFE, b.ground, this.random());
     this.updateSlot(s);

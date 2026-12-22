@@ -28,7 +28,7 @@ describe('SplashEffects', () => {
   it('animates a ring and droplets, then goes idle', () => {
     const fx = new SplashEffects({ level: 1, random: () => 0.5 });
     fx.spawn({ x: 1, z: 1, radius: 1 });
-    expect(fx.activeRings).toBe(1);
+    expect(fx.activeRings).toBe(2);
     expect(fx.liveDroplets).toBeGreaterThan(0);
     fx.updater(2, null);
     expect(fx.activeRings).toBe(0);

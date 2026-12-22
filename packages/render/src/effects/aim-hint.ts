@@ -3,6 +3,7 @@ import { MotionSchema, predictTrajectory, type WeaponLaunchSpec } from '@snails/
 import type { ExtraLayer } from '../match-renderer.js';
 import { PALETTE } from '../style/palette.js';
 import { resolveTeamColour } from '../snail-view.js';
+import { createChevronGeometry, createDotMaterial, createMarkerMaterial } from './aim-materials.js';
 import { dotRadius, layoutDots, type DotLayout, type DotPoint } from './aim-dots.js';
 
 /** Live aim relayed by the server for the active snail. */
@@ -80,97 +81,96 @@ const tmpColor = new THREE.Color();
 interface Parts {
   group: THREE.Group;
   dots: THREE.InstancedMesh;
-  halos: THREE.InstancedMesh;
-  ringInk: THREE.Mesh;
-  ringTeam: THREE.Mesh;
+  marker: THREE.Mesh;
+  chevron: THREE.Group;
+  chevronFill: THREE.MeshBasicMaterial;
   disposables: { dispose(): void }[];
 }
 
+/** The bobbing arrow over the landing point, inked for contrast, always facing the camera. */
+function buildChevron(): Pick<Parts, 'chevron' | 'chevronFill' | 'disposables'> {
+  const geo = createChevronGeometry();
+  const flat = (color: number): THREE.MeshBasicMaterial =>
+    new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false, transparent: true });
+  const ink = flat(PALETTE.uiInk);
+  const fill = flat(0xffffff);
+  const back = new THREE.Mesh(geo, ink);
+  back.scale.set(1.3, 1.34, 1);
+  back.position.y = -0.11;
+  const front = new THREE.Mesh(geo, fill);
+  back.renderOrder = 14;
+  front.renderOrder = 15;
+  const chevron = new THREE.Group();
+  chevron.add(back, front);
+  front.onBeforeRender = (_r, _s, camera) => {
+    chevron.quaternion.copy(camera.quaternion);
+  };
+  return { chevron, chevronFill: fill, disposables: [geo, ink, fill] };
+}
+
 function buildParts(seeThrough: boolean): Parts {
-  const dotGeo = new THREE.IcosahedronGeometry(1, 1);
-  const ringGeo = new THREE.RingGeometry(0.72, 1, 32).rotateX(-Math.PI / 2);
-  const inkRingGeo = new THREE.RingGeometry(0.62, 1.12, 32).rotateX(-Math.PI / 2);
-  const dotMat = new THREE.MeshBasicMaterial({
-    color: 0xffffff,
-    ...(seeThrough ? { depthTest: false, depthWrite: false, transparent: true } : {}),
-  });
-  const haloMat = new THREE.MeshBasicMaterial({
-    color: PALETTE.uiInk,
-    transparent: true,
-    opacity: 0.55,
-    depthWrite: false,
-    ...(seeThrough ? { depthTest: false } : {}),
-  });
-  const markMat = (color: number, opacity: number): THREE.MeshBasicMaterial =>
-    new THREE.MeshBasicMaterial({
-      color,
-      transparent: opacity < 1,
-      opacity,
-      depthTest: false,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-  const inkMat = markMat(PALETTE.uiInk, 0.6);
-  const teamMat = markMat(0xffffff, 1);
+  const dotGeo = new THREE.PlaneGeometry(1, 1);
+  const markGeo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+  const dotMat = createDotMaterial(PALETTE.uiInk, seeThrough);
+  const markMat = createMarkerMaterial(PALETTE.uiInk);
   const dots = new THREE.InstancedMesh(dotGeo, dotMat, MAX_DOTS);
-  const halos = new THREE.InstancedMesh(dotGeo, haloMat, MAX_DOTS);
   dots.frustumCulled = false;
-  halos.frustumCulled = false;
-  halos.renderOrder = 10;
   dots.renderOrder = 11;
   dots.setColorAt(0, tmpColor.set(0xffffff));
-  const ringInk = new THREE.Mesh(inkRingGeo, inkMat);
-  const ringTeam = new THREE.Mesh(ringGeo, teamMat);
-  ringInk.renderOrder = 12;
-  ringTeam.renderOrder = 13;
-  ringInk.visible = false;
-  ringTeam.visible = false;
+  const marker = new THREE.Mesh(markGeo, markMat);
+  marker.renderOrder = 12;
+  const { chevron, chevronFill, disposables } = buildChevron();
+  marker.visible = false;
+  chevron.visible = false;
   const group = new THREE.Group();
   group.name = 'aim-hint';
   group.visible = false;
-  group.add(halos, dots, ringInk, ringTeam);
+  group.add(dots, marker, chevron);
   return {
     group,
     dots,
-    halos,
-    ringInk,
-    ringTeam,
-    disposables: [dotGeo, ringGeo, inkRingGeo, dotMat, haloMat, inkMat, teamMat],
+    marker,
+    chevron,
+    chevronFill,
+    disposables: [dotGeo, markGeo, dotMat, markMat, ...disposables],
   };
 }
 
-function writeDots(parts: Parts, layout: DotLayout, buf: Float32Array): void {
-  const { dots, halos } = parts;
+/** Writes the dots; a bright swell runs along the arc from the snail towards the target. */
+function writeDots(parts: Parts, layout: DotLayout, buf: Float32Array, time: number): void {
+  const { dots } = parts;
   for (let i = 0; i < MAX_DOTS; i++) {
     const live = i < layout.count;
     const k = i * 4;
     const u = live ? (buf[k + 3] ?? 0) : 0;
-    const r = live ? dotRadius(u) : 0;
+    const swell = Math.max(0, Math.sin((u * 2.2 - time * 1.4) * Math.PI * 2)) ** 6;
+    const r = live ? dotRadius(u) * (1 + 0.35 * swell) : 0;
     tmpPos.set(buf[k] ?? 0, buf[k + 1] ?? 0, buf[k + 2] ?? 0);
     tmpScale.set(r, r, r);
     tmpMat.compose(tmpPos, tmpQuat, tmpScale);
     dots.setMatrixAt(i, tmpMat);
-    tmpScale.set(r * 1.45, r * 1.45, r * 1.45);
-    tmpMat.compose(tmpPos, tmpQuat, tmpScale);
-    halos.setMatrixAt(i, tmpMat);
-    dots.setColorAt(i, tmpColor.lerpColors(ACCENT, PAPER, Math.min(1, u * 1.6)));
+    dots.setColorAt(i, tmpColor.lerpColors(ACCENT, PAPER, Math.min(1, u * 1.3 + swell)));
   }
   dots.instanceMatrix.needsUpdate = true;
-  halos.instanceMatrix.needsUpdate = true;
   if (dots.instanceColor) dots.instanceColor.needsUpdate = true;
 }
 
 /**
- * Creates the aim hint: a marching dotted arc (accent to paper, ink halo) along the predicted
- * path of the active snail's shot, ending in a team-coloured landing ring where it meets terrain.
+ * Creates the aim hint: a marching arc of tapering dots (accent to paper, ink rim) along the
+ * predicted path of the active snail's shot, ending in a team-coloured target and arrow where it
+ * meets terrain.
  */
 export function createAimHint(opts: AimHintOptions = {}): AimHint {
   const samples = opts.samples ?? 28;
-  const spacing = opts.dotSpacing ?? 1;
+  const spacing = opts.dotSpacing ?? 0.8;
   const parts = buildParts(opts.seeThrough ?? false);
   const buf = new Float32Array(MAX_DOTS * 4);
   let aim: AimHintInput | null = null;
   let time = 0;
+  const show = (layout: DotLayout, colour: number): void => {
+    writeDots(parts, layout, buf, time);
+    placeMarker(parts, layout, colour, time);
+  };
   const layer: ExtraLayer = {
     name: 'aim-hint',
     group: parts.group,
@@ -181,15 +181,13 @@ export function createAimHint(opts: AimHintOptions = {}): AimHint {
         : undefined;
       const snail = team?.snails.find((s) => s.id === aim?.snailId);
       const launch = aim?.launch;
-      const teamIndex = team ? (state?.snapshot.teams.indexOf(team) ?? 0) : 0;
       if (!aim || !state || !team || !snail || !snail.alive || !launch) {
         parts.group.visible = false;
         return;
       }
+      const colour = resolveTeamColour(team.colour, state.snapshot.teams.indexOf(team));
       if (aim.melee) {
-        const layout = strikeLayout(snail, aim.melee.reach);
-        writeDots(parts, layout, buf);
-        placeMarker(parts, layout, resolveTeamColour(team.colour, teamIndex), time);
+        show(strikeLayout(snail, aim.melee.reach), colour);
         parts.group.visible = true;
         return;
       }
@@ -205,8 +203,7 @@ export function createAimHint(opts: AimHintOptions = {}): AimHint {
       );
       const phase = (time * MARCH_SPEED) % spacing;
       const layout = layoutDots(pts, spacing, phase, SKIP, MAX_DOTS, buf, opts.isSolid);
-      writeDots(parts, layout, buf);
-      placeMarker(parts, layout, resolveTeamColour(team.colour, teamIndex), time);
+      show(layout, colour);
       parts.group.visible = layout.count > 0;
     },
   };
@@ -219,7 +216,6 @@ export function createAimHint(opts: AimHintOptions = {}): AimHint {
     dispose: () => {
       for (const d of parts.disposables) d.dispose();
       parts.dots.dispose();
-      parts.halos.dispose();
       parts.group.removeFromParent();
     },
   };
@@ -237,14 +233,16 @@ function strikeLayout(snail: { position: DotPoint; facing: number }, reach: numb
 
 function placeMarker(parts: Parts, layout: DotLayout, colour: number, time: number): void {
   const at = layout.impact;
-  parts.ringInk.visible = !!at;
-  parts.ringTeam.visible = !!at;
+  parts.marker.visible = !!at;
+  parts.chevron.visible = !!at;
   if (!at) return;
-  const pulse = 0.9 + 0.1 * Math.sin(time * 5);
-  const size = 0.9 * pulse;
-  for (const m of [parts.ringInk, parts.ringTeam]) {
-    m.position.set(at.x, at.y + 0.1, at.z);
-    m.scale.set(size, 1, size);
-  }
-  (parts.ringTeam.material as THREE.MeshBasicMaterial).color.setHex(colour);
+  const size = 1.15 * (0.95 + 0.05 * Math.sin(time * 5));
+  parts.marker.position.set(at.x, at.y + 0.12, at.z);
+  parts.marker.scale.set(size, 1, size);
+  parts.chevron.position.set(at.x, at.y + 1 + 0.18 * Math.sin(time * 4.5), at.z);
+  parts.chevron.scale.setScalar(0.8);
+  const mat = parts.marker.material as THREE.ShaderMaterial;
+  (mat.uniforms.uColour?.value as THREE.Color).setHex(colour);
+  (mat.uniforms.uTime as THREE.IUniform<number>).value = time;
+  parts.chevronFill.color.setHex(colour);
 }

@@ -26,12 +26,19 @@ export type BurstStyle =
   | 'spore'
   | 'beetle'
   | 'drill'
-  | 'paper';
+  | 'paper'
+  | 'leaf'
+  | 'nut'
+  | 'egg'
+  | 'pepper'
+  | 'magic';
 
 /** Look of one weapon's impact and trail. All multipliers are relative to the MG-09 default. */
 export interface WeaponVfx {
   /** Explosion recipe. */
   style: BurstStyle;
+  /** Main colour of the fireball and clouds in styles that are not plain fire. */
+  tint: number;
   /** Smoke tint (multiplied into the white-to-grey smoke ramp). */
   smokeTint: number;
   /** Smoke ball count multiplier. */
@@ -71,6 +78,7 @@ const FIRE = 0xff6a2a;
 /** Default look: the MG-09 explosion (unknown and mod weapons use this). */
 export const DEFAULT_VFX: WeaponVfx = {
   style: 'fire',
+  tint: 0xff7a14,
   smokeTint: WHITE,
   smoke: 1,
   spread: 1,
@@ -117,12 +125,33 @@ const SHELL: readonly WeightedColour[] = [
   { colour: 0xc9a77a, weight: 2 },
 ];
 
+/** A profile built from a recipe, its cloud tint and the colours of what it throws. */
+function themed(
+  id: string,
+  style: BurstStyle,
+  tint: number,
+  colours: readonly number[],
+): [string, WeaponVfx][] {
+  const main = colours[0] ?? tint;
+  const profile = vfx({
+    style,
+    tint,
+    debrisColours: colours.map((colour) => ({ colour, weight: 1 })),
+    sparkColour: main,
+    flashColour: main,
+    ringColour: main,
+    trail: { colour: main, size: 0.9, spacing: 1 },
+  });
+  return [[id, profile]];
+}
+
 /** Per-weapon profiles keyed by weapon id; mods add entries with {@link registerWeaponVfx}. */
 const PROFILES = new Map<string, WeaponVfx>([
   [
     'base:salt-shaker',
     vfx({
       style: 'salt',
+      tint: 0x8fc4ff,
       smoke: 0.5,
       debrisColours: SALT_CRYSTALS,
       debris: 1.3,
@@ -137,6 +166,7 @@ const PROFILES = new Map<string, WeaponVfx>([
     'base:slime-grenade',
     vfx({
       style: 'slime',
+      tint: 0x4fb012,
       smokeTint: SLIME,
       smoke: 0.8,
       debrisColours: GOO,
@@ -152,6 +182,7 @@ const PROFILES = new Map<string, WeaponVfx>([
     'base:slime-rope',
     vfx({
       style: 'slime',
+      tint: 0x4fb012,
       smoke: 0.3,
       debrisColours: GOO,
       sparks: 0,
@@ -231,30 +262,17 @@ const PROFILES = new Map<string, WeaponVfx>([
     'base:pebble-roller',
     vfx({ smoke: 0.8, debris: 1.4, trail: { colour: TRAIL_COLOUR, size: 1.2, spacing: 1 } }),
   ],
-  ...(
-    [
-      ['base:lettuce-wall', 0x7fd04a],
-      ['base:dew-whirl', 0x8fd0ee],
-      ['base:pepper-sneeze', 0xe4533c],
-      ['base:seed-pod-mine', 0xb08a44],
-      ['base:conker-splitter', 0xc7d94a],
-      ['base:conker', 0x9a6a34],
-      ['base:acid-rain', 0xa6e53a],
-      ['base:egg-timer', 0xffc83d],
-      ['base:frost-lettuce', 0xcff2ff],
-      ['base:salt-lamp', 0xffb3a0],
-      ['base:swap-slug', 0xd68cff],
-    ] as const
-  ).map(([id, colour]): [string, WeaponVfx] => [
-    id,
-    vfx({
-      debrisColours: [{ colour, weight: 1 }],
-      sparkColour: colour,
-      flashColour: colour,
-      ringColour: colour,
-      trail: { colour, size: 0.9, spacing: 1 },
-    }),
-  ]),
+  ...themed('base:lettuce-wall', 'leaf', 0x5fc23a, [0x8ee04a, 0x5fb32e, 0xc8f27a]),
+  ...themed('base:dew-whirl', 'water', 0x8fdcff, [0x8fd0ee, 0xd8f2ff]),
+  ...themed('base:pepper-sneeze', 'pepper', 0xd8452a, [0xe4533c, 0xf08a2a, 0xffd070]),
+  ...themed('base:seed-pod-mine', 'nut', 0xff8a20, [0xb08a44, 0x7a5a2a, 0xd9b766]),
+  ...themed('base:conker-splitter', 'nut', 0xffa01c, [0xc7d94a, 0x8fa82e, 0x9a6a34]),
+  ...themed('base:conker', 'nut', 0xff8a20, [0x9a6a34, 0x6e4422, 0xc7d94a]),
+  ...themed('base:acid-rain', 'slime', 0x74b800, [0xa6e53a, 0xdcff4a, 0x6f9c10]),
+  ...themed('base:egg-timer', 'egg', 0xffa408, [0xffc83d, 0xffe27a, 0xfff6e4]),
+  ...themed('base:frost-lettuce', 'salt', 0x4fd0ff, [0xcff2ff, 0x8fe0ff, 0xffffff]),
+  ...themed('base:salt-lamp', 'salt', 0xff7a5a, [0xffb3a0, 0xff8a70, 0xffe0d0]),
+  ...themed('base:swap-slug', 'magic', 0x9a4ae0, [0xd68cff, 0x8fe8ff, 0xffd0ff]),
   [
     'base:shell-bash',
     vfx({

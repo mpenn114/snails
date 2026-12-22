@@ -82,7 +82,7 @@ export const MOODS: Readonly<Record<MoodName, Mood>> = {
     cloudShade: 0xc3b4e8,
     silhouette: 0x3c7088,
     waterShallow: 0x5cdcd2,
-    waterDeep: 0x2267b0,
+    waterDeep: 0x255f8c,
   },
   golden: {
     ...NOON,
@@ -104,7 +104,7 @@ export const MOODS: Readonly<Record<MoodName, Mood>> = {
     cloudShade: 0xb487cc,
     silhouette: 0x8a5478,
     waterShallow: 0x4cc8c0,
-    waterDeep: 0x2a4c98,
+    waterDeep: 0x29497c,
   },
   dusk: {
     ...NOON,

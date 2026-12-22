@@ -25,12 +25,12 @@ void main() {
   float star = 1.0 - smoothstep(0.3 + rays * 0.65 - 0.08, 0.3 + rays * 0.65, r);
   float halo = pow(max(0.0, 1.0 - r), 2.0);
   float fade = 1.0 - uAge * uAge;
-  vec3 col = vec3(3.0, 2.7, 1.7) * core + uColour * (star * 1.3 + halo * 0.6);
+  vec3 col = mix(uColour * (star * 1.25 + halo * 0.6), vec3(2.6, 2.3, 1.1), core);
   float alpha = clamp(max(core, star * 0.9), 0.0, 1.0) * fade;
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
-  gl_FragColor = vec4(gl_FragColor.rgb * max(alpha, halo * fade * 0.55), alpha * 0.7);
+  gl_FragColor = vec4(gl_FragColor.rgb * max(alpha, halo * fade * 0.55), alpha * 0.85);
 }`;
 
 /** The one- or two-frame white-hot star at the heart of a blast. */

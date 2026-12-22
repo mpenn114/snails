@@ -4,7 +4,7 @@ import type { MatchRenderer } from '@snails/render';
 /** Hooks a capture script uses to set off blasts and step time (see `e2e/vfx-sheet.mjs`). */
 export interface BoomHooks {
   __boom?: (radius: number, weaponId: string, x: number, z: number) => Promise<Vec3>;
-  __advance?: (frames: number) => Promise<void>;
+  __advance?: (frames: number, stride?: number) => Promise<void>;
   __look?: (at: Vec3, distance: number) => void;
 }
 
@@ -31,7 +31,7 @@ export function installBoomHooks(
   const w = window as unknown as BoomHooks;
   w.__look = (at, distance) => {
     pose.look = { x: at.x, y: at.y + distance * 0.1, z: at.z };
-    pose.eye = { x: at.x + distance * 0.5, y: at.y + distance * 0.45, z: at.z + distance * 0.75 };
+    pose.eye = { x: at.x + distance * 0.4, y: at.y + distance * 0.65, z: at.z + distance * 0.65 };
   };
   w.__boom = async (radius, weaponId, dx, dz) => {
     const x = origin.x + dx;
@@ -41,8 +41,8 @@ export function installBoomHooks(
     renderer.handleEvents(events);
     return position;
   };
-  w.__advance = async (frames) => {
-    for (let i = 0; i < frames; i++) await frame(FRAME_MS);
-    await frame(0);
+  // `stride` renders one frame per that many simulated 60 fps frames (software GL is slow).
+  w.__advance = async (frames, stride = 1) => {
+    for (let i = 0; i < frames; i += stride) await frame(FRAME_MS * Math.min(stride, frames - i));
   };
 }

@@ -62,7 +62,7 @@ export function fireball(b: Burst, colour: number, amount = 1): void {
       from: R * (i === 0 ? 0.55 : 0.28),
       to: R * (i === 0 ? 0.95 : between(b, 0.4, 0.66)),
       delay: i === 0 ? 0 : between(b, 0, 0.07),
-      life: between(b, 0.42, 0.68),
+      life: between(b, 0.34, 0.56),
       drag: 4,
       gravity: -1.5,
       colour,
@@ -235,7 +235,7 @@ export interface Throw {
 export function throwDebris(b: Burst, t: Throw): void {
   const R = b.radius;
   const n = count(b, t.amount);
-  const grow = 0.75 + 0.25 * Math.min(R, 5);
+  const grow = 0.9 + 0.3 * Math.min(R, 5);
   for (let i = 0; i < n; i++) {
     const a = b.random() * Math.PI * 2;
     const up = between(b, 0.55, 0.96);
@@ -274,10 +274,10 @@ export function splats(b: Burst, colours: readonly number[], amount: number, lif
     const out = i === 0 ? 0 : R * between(b, 0.5, 1.45);
     const x = b.x + Math.cos(a) * out;
     const z = b.z + Math.sin(a) * out;
-    const size = R * (i === 0 ? 0.5 : between(b, 0.1, 0.26));
+    const size = R * (i === 0 ? 0.65 : between(b, 0.16, 0.34));
     emitChunk(b.debris.pool('splat').pool, {
       x,
-      y: b.ground(x, z, b.y + R) + 0.05,
+      y: b.ground(x, z, b.y + R) + 0.14,
       z,
       ...{ vx: 0, vy: 0, vz: 0, rx: 0, ry: b.random() * 6, rz: 0, sx: 0, sy: 0, sz: 0 },
       size,

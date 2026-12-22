@@ -69,10 +69,10 @@ void main() {
   if (kind > 0.5 && kind < 1.5) {
     float t = vLook.x * 1.25 - r * 0.45 + (m.r - 0.5) * 1.5 + (n.g - 0.5) * 0.7;
     vec3 base = vColour.rgb;
-    col = base * 0.16;
-    col = mix(col, base * vec3(0.7, 0.3, 0.3), smoothstep(0.1, 0.18, t));
-    col = mix(col, base * 1.05, smoothstep(0.32, 0.4, t));
-    col = mix(col, base * 1.05 + vec3(0.25, 0.42, 0.02), smoothstep(0.58, 0.66, t));
+    col = base * vec3(0.66, 0.46, 0.46) + vec3(0.02, 0.004, 0.0);
+    col = mix(col, base * vec3(0.92, 0.68, 0.62) + vec3(0.02), smoothstep(0.02, 0.1, t));
+    col = mix(col, base * 1.1 + vec3(0.03, 0.02, 0.0), smoothstep(0.22, 0.3, t));
+    col = mix(col, base * 1.05 + vec3(0.25, 0.42, 0.02), smoothstep(0.52, 0.6, t));
     col = mix(col, vec3(1.7, 1.45, 0.65), smoothstep(0.92, 1.02, t));
     glow = smoothstep(0.55, 1.0, t) * 0.25;
   } else {

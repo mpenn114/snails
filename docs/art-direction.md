@@ -21,8 +21,8 @@ Terrain is muted and earthy; shells and UI accents are the saturated things on s
 | Sun light | `sunLight` | `#fff0d4` |
 | Fill | `hemiSky` | `#c6e0ff` |
 | Fill | `hemiGround` | `#9c8c78` |
-| Grass top | `grassTop` | `#7dbb3c` |
-| Grass edge (dark rim, undersides) | `grassEdge` | `#4e9234` |
+| Grass top | `grassTop` | `#689c39` |
+| Grass edge (dark rim, undersides) | `grassEdge` | `#3d7634` |
 | Soil | `soil` | `#96603f` |
 | Deep soil | `deepSoil` | `#5a3a44` |
 | Clay (terrain material) | `clay` | `#b9694a` |
@@ -30,8 +30,8 @@ Terrain is muted and earthy; shells and UI accents are the saturated things on s
 | Rock | `rock` | `#af8068` |
 | Rock, second strata | `rockAlt` | `#d3ab80` |
 | Scorch (craters, burn) | `scorch` | `#2a201e` |
-| Water shallow | `waterShallow` | `#48ddd0` |
-| Water deep | `waterDeep` | `#1563b4` |
+| Water shallow | `waterShallow` | `#48d2c2` |
+| Water deep | `waterDeep` | `#1b5a86` |
 | Water foam | `waterFoam` | `#f6fffc` |
 | Snail body skin (honey) | `snailSkin` | `#ffc43d` |
 | Snail back | `snailBack` | `#f09a1a` |
@@ -96,7 +96,7 @@ sun, ambient, fill and water colours. The mood is a pure cosmetic function of th
   smooth normals with a softened toon ramp. Phones: one projected sample per layer, no normal
   maps. Map styles override the ground colours (`TERRAIN_THEMES`).
 - Post (TV display only): High tier runs N8AO ambient occlusion (violet tinted), soft bloom, a
-  slight grade (more saturation, blue-violet shadows), a barely-there vignette, neutral tone
+  slight grade (warm highlights, blue-violet shadows), a barely-there vignette, neutral tone
   mapping and SMAA through the pmndrs `postprocessing` composer; Medium runs neutral tone mapping +
   SMAA; Low and phones render straight to the canvas.
 - Outline: optional, High tier on the display only (inverted-hull or post pass), 2 px, `uiInk`

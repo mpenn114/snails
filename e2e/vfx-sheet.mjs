@@ -20,6 +20,14 @@ const CASES = {
   slime: [2.6, 'base:slime-grenade', 13],
   water: [2.6, 'base:dew-bomb', 13],
   spore: [2.6, 'base:spore-cloud', 13],
+  leaf: [2, 'base:lettuce-wall', 11],
+  nut: [2.4, 'base:conker-splitter', 12],
+  egg: [3, 'base:egg-timer', 14],
+  pepper: [2.6, 'base:pepper-sneeze', 13],
+  magic: [2.2, 'base:swap-slug', 11],
+  frost: [2.4, 'base:frost-lettuce', 12],
+  lamp: [2.4, 'base:salt-lamp', 12],
+  acid: [2, 'base:acid-rain', 11],
   beetle: [2.4, 'base:beetle-barrage', 12],
   drill: [2.2, 'base:shell-drill', 11],
   paper: [2.4, 'base:snail-mail', 12],
@@ -44,10 +52,10 @@ for (const [name, [radius, weapon, distance]] of Object.entries(CASES)) {
   const spot = [((index % 4) - 1.5) * 5, ((index % 3) - 1) * 5];
   const at = await page.evaluate(
     async ([r, w, x, z, d]) => {
-      await window.__advance(240);
+      await window.__advance(240, 6);
       const p = await window.__boom(0.01, 'none', x, z);
       window.__look(p, d);
-      await window.__advance(240);
+      await window.__advance(120, 6);
       return window.__boom(r, w, x, z);
     },
     [radius, weapon, spot[0], spot[1], distance],
@@ -55,7 +63,7 @@ for (const [name, [radius, weapon, distance]] of Object.entries(CASES)) {
   const cells = [];
   let done = 0;
   for (const f of FRAMES) {
-    await page.evaluate((n) => window.__advance(n), f - done);
+    await page.evaluate((n) => window.__advance(n, 3), f - done);
     done = f;
     const png = await page.screenshot({ timeout: 180000 });
     cells.push({ f, src: `data:image/png;base64,${png.toString('base64')}` });
