@@ -13,13 +13,13 @@ export const pepperSneeze = {
   fuseSeconds: 0,
   melee: { reach: 0.6 },
   // The shove matters more than the sting.
-  aiHint: { radius: 3, maxDamage: 20, knockback: 18 },
+  aiHint: { radius: 3, maxDamage: 15, knockback: 24 },
   effects: [
     {
       type: 'damage',
       radius: 3,
-      maxDamage: 8,
-      knockback: 18,
+      maxDamage: 15,
+      knockback: 24,
       falloff: 'flat',
       announce: false,
     },

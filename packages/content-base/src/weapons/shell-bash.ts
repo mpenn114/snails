@@ -18,9 +18,9 @@ export const shellBash = {
   effects: [
     {
       type: 'damage',
-      radius: 1.2,
-      maxDamage: 20,
-      knockback: 12,
+      radius: 0.9,
+      maxDamage: 30,
+      knockback: 19,
       falloff: 'linear',
       announce: false,
     },

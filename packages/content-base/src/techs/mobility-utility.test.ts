@@ -181,7 +181,7 @@ describe('capstones', () => {
     expect(team.inventory?.['base:empty']).toBe(0);
   });
 
-  it('Citadel: a full-health snail ignores the first hit each turn only', () => {
+  it('Citadel: a full-health snail halves the first hit each turn only', () => {
     const m = build();
     give(m, 'great-spiral-citadel');
     const victim = m.sim.state.teams[0]!.snails[0]!;
@@ -199,12 +199,13 @@ describe('capstones', () => {
     const hit = () =>
       damageAround(ctx, victim.position, spec, { ownerSnailId: enemy.id, weaponId: 'x' });
     hit();
-    expect(victim.health).toBe(victim.maxHealth);
+    expect(victim.health).toBe(victim.maxHealth - 10);
+    victim.health = victim.maxHealth - 1;
     hit();
     expect(victim.health).toBeLessThan(victim.maxHealth);
     victim.health = victim.maxHealth;
     m.sim.state.turn.turnNumber += 1;
     hit();
-    expect(victim.health).toBe(victim.maxHealth);
+    expect(victim.health).toBe(victim.maxHealth - 10);
   });
 });

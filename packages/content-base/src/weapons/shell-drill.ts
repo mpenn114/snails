@@ -14,6 +14,6 @@ export const shellDrill = {
   launch: { minSpeed: 12, maxSpeed: 12, gravityScale: 0, windScale: 0, projectileRadius: 0.25 },
   fuseSeconds: 0,
   motion: { kind: 'drill', length: 8, tubeRadius: 0.8, power: 20 },
-  effects: [{ type: 'damage', radius: 0.8, maxDamage: 10, knockback: 3, falloff: 'flat' }],
+  effects: [{ type: 'damage', radius: 1.2, maxDamage: 25, knockback: 7, falloff: 'flat' }],
   ammo: 'infinite',
 } satisfies WeaponDefinition;

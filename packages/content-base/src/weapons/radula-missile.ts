@@ -16,7 +16,7 @@ export const radulaMissile = {
   motion: { kind: 'guided', steerRate: 1.4, guidanceSeconds: 4 },
   effects: [
     { type: 'carve', radius: 2.5, power: 35 },
-    { type: 'damage', radius: 2.5, maxDamage: 35, knockback: 8, falloff: 'linear' },
+    { type: 'damage', radius: 3, maxDamage: 60, knockback: 12, falloff: 'linear' },
   ],
   ammo: 2,
   requiresTech: 'radula-guidance',
