@@ -18,6 +18,8 @@ export interface BodyUniforms {
   uWavePhase: { value: number };
   /** Crawl wave amplitude (m). */
   uWaveAmp: { value: number };
+  /** Terrain bend of the foot: tail, nose, +Z side, -Z side (m). */
+  uSeat: { value: THREE.Vector4 };
 }
 
 /** Rest uniforms. */
@@ -27,6 +29,7 @@ export function makeBodyUniforms(): BodyUniforms {
     uHeadOff: { value: new THREE.Vector3() },
     uWavePhase: { value: 0 },
     uWaveAmp: { value: 0 },
+    uSeat: { value: new THREE.Vector4() },
   };
 }
 
@@ -37,6 +40,7 @@ uniform mat3 uHeadRot;
 uniform vec3 uHeadOff;
 uniform float uWavePhase;
 uniform float uWaveAmp;
+uniform vec4 uSeat;
 float headWeight(vec3 p) {
   return smoothstep(0.12, 0.55, p.x) * smoothstep(0.14, 0.45, p.y);
 }
@@ -57,6 +61,11 @@ const VERTEX = /* glsl */ `
   float wave = sin(position.x * 13.0 + uWavePhase);
   transformed.z *= 1.0 + skirt * uWaveAmp * 1.3 * wave;
   transformed.y += skirt * uWaveAmp * 0.45 * max(wave, 0.0) * step(0.005, position.y);
+  float along = position.x < 0.0
+    ? uSeat.x * smoothstep(0.0, 0.8, -position.x)
+    : uSeat.y * smoothstep(0.0, 0.72, position.x);
+  float across = (position.z > 0.0 ? uSeat.z : uSeat.w) * smoothstep(0.0, 0.38, abs(position.z));
+  transformed.y += (along + across) * (1.0 - smoothstep(0.05, 0.5, position.y));
 }
 `;
 

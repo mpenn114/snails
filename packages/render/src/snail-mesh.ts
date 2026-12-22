@@ -23,12 +23,17 @@ import type { SnailAnimator } from './snail/snail-anim.js';
 import { hashShellSeed } from './snail/shell-geometry.js';
 import { shellDamageUniform, shellTierUniforms } from './snail/shell-material.js';
 import { shellPatternForTeam } from './snail/shell-pattern.js';
+import { FLAT_SEAT, computeSeat, type Seat, type SurfaceSampler } from './snail/seating.js';
+import { teamSlot } from './style/team-glyphs.js';
 import { advanceTierTransition, beginTierTransition, tierOfKind } from './snail/shell-tier.js';
 import { MAX_TILT, dampTilt, tiltQuaternion } from './snail/terrain-tilt.js';
 import type { SnailView } from './snail-view.js';
 
 export { LABEL_BAR_HALF_H, PLATE_H, PLATE_W, plateScaleFor } from './snail/labels.js';
 export type { SnailRig } from './snail/rig.js';
+
+/** Cosmetic size of the snail on screen; physics is unaffected. */
+export const SNAIL_SCALE = 1.25;
 
 /** A world point worth watching (an airborne projectile) and its velocity. */
 export interface Threat {
@@ -62,6 +67,9 @@ export class SnailMesh {
   private readonly tiltTarget = new THREE.Quaternion();
   /** Ground normal under the foot set by the layer each frame; null = upright. */
   groundNormal: { x: number; y: number; z: number } | null = null;
+  /** Terrain height probe set by the layer; null = sit flat. */
+  surface: SurfaceSampler | null = null;
+  private readonly seat: Seat = { ...FLAT_SEAT };
   /** Projectiles to watch, set by the layer each frame. */
   threats: readonly Threat[] = [];
   /** Overrides the hat the view asks for (null = use the view or the default). */
@@ -121,8 +129,11 @@ export class SnailMesh {
     this.contactShadow = new THREE.Mesh(assets.contactGeometry, assets.contactMat);
     this.contactShadow.name = 'contact-shadow';
     this.contactShadow.renderOrder = 1;
-    this.tiltGroup.add(this.contactShadow, this.bodyGroup, this.marker.ring);
-    this.group.add(this.tiltGroup, this.barGroup, this.nameTag);
+    this.contactShadow.scale.setScalar(SNAIL_SCALE);
+    this.bodyGroup.scale.setScalar(SNAIL_SCALE);
+    this.tiltGroup.add(this.contactShadow, this.bodyGroup);
+    // The ring follows the ground itself, so it sits outside the tilted group.
+    this.group.add(this.tiltGroup, this.marker.ring, this.barGroup, this.nameTag);
   }
 
   /** Billboarded group holding the health bar. */
@@ -190,6 +201,11 @@ export class SnailMesh {
   /** Lifts the bar and name-tag stack by `metres` (declutter); persists across rescaling. */
   setLabelLift(metres: number): void {
     this.labels.setLift(metres);
+  }
+
+  /** Shows or hides the health number (hidden when it would be too small to read). */
+  setNumberShown(on: boolean): void {
+    this.labels.setNumberShown(on);
   }
 
   /** Current declutter lift in metres. */
@@ -269,6 +285,7 @@ export class SnailMesh {
     const arrowY = LABEL_BAR_HALF_H + (v.isActive ? PLATE_H * plate : 0) + 0.34;
     this.marker.update(dt, arrowY, this.calm);
     this.updateTilt(dt, v);
+    this.updateSeat(dt, v);
     const health = v.maxHealth > 0 ? v.health / v.maxHealth : 1;
     const dying = this.deathState.phase !== 'alive';
     const dmg = damageForRatio(health);
@@ -300,6 +317,22 @@ export class SnailMesh {
     const on = v.alive && v.grounded !== false && this.deathState.phase === 'alive';
     tiltQuaternion(on ? this.groundNormal : null, MAX_TILT, this.tiltTarget);
     dampTilt(this.tiltGroup.quaternion, this.tiltTarget, dt);
+  }
+
+  /** Settles the foot onto the terrain and drapes the marker ring over it. */
+  private updateSeat(dt: number, v: SnailView): void {
+    const on = v.alive && v.grounded !== false ? this.surface : null;
+    const target = on
+      ? computeSeat(on, v.position, v.facing, this.tiltGroup.quaternion, SNAIL_SCALE)
+      : FLAT_SEAT;
+    const k = dt > 0 ? 1 - Math.exp(-14 * dt) : 1;
+    for (const key of ['lift', 'tail', 'nose', 'left', 'right'] as const) {
+      this.seat[key] += (target[key] - this.seat[key]) * k;
+    }
+    this.tiltGroup.position.y = this.seat.lift;
+    const { tail, nose, left, right } = this.seat;
+    this.rig.uniforms.uSeat.value.set(tail, nose, left, right);
+    this.marker.drape(dt, this.surface, v.position);
   }
 
   /** Marks the death as a drowning (from a `snailDrowned` event). */
@@ -335,14 +368,15 @@ export class SnailMesh {
     this.teamId = v.teamId;
     this.bodyGroup.rotation.y = v.facing;
     if (v.colour !== this.baseColour) this.setColour(v.colour);
-    this.setPattern(v.teamIndex);
+    const slot = teamSlot(v.colour, v.teamIndex);
+    this.setPattern(slot);
     this.bodyGroup.visible = true;
     this.contactShadow.rotation.y = v.facing;
     this.contactShadow.visible = v.alive && v.grounded !== false;
     this.barGroup.visible = v.alive;
     this.nameTag.visible = v.alive && v.isActive;
     this.marker.set(v.alive && v.isActive, v.colour);
-    this.labels.set(v.health, v.maxHealth, v.colour, v.teamIndex, v.name, v.alive && v.isActive);
+    this.labels.set(v.health, v.maxHealth, v.colour, slot, v.name, v.alive && v.isActive);
     wearHat(this.rig, this.assets, this.hatOverride ?? v.hat ?? defaultHat(this.hatKey));
     this.applyResearch(v);
   }
@@ -366,7 +400,7 @@ export class SnailMesh {
       this.appliedLook = key;
       if (r) this.extras.setLook(r.look);
     }
-    this.extras.setTeam(v.teamIndex, v.colour);
+    this.extras.setTeam(teamSlot(v.colour, v.teamIndex), v.colour);
     this.extras.setShimmer(v.alive && r?.researching === true);
   }
 

@@ -20,15 +20,15 @@ export function viking(): T.BufferGeometry {
     box(0.022, 0.11, 0.04, 0x8a5a2b, { at: [0.182, 0.06, 0] }),
   ];
   for (const s of [1, -1]) {
+    const horn = 0xfff3d0;
+    parts.push(cyl(0.064, 0.08, 0.11, horn, { at: [0, 0.1, s * 0.215], rot: [s * 1.2, 0, 0] }, 12));
     parts.push(
-      cyl(0.05, 0.062, 0.1, 0xf3e6c4, { at: [0, 0.09, s * 0.215], rot: [s * 1.25, 0, 0] }, 12),
+      cyl(0.04, 0.064, 0.13, horn, { at: [0, 0.19, s * 0.29], rot: [s * 0.45, 0, 0] }, 12),
     );
     parts.push(
-      cyl(0.027, 0.05, 0.1, 0xf3e6c4, { at: [0, 0.14, s * 0.29], rot: [s * 0.65, 0, 0] }, 12),
+      cyl(0.002, 0.04, 0.12, 0xffc82e, { at: [0, 0.31, s * 0.305], rot: [-s * 0.06, 0, 0] }),
     );
-    parts.push(
-      cyl(0.002, 0.027, 0.09, 0xfff8e4, { at: [0, 0.215, s * 0.32], rot: [s * 0.12, 0, 0] }, 10),
-    );
+    parts.push(ring(0.062, 0.015, 0x8a5a2b, { at: [0, 0.085, s * 0.195], rot: [s * 1.2, 0, 0] }));
   }
   return merge(parts);
 }
@@ -133,7 +133,7 @@ export function wizard(): T.BufferGeometry {
 
 /** Over-ear headphones with glowing cups. */
 export function headphones(): T.BufferGeometry {
-  const band = new T.TorusGeometry(0.37, 0.028, 8, 32, Math.PI);
+  const band = new T.TorusGeometry(0.37, 0.04, 8, 32, Math.PI);
   band.rotateY(Math.PI / 2);
   const parts = [part(band, 0x2d2b3d, { at: [0.08, -0.22, 0] })];
   for (const s of [1, -1]) {

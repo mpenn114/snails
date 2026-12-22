@@ -32,18 +32,24 @@ export function poseHead(rig: SnailRig, yaw: number, pitch: number, x: number, y
   rig.uniforms.uHeadOff.value.set(x, y, 0);
 }
 
-function poseEye(rig: SnailRig, i: 0 | 1, f: RigFrame): void {
+function poseEye(rig: SnailRig, assets: SnailAssets, i: 0 | 1, f: RigFrame): void {
   const { face, mood, pose } = f;
   const sign = i === 0 ? 1 : -1;
   const stalk = rig.stalks[i];
   const lag = Math.sin(f.time * 2.1 + i * 1.9) * 0.035;
-  stalk.rotation.z = -(pose.stalkTilt + face.droop * 0.65) + mood.headPitch * 0.15 + lag;
-  stalk.rotation.x = sign * (pose.stalkSway + 0.5 * face.droop) + lag * 0.6;
+  // Droop barely bends and only shortens a touch, so the eyes never look detached.
+  const bend = Math.min(0.3, pose.stalkTilt + face.droop * 0.1);
+  stalk.rotation.z = -bend + mood.headPitch * 0.15 + lag;
+  stalk.rotation.x = sign * (pose.stalkSway - 0.22 * face.droop) + lag * 0.6;
   const wide = 1 - 0.3 * face.retract;
-  stalk.scale.set(wide, 1 - 0.55 * face.retract + 0.14 * face.stretch, wide);
+  const height = 1 - 0.5 * face.retract - 0.08 * face.droop + 0.14 * face.stretch;
+  stalk.scale.set(wide, height, wide);
   const closed = clamp01(Math.max(face.lid[i], mood.lid));
   // Rest: the lid sits over the back top of the eyeball; closed it covers the front.
-  rig.lids[i].rotation.z = 1.2 - closed * (1.2 + Math.PI / 2);
+  const lid = rig.lids[i];
+  const shut = closed > 0.4 ? assets.parts.lidShut : assets.parts.lid;
+  if (lid.geometry !== shut) lid.geometry = shut;
+  lid.rotation.z = 0.5 - closed * (0.5 + Math.PI / 2);
   const lower = rig.lowerLids[i];
   lower.visible = face.happy > 0.05;
   lower.rotation.z = Math.PI - 0.9 + 0.8 * face.happy;
@@ -53,7 +59,7 @@ function poseEye(rig: SnailRig, i: 0 | 1, f: RigFrame): void {
   const iris = rig.pupils[i];
   iris.rotation.set(
     0,
-    -(mood.gazeYaw + 0.22 * sign + face.dizzy * 0.45 * Math.cos(spin)),
+    -(mood.gazeYaw + 0.52 * sign + face.dizzy * 0.45 * Math.cos(spin)),
     mood.gazePitch + face.dizzy * 0.45 * Math.sin(spin),
   );
   const s = Math.max(0.6, Math.min(face.pupil, mood.pupil));
@@ -81,8 +87,8 @@ export function poseRig(rig: SnailRig, assets: SnailAssets, f: RigFrame): void {
   poseHead(rig, mood.headYaw, mood.headPitch, mood.headX, mood.headY);
   rig.uniforms.uWavePhase.value = -f.wave.phase;
   rig.uniforms.uWaveAmp.value = 0.012 + 0.1 * f.wave.weight;
-  poseEye(rig, 0, f);
-  poseEye(rig, 1, f);
+  poseEye(rig, assets, 0, f);
+  poseEye(rig, assets, 1, f);
   const shape = assets.mouth(mood.mouth);
   if (rig.mouth.geometry !== shape) rig.mouth.geometry = shape;
   rig.stars.visible = face.dizzy > 0.05;
