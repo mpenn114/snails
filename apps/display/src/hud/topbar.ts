@@ -8,6 +8,7 @@ const ARROW =
   'fill="#bff3ff" stroke="#2b2438" stroke-width="3" stroke-linejoin="round"/></svg>';
 
 const TEMPLATE = `<div class="round plate"><small>ROUND</small><b></b></div>
+<div class="next plate" hidden><small>NEXT UP</small><b></b></div>
 <div class="dial"><div class="ring"><svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="44"/>
 <circle class="left" cx="50" cy="50" r="44" pathLength="100"/></svg><div class="sec display"></div></div>
 <div class="who plate"></div></div>
@@ -28,6 +29,8 @@ export function mountTopBar(root: HTMLElement): {
   const q = <T extends Element>(s: string): T => root.querySelector(s) as unknown as T;
   const round = q<HTMLElement>('.round b');
   const dial = q<HTMLElement>('.dial');
+  const next = q<HTMLElement>('.next');
+  const nextName = q<HTMLElement>('.next b');
   const sec = q<HTMLElement>('.dial .sec');
   const ring = q<SVGCircleElement>('.dial .left');
   const who = q<HTMLElement>('.dial .who');
@@ -40,6 +43,12 @@ export function mountTopBar(root: HTMLElement): {
   return {
     update: (m) => {
       round.textContent = String(m.round);
+      next.hidden = !m.next;
+      if (m.next) {
+        next.style.setProperty('--tc', safeColour(m.next.colour));
+        const label = `${teamGlyphForColour(m.next.colour)} ${m.next.name}`;
+        if (nextName.textContent !== label) nextName.textContent = label;
+      }
       const key = `${m.turnSnailId}:${m.round}`;
       if (key !== turnKey) longest = 1;
       turnKey = key;
@@ -61,9 +70,9 @@ export function mountTopBar(root: HTMLElement): {
       arrow.style.opacity = level.bars === 0 ? '0.25' : '1';
     },
     aimWind: (forward) => {
-      const next = unwrapDegrees(angle, windScreenDegrees(direction, forward));
-      if (Math.abs(next - angle) < 2) return;
-      angle = next;
+      const turned = unwrapDegrees(angle, windScreenDegrees(direction, forward));
+      if (Math.abs(turned - angle) < 2) return;
+      angle = turned;
       arrow.style.transform = `rotate(${angle.toFixed(1)}deg)`;
     },
   };

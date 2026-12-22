@@ -7,6 +7,10 @@ export const HUD_BASE_CSS = `
 .round{position:absolute;left:3vw;top:3vh;padding:.5vw 1.4vw .6vw;text-align:center}
 .round small{display:block;font-size:.9vw;font-weight:900;letter-spacing:.24em;opacity:.7}
 .round b{display:block;font-size:2.8vw;font-weight:900;font-variant-numeric:tabular-nums}
+.next{position:absolute;left:10.5vw;top:3vh;padding:.4vw 1.1vw .5vw;border-bottom:.3vw solid var(--tc,#888);max-width:15vw}
+.next[hidden]{display:none}
+.next small{display:block;font-size:.75vw;font-weight:900;letter-spacing:.22em;opacity:.7}
+.next b{display:block;font-size:1.25vw;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dial{position:absolute;left:50%;top:2.2vh;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center}
 .dial .ring{position:relative;width:7vw;height:7vw;border-radius:50%;background:radial-gradient(circle,#433858 0 55%,var(--snl-ink) 56%);box-shadow:0 .4vw 0 rgba(0,0,0,.4),0 .8vw 1.6vw rgba(0,0,0,.35);border:.22vw solid var(--snl-paper);box-sizing:border-box}
 .dial svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}

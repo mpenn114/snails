@@ -49,6 +49,8 @@ export interface HudModel {
   bars: TeamBar[];
   /** Set once the match ended: winning team (`name` null for a draw). */
   winner: { name: string | null; colour: string | null; reason?: 'research' | 'hill' } | null;
+  /** The team that plays after this one, or null. */
+  next?: { name: string; colour: string } | null;
   /** Standing announcement (sudden death is on), or null. */
   notice: string | null;
 }
@@ -67,6 +69,17 @@ export const EMPTY_HUD: HudModel = {
   winner: null,
   notice: null,
 };
+
+/** The next team in turn order that still has a snail alive (null if there is no other). */
+function nextTeam(s: GameSnapshot): { name: string; colour: string } | null {
+  const at = s.teams.findIndex((t) => t.id === s.turn.activeTeamId);
+  if (at < 0) return null;
+  for (let i = 1; i < s.teams.length; i++) {
+    const t = s.teams[(at + i) % s.teams.length]!;
+    if (t.snails.some((n) => n.alive)) return { name: t.name, colour: t.colour };
+  }
+  return null;
+}
 
 /** Builds the HUD model from a renderable snapshot; `timerMs` overrides the snapshot clock. */
 export function hudFromSnapshot(
@@ -103,6 +116,7 @@ export function hudFromSnapshot(
     turnColour: activeTeam?.colour ?? null,
     turnSnail: activeSnail?.name ?? null,
     turnSnailId: activeSnail?.id ?? null,
+    next: nextTeam(s),
     round: Math.floor(Math.max(0, s.turn.turnNumber - 1) / Math.max(1, s.teams.length)) + 1,
     wind: { strength: s.wind.strength, direction: s.wind.direction },
     turnSeconds: Math.round((extra.turnMs ?? 0) / 1000),
