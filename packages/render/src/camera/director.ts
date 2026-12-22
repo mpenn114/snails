@@ -100,6 +100,7 @@ export class Director {
   private activeId: string | null = null;
   private turnStart: Point3 | null = null;
   private clock = 0;
+  private sdf: ShotContext['sdf'];
   private lastYaw = 0;
   private lastKind: ShotKind = 'follow';
   private turns = 0;
@@ -201,6 +202,7 @@ export class Director {
     if (!s) return null;
     const ctx: ShotContext = { ...view, water: s.terrain?.waterLevel ?? 0 };
     this.clock += dt;
+    this.sdf = ctx.sdf;
     this.turnChange(s);
     this.tickHeld(dt, s);
     const prev = this.lastKind;
@@ -256,12 +258,21 @@ export class Director {
     }
     if (kind === 'impact' && h?.at)
       return [shots.headOf(h.at, 0.8), ...(h.victims ?? []).flatMap(snail)];
-    const shell = s.projectiles[0]?.position;
-    if (kind === 'chase') return shell ? [{ ...shell }] : [];
+    if (kind === 'chase') return this.chaseSubjects(s);
     if (kind === 'drown' && h?.at) return [{ ...h.at, y: (s.terrain?.waterLevel ?? h.at.y) + 0.5 }];
     if (kind === 'replay' && this.replay) return [shots.headOf(this.replay.impact, 0.8)];
     const crate = s.crates?.find((c) => !c.grounded);
     return kind === 'crate' && crate ? [{ ...crate.position }] : [];
+  }
+
+  /** The shell and where it is heading (the shooter's shore when that is open sea). */
+  private chaseSubjects(s: GameSnapshot): Point3[] {
+    const p = s.projectiles[0];
+    if (!p) return [];
+    const water = s.terrain?.waterLevel ?? 0;
+    const end = shots.predictLanding(p.position, p.velocity, water, this.sdf);
+    const wet = end.y <= water + 0.1 && this.axis;
+    return [{ ...p.position }, shots.headOf(wet ? this.axis!.from : end, 0.5)];
   }
 
   private turnChange(s: GameSnapshot): void {

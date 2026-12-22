@@ -41,7 +41,7 @@ export const HUD_EVENT_CSS = `
 .sd-stamp .small{font-size:2.4vw;font-weight:900;margin-top:1vw}
 @keyframes sd-slam{from{scale:3.2;opacity:0}}
 @keyframes sd-life{80%{opacity:1}100%{opacity:0;visibility:hidden}}
-.research-banner-slot{position:fixed;top:27vh;right:1.2vw;pointer-events:none;z-index:4}
+.research-banner-slot{position:fixed;top:66vh;right:1.2vw;pointer-events:none;z-index:4}
 .research-banner{padding:.35vw 1vw;font-size:1.15vw;font-weight:900;font-family:var(--snl-font);color:var(--snl-paper);background:rgba(var(--snl-ink-rgb),.9);border-bottom:.4vw solid;border-radius:var(--snl-radius);white-space:nowrap;animation:banner-in .35s ease-out}
 @keyframes banner-in{from{opacity:0;transform:translateY(-2vh) scale(.94)}}
 `;

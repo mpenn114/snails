@@ -62,11 +62,11 @@ export function facePose(s: Snail, distance = 3.4, turn = 0.5, pitch = 0.08): Ca
 /** Over-the-shell view: behind and slightly to the side, looking ahead of the snail. */
 export function shoulderPose(s: Snail, offset: number): CameraPose {
   const ahead = {
-    x: s.position.x + Math.cos(s.facing) * 2.2,
-    y: s.position.y + 1.3,
-    z: s.position.z - Math.sin(s.facing) * 2.2,
+    x: s.position.x + Math.cos(s.facing) * 1.3,
+    y: s.position.y + 0.9,
+    z: s.position.z - Math.sin(s.facing) * 1.3,
   };
-  return { target: ahead, yaw: yawBehindFacing(s.facing) + offset, pitch: 0.27, distance: 4.8 };
+  return { target: ahead, yaw: yawBehindFacing(s.facing) + offset, pitch: 0.3, distance: 5.6 };
 }
 
 /** The higher overview that a turn intro swoops down from. */

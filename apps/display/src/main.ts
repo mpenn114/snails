@@ -1,3 +1,5 @@
+import { mountLandingFrame } from './hud/landing-frame';
+import { mountCameraProbe } from './match/camera-probe';
 import {
   MatchRenderer,
   QUALITY_TIERS,
@@ -64,6 +66,7 @@ const renderer = new MatchRenderer({
   rigOptions: { panSlowdown: motion.panSlowdown, shakeScale: motion.shakeScale },
   makeView: ({ bounds, waterLevel }) =>
     createGameView(canvas, { tier, terrainBounds: bounds, waterLevel, postProcessing: true }),
+  onInset: (shown) => showLanding(shown),
   cinema: { broadcast: true, onReplay: (reason) => replayTag.show(reason) },
 });
 renderer.setTier(tier);
@@ -80,6 +83,8 @@ const lobby = mountLobbyScreen(root);
 const help = mountHelpPanel(root);
 const banner = mountBanner(root);
 const replayTag = mountReplayTag(root);
+const showLanding = mountLandingFrame(root);
+mountCameraProbe(renderer, () => latest);
 mountManualCamera(canvas, renderer);
 let latest: GameSnapshot | null = null;
 const techs = new Map(technologies.map((t) => [t.id, t]));

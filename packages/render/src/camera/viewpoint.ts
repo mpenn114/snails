@@ -35,7 +35,7 @@ export function offsetPose(p: CameraPose, o: ViewOffset): CameraPose {
   return {
     target: { ...p.target },
     yaw: p.yaw + o.yaw,
-    pitch: p.pitch + o.pitch,
+    pitch: Math.min(1.25, p.pitch + o.pitch),
     distance: p.distance * o.scale,
   };
 }
@@ -44,12 +44,25 @@ function inSphere(x: number, y: number, z: number, list: readonly Occluder[]): b
   return list.some((o) => (x - o.x) ** 2 + (y - o.y) ** 2 + (z - o.z) ** 2 < o.r * o.r);
 }
 
-/** Whether the line from the lens to a subject is free of rock and scenery. */
+/** Camera axes of a pose. */
+function basis(pose: CameraPose): { f: Point3; r: Point3; u: Point3 } {
+  const cp = Math.cos(pose.pitch);
+  const sp = Math.sin(pose.pitch);
+  const c = Math.cos(pose.yaw);
+  const n = Math.sin(pose.yaw);
+  return {
+    f: { x: -c * cp, y: -sp, z: -n * cp },
+    r: { x: n, y: 0, z: -c },
+    u: { x: -c * sp, y: cp, z: -n * sp },
+  };
+}
+
+/** Whether the line from the lens to a point is free of rock and scenery. */
 function seen(eye: Point3, p: Point3, q: ViewQuery, near: readonly Occluder[]): boolean {
   const len = Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z);
-  // The last metre is skipped: the subject stands on the ground.
-  const end = 1 - 1 / Math.max(len, 1.5);
-  const steps = Math.min(28, Math.max(8, Math.ceil(len / 0.7)));
+  // The last half metre is skipped: subjects rest on the ground.
+  const end = 1 - 0.5 / Math.max(len, 1);
+  const steps = Math.min(48, Math.max(8, Math.ceil(len / 0.5)));
   for (let i = 0; i <= steps; i++) {
     const k = (i / steps) * end;
     const x = eye.x + (p.x - eye.x) * k;
@@ -60,101 +73,166 @@ function seen(eye: Point3, p: Point3, q: ViewQuery, near: readonly Occluder[]): 
   return true;
 }
 
-/** How far a ray goes before meeting rock or scenery (capped at `max`). */
-function reach(eye: Point3, d: Point3, max: number, q: ViewQuery): number {
-  for (let t = 0.5; t < max; t += Math.max(0.6, t * 0.22)) {
-    const x = eye.x + d.x * t;
-    const y = eye.y + d.y * t;
-    const z = eye.z + d.z * t;
-    if (q.sdf(x, y, z) < 0 || inSphere(x, y, z, q.occluders)) return t;
-  }
-  return max;
+/** Half the size of the silhouette sampled around each subject point, in metres. */
+const HALF = 0.35;
+
+/** Share of a subject's silhouette (centre, sides, top, bottom) that the lens can see. */
+function silhouette(
+  eye: Point3,
+  p: Point3,
+  r: Point3,
+  q: ViewQuery,
+  near: readonly Occluder[],
+): number {
+  const offsets = [
+    [0, 0],
+    [HALF, 0],
+    [-HALF, 0],
+    [0, HALF],
+    [0, -HALF * 0.6],
+  ] as const;
+  const hits = offsets.filter(([side, up]) =>
+    seen(eye, { x: p.x + r.x * side, y: p.y + up, z: p.z + r.z * side }, q, near),
+  );
+  return hits.length / offsets.length;
 }
 
-/** Fractions of the frame that are open sky/distance, and that are blocked right by the lens. */
-function coverage(eye: Point3, pose: CameraPose, q: ViewQuery): { open: number; wall: number } {
+/** How near terrain counts as a wall in front of the lens, in metres. */
+export const NEAR_WALL = 4;
+/** Largest share of the picture near terrain may cover. */
+export const MAX_WALL = 0.25;
+
+/** Share of the picture covered by terrain or scenery close to the lens (ray sampled). */
+export function wallShare(pose: CameraPose, q: ViewQuery): number {
+  const eye = poseToPosition(pose);
+  const { f, r, u } = basis(pose);
   const tanV = Math.tan((q.lens.fov * Math.PI) / 360);
   const tanH = tanV * q.lens.aspect;
-  const cp = Math.cos(pose.pitch);
-  const sp = Math.sin(pose.pitch);
-  const f = { x: -Math.cos(pose.yaw) * cp, y: -sp, z: -Math.sin(pose.yaw) * cp };
-  const r = { x: Math.sin(pose.yaw), z: -Math.cos(pose.yaw) };
-  const u = { x: -Math.cos(pose.yaw) * sp, y: cp, z: -Math.sin(pose.yaw) * sp };
-  let open = 0;
   let wall = 0;
   let total = 0;
-  for (const sy of [0.75, 0.25, -0.3, -0.7]) {
-    for (const sx of [-0.8, -0.4, 0, 0.4, 0.8]) {
+  for (const sy of [0.8, 0.4, 0, -0.4, -0.8]) {
+    for (const sx of [-0.85, -0.6, -0.36, -0.12, 0.12, 0.36, 0.6, 0.85]) {
       const d = {
         x: f.x + r.x * sx * tanH + u.x * sy * tanV,
         y: f.y + u.y * sy * tanV,
         z: f.z + r.z * sx * tanH + u.z * sy * tanV,
       };
       const l = Math.hypot(d.x, d.y, d.z);
-      const hit = reach(eye, { x: d.x / l, y: d.y / l, z: d.z / l }, 30, q);
       total++;
-      if (hit >= 30) open++;
-      else if (hit < Math.max(6, pose.distance * 0.6)) wall++;
+      for (let t = 0.3; t <= NEAR_WALL; t += 0.35) {
+        const k = t / l;
+        const x = eye.x + d.x * k;
+        const y = eye.y + d.y * k;
+        const z = eye.z + d.z * k;
+        if (q.sdf(x, y, z) < 0 || inSphere(x, y, z, q.occluders)) {
+          wall++;
+          break;
+        }
+      }
     }
   }
-  return { open: open / total, wall: wall / total };
+  return wall / total;
 }
 
-/** Score of a pose: visible subjects first, then an uncluttered lens and some sky. */
-export function scoreView(pose: CameraPose, q: ViewQuery): number {
+/** Whether a point falls inside the picture of a pose. */
+function framed(eye: Point3, pose: CameraPose, p: Point3, lens: Lens): boolean {
+  const { f, r, u } = basis(pose);
+  const d = { x: p.x - eye.x, y: p.y - eye.y, z: p.z - eye.z };
+  const z = d.x * f.x + d.y * f.y + d.z * f.z;
+  const tanV = Math.tan((lens.fov * Math.PI) / 360);
+  return (
+    z > 0 &&
+    Math.abs(d.x * r.x + d.z * r.z) < z * tanV * lens.aspect * 0.97 &&
+    Math.abs(d.x * u.x + d.y * u.y + d.z * u.z) < z * tanV * 0.97
+  );
+}
+
+/** How a pose fares against the hard rules. */
+export interface ViewReport {
+  /** Every subject framed and at least half its silhouette visible, and no wall at the lens. */
+  valid: boolean;
+  /** Worst subject's visible share. */
+  visible: number;
+  wall: number;
+  score: number;
+}
+
+/** Checks a pose against the rules and scores it. */
+export function judgeView(pose: CameraPose, q: ViewQuery): ViewReport {
   const eye = poseToPosition(pose);
-  if (q.sdf(eye.x, eye.y, eye.z) < 0.4 || inSphere(eye.x, eye.y, eye.z, q.occluders)) return -10;
+  if (q.sdf(eye.x, eye.y, eye.z) < 0.4 || inSphere(eye.x, eye.y, eye.z, q.occluders))
+    return { valid: false, visible: 0, wall: 1, score: -100 };
   // Scenery the subject is standing inside cannot be avoided from anywhere.
   const near = q.occluders.filter(
     (o) => !q.subjects.some((p) => Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z) < o.r),
   );
-  const visible = q.subjects.length
-    ? q.subjects.filter((p) => seen(eye, p, q, near)).length / q.subjects.length
-    : 1;
-  const c = coverage(eye, pose, { ...q, occluders: near });
-  const sky = 1 - Math.abs(c.open - 0.4);
-  return visible * 6 - c.wall * 4 + sky;
+  const { r } = basis(pose);
+  const shares = q.subjects.map((p) =>
+    framed(eye, pose, p, q.lens) ? silhouette(eye, p, r, q, near) : 0,
+  );
+  const visible = shares.length ? Math.min(...shares) : 1;
+  const mean = shares.length ? shares.reduce((a, b) => a + b, 0) / shares.length : 1;
+  const wall = wallShare(pose, { ...q, occluders: near });
+  const valid = visible >= 0.5 && wall <= MAX_WALL;
+  return { valid, visible, wall, score: (valid ? 20 : 0) + visible * 3 + mean * 3 - wall * 8 };
 }
 
-/** The offsets worth trying; `turn` bounds how far the yaw may swing. */
-export function candidates(turn: number, distance = 10): ViewOffset[] {
+/** The score of a pose (see {@link judgeView}). */
+export function scoreView(pose: CameraPose, q: ViewQuery): number {
+  return judgeView(pose, q).score;
+}
+
+const YAWS = [0, -0.35, 0.35, -0.8, 0.8, -1.4, 1.4, -2.2, 2.2, Math.PI];
+
+/**
+ * The offsets worth trying; `turn` bounds how far the yaw may swing. The `wide` set is for when
+ * nothing else passes: any side, higher and further (never closer).
+ */
+export function candidates(turn: number, wide = false): ViewOffset[] {
   const out: ViewOffset[] = [];
-  for (const yaw of [0, -0.35, 0.35, -0.8, 0.8, -1.4, 1.4, Math.PI]) {
-    if (Math.abs(yaw) > turn) continue;
-    for (const pitch of [0, 0.16, 0.36]) out.push({ yaw, pitch, scale: 1 });
-    // Character close-ups are already as near as they should get.
-    if (distance > 5) out.push({ yaw, pitch: 0.1, scale: 0.75 });
+  for (const yaw of YAWS) {
+    if (!wide && Math.abs(yaw) > turn) continue;
+    for (const pitch of wide ? [0.3, 0.6, 0.9, 1.15] : [0, 0.16, 0.36, 0.55])
+      for (const scale of wide ? [1.5, 2.2, 3.2] : [1, 1.35]) out.push({ yaw, pitch, scale });
   }
   return out;
 }
 
 /** What it costs to depart from the authored pose. */
 function penalty(o: ViewOffset): number {
-  return Math.abs(o.yaw) * 0.35 + o.pitch * 1.2 + (1 - o.scale);
+  return Math.abs(o.yaw) * 0.35 + o.pitch * 1.2 + Math.abs(o.scale - 1) * 1.2;
 }
 
 /** How much better a new view must be before the shot changes its mind. */
 const HYSTERESIS = 0.9;
 
-/** Picks the best offset, sticking with `current` unless another is clearly better. */
+/** Picks the best offset, sticking with `current` unless it fails or another is clearly better. */
 export function pickOffset(
   pose: CameraPose,
   q: ViewQuery,
   turn: number,
   current: ViewOffset | null,
 ): ViewOffset {
-  const value = (o: ViewOffset): number => scoreView(offsetPose(pose, o), q) - penalty(o);
   let best = current ?? NO_OFFSET;
-  let bestScore = value(best) + (current ? HYSTERESIS : 0);
-  for (const o of candidates(turn, pose.distance)) {
-    const s = value(o);
-    if (s > bestScore) [best, bestScore] = [o, s];
+  let report = judgeView(offsetPose(pose, best), q);
+  let bestScore = report.score - penalty(best) + (current ? HYSTERESIS : 0);
+  // A passing view that is already the authored one, or already chosen, needs no search.
+  if (report.valid && (current !== null || best === NO_OFFSET)) return best;
+  for (const wide of [false, true]) {
+    for (const o of candidates(turn, wide)) {
+      // A candidate cannot score above this, so most need no rays at all.
+      if (26 - penalty(o) <= bestScore) continue;
+      const next = judgeView(offsetPose(pose, o), q);
+      const score = next.score - penalty(o);
+      if (score > bestScore) [best, bestScore, report] = [o, score, next];
+    }
+    if (report.valid) break;
   }
   return best;
 }
 
 /** Seconds between re-checks of a running shot. */
-const RECHECK = 0.45;
+const RECHECK = 0.3;
 
 /** Remembers the chosen viewpoint per shot so the camera does not dither. */
 export class ViewSolver {
