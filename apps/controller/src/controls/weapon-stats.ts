@@ -71,6 +71,16 @@ const BLURBS: Readonly<Record<string, string>> = {
   'spore-cloud': 'A lingering cloud that drifts and stings.',
   'beetle-barrage': 'Mark a line; beetles strike two turns later.',
   'snail-mail': 'Post yourself somewhere else.',
+  'lettuce-wall': 'Plant a crunchy wall to hide behind.',
+  'dew-whirl': 'A whirlpool that drags snails together.',
+  'pepper-sneeze': 'Ah-choo! Blows neighbours flying.',
+  'seed-pod-mine': 'Lies in wait and pops when a snail creeps close.',
+  'conker-splitter': 'Bounces, then bursts into six conkers.',
+  'acid-rain': 'Calls down a stinging green cloud.',
+  'egg-timer': 'Sticks where it lands and blows two turns later.',
+  'frost-lettuce': 'A chilly blast that slows snails down.',
+  'salt-lamp': 'Scatters salt patches along a line next turn.',
+  'swap-slug': 'Trade places with another snail.',
 };
 
 /** One friendly sentence about a weapon (empty when unknown). */

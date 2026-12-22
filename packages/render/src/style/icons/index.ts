@@ -1,6 +1,7 @@
 import { TECH_ICONS } from './techs.js';
 import { UI_ICONS } from './ui.js';
 import { WEAPON_ICONS } from './weapons.js';
+import { EXPANSION_ICONS } from './weapons-expansion.js';
 
 /** Options of {@link iconSvg}. */
 export interface IconOptions {
@@ -16,7 +17,7 @@ export interface IconOptions {
 export type IconKind = 'weapon' | 'tech' | 'ui';
 
 const SETS: Readonly<Record<IconKind, Readonly<Record<string, string>>>> = {
-  weapon: WEAPON_ICONS,
+  weapon: { ...WEAPON_ICONS, ...EXPANSION_ICONS },
   tech: TECH_ICONS,
   ui: UI_ICONS,
 };
