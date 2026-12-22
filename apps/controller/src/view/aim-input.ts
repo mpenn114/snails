@@ -15,14 +15,17 @@ export function resolveAim(
 /**
  * Aim-hint input for the local player's snail from the selected weapon's own data (launch
  * spec, motion, melee reach), so drills, melee and missiles preview like they fly. Null when
- * the weapon is unknown or not an attack that has a trajectory (utilities).
+ * the weapon is unknown or has no trajectory to preview (the rope).
  */
 export function aimHintInput(
   snailId: string,
   weapon: Pick<WeaponDefinition, 'launch' | 'motion' | 'melee' | 'category'> | undefined,
   aim: { angle: number; power: number },
 ): AimHintInput | null {
-  if (!weapon || weapon.category === 'utility') return null;
+  if (!weapon) return null;
+  // A rope (one fixed speed) has no arc to preview; thrown utilities do.
+  const { minSpeed, maxSpeed } = weapon.launch;
+  if (weapon.category === 'utility' && maxSpeed <= minSpeed) return null;
   return {
     snailId,
     launch: weapon.launch,

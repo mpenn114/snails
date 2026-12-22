@@ -1,6 +1,6 @@
 import { iconSvg } from '@snails/render';
 import { weaponInfo } from './weapon-info';
-import { WEAPON_TABS, weaponBlurb, weaponStats, weaponTab } from './weapon-stats';
+import { WEAPON_TABS, weaponStats, weaponTab } from './weapon-stats';
 import type { WeaponTab } from './weapon-stats';
 import type { WeaponLike, WeaponTile } from './weapon-list';
 
@@ -33,25 +33,17 @@ export function wireSheet(sheet: HTMLElement): void {
   });
 }
 
-const BARS = [
-  ['Damage', '#ff6a55', 45],
-  ['Blast', '#ffc53d', 4],
-  ['Wind', '#9ae4ee', 1],
-] as const;
+const bar = (name: string, value: number, max: number, colour: string, label: string): string =>
+  `<span>${name}</span><i><b style="width:${Math.min(100, Math.round((value / max) * 100))}%;background:${colour}"></b></i><em>${label}</em>`;
 
+/** Stat bars; damage and area are left out for weapons that have none. */
 function bars(w: WeaponLike): string {
   const s = weaponStats(w);
-  const values = [s.damage, s.radius, s.wind];
-  const labels = [
-    s.hits > 1 && s.damage > 0 ? `${s.damage}×${s.hits}` : String(s.damage),
-    `${s.radius}m`,
-    s.wind === 0 ? 'none' : s.wind < 0.5 ? 'low' : s.wind < 0.8 ? 'mid' : 'high',
-  ];
-  const rows = BARS.map(([name, colour, max], i) => {
-    const pct = Math.min(100, Math.round(((values[i] ?? 0) / max) * 100));
-    return `<span>${name}</span><i><b style="width:${pct}%;background:${colour}"></b></i><em>${labels[i]}</em>`;
-  });
-  return `<span class="ctl-bars">${rows.join('')}</span>`;
+  const times = s.perTurn ? '/turn' : s.hits > 1 ? `×${s.hits}` : '';
+  const wind = s.wind === 0 ? 'none' : s.wind < 0.5 ? 'low' : s.wind < 0.8 ? 'mid' : 'high';
+  const damage = s.damage > 0 ? bar('Damage', s.damage, 45, '#ff6a55', `${s.damage}${times}`) : '';
+  const area = s.radius > 0 ? bar('Area', s.radius, 5, '#ffc53d', `${s.radius}m`) : '';
+  return `<span class="ctl-bars">${damage}${area}${bar('Wind', s.wind, 1, '#9ae4ee', wind)}</span>`;
 }
 
 function card(t: WeaponTile, w: WeaponLike, unlock: string): HTMLButtonElement {
@@ -69,7 +61,7 @@ function card(t: WeaponTile, w: WeaponLike, unlock: string): HTMLButtonElement {
   };
   set('.ctl-ammo', t.block === 'locked' ? '—' : t.ammoLabel);
   set('.ctl-name', t.name);
-  set('.ctl-blurb', weaponBlurb(t.id));
+  set('.ctl-blurb', w.description ?? '');
   if (t.block === 'locked') {
     const note = document.createElement('span');
     note.className = 'ctl-unlock';
