@@ -8,7 +8,6 @@ import {
   type MotionSpec,
   type WeaponLaunchSpec,
   getAim,
-  isWeaponLocked,
   weaponAvailability,
 } from '@snails/core';
 import {
@@ -21,7 +20,7 @@ import {
   type MatchSettingsInput,
   type Snapshot,
   type TerrainParams,
-  type WirePhase,
+  type TrialRef,
 } from '@snails/protocol';
 import type { CpuPlayer } from '@snails/ai';
 import { CpuDriver } from './cpu-driver.js';
@@ -39,22 +38,16 @@ import {
 import { turnFacts } from './social.js';
 import type { TurnFacts } from './social.js';
 
+import type { TrialScript } from './trial-run.js';
 import { loadServerContent } from './server-content.js';
-import {
-  wireCrates,
-  wireHill,
-  wireObjects,
-  wireScheduled,
-  nextSnail,
-  wireSnails,
-} from './wire-views.js';
-import { researchFields } from './privacy.js';
+import { wireInventory, wireSnapshot } from './wire-views.js';
+import { hatFields, type HatChoice, type RosterTeam } from './team-hats.js';
 import { mayCommandTurn, researchTeamFor, pickActivePlayer } from './rotation.js';
 
 export type { GameIntent, IntentResult } from './intent.js';
 
 /** One team of a session and the players controlling it. */
-export interface SessionTeam {
+export interface SessionTeam extends HatChoice {
   id: string;
   name: string;
   colour: string;
@@ -105,6 +98,8 @@ export interface GameSessionOptions extends SessionCallbacks {
   cpuPlayers?: ReadonlyMap<string, CpuPlayer>;
   /** Think time before a CPU's first command of a turn in ms (default 1000; 0 in tests). */
   cpuThinkMs?: number;
+  /** A solo trial: it builds the match, watches every step and decides when play is over. */
+  trial?: TrialScript;
 }
 
 /** Shape of the protocol `matchStarted` message. */
@@ -113,7 +108,8 @@ export interface MatchStartedPayload {
   seed: number;
   terrain: TerrainParams;
   settings: MatchSettings;
-  teams: { id: string; name: string; colour: string; snails: { id: string; name: string }[] }[];
+  teams: RosterTeam[];
+  trial?: TrialRef;
 }
 
 const FRAME_MS = 16;
@@ -161,28 +157,30 @@ export class GameSession {
     const ungated = defs.filter((w) => w.requiresTech === undefined);
     const plain = ungated.find((w) => w.ammo === 'infinite' && w.category === 'projectile');
     const defaultWeapon = (plain ?? ungated[0] ?? defs[0])?.id ?? '';
-    this.defaultWeapon = defaultWeapon;
+    this.defaultWeapon = opts.trial?.weaponId ?? defaultWeapon;
     for (const t of opts.teams) {
       this.teamPlayers.set(t.id, [...t.playerIds]);
-      this.control.set(t.id, { direction: 0, turn: 0, weaponId: defaultWeapon });
+      this.control.set(t.id, { direction: 0, turn: 0, weaponId: this.defaultWeapon });
     }
-    this.match = createMatch({
-      seed: this.settings.seed,
-      terrain: this.terrainParams,
-      settings: this.settings,
-      winds: content.winds.list(),
-      weapons: defs,
-      statuses: content.statuses.list(),
-      areas: content.areas.list(),
-      crates: content.crates.list(),
-      technologies: content.technologies.list(),
-      teams: opts.teams.map((t, ti) => ({
-        id: t.id,
-        name: t.name,
-        colour: t.colour,
-        snailNames: snailNamesFor(t, ti, this.settings.snailsPerTeam),
-      })),
-    });
+    this.match =
+      opts.trial?.create(content) ??
+      createMatch({
+        seed: this.settings.seed,
+        terrain: this.terrainParams,
+        settings: this.settings,
+        winds: content.winds.list(),
+        weapons: defs,
+        statuses: content.statuses.list(),
+        areas: content.areas.list(),
+        crates: content.crates.list(),
+        technologies: content.technologies.list(),
+        teams: opts.teams.map((t, ti) => ({
+          id: t.id,
+          name: t.name,
+          colour: t.colour,
+          snailNames: snailNamesFor(t, ti, this.settings.snailsPerTeam),
+        })),
+      });
     if (opts.cpuPlayers && opts.cpuPlayers.size > 0)
       this.cpu = new CpuDriver(this.match, {
         players: opts.cpuPlayers,
@@ -197,10 +195,12 @@ export class GameSession {
       seed: this.settings.seed,
       terrain: this.terrainParams,
       settings: this.settings,
+      ...this.opts.trial?.matchFields(),
       teams: this.match.sim.state.teams.map((t) => ({
         id: t.id,
         name: t.name,
         colour: t.colour,
+        ...hatFields(this.opts.teams, t.id),
         snails: t.snails.map((s) => ({ id: s.id, name: s.name })),
       })),
     };
@@ -208,19 +208,7 @@ export class GameSession {
 
   /** Every team's weapon stock and tech locks (the `inventory` wire message). */
   inventoryMessage(): Inventory {
-    const weapons = this.match.weapons.list();
-    return {
-      type: 'inventory',
-      teams: this.match.sim.state.teams.map((t) => ({
-        teamId: t.id,
-        stock: { ...t.inventory },
-        locked: Object.fromEntries(
-          weapons.flatMap((w) =>
-            w.requiresTech !== undefined && isWeaponLocked(t, w) ? [[w.id, w.requiresTech]] : [],
-          ),
-        ),
-      })),
-    };
+    return wireInventory(this.match.sim.state, this.match.weapons.list());
   }
 
   /** Current simulation tick. */
@@ -433,6 +421,8 @@ export class GameSession {
     this.cpu?.step();
     const events = sim.step(FIXED_DT);
     this.opts.onEvents?.(encodeEventBatch(sim.state.tick, events));
+    this.opts.trial?.step(this.match, events);
+    this.ended ||= this.opts.trial?.over === true;
     this.handleEvents(events);
     if (sim.state.tick % this.snapshotEvery === 0) this.opts.onSnapshot?.(this.snapshot());
     this.emitTimer();
@@ -441,7 +431,7 @@ export class GameSession {
   private handleEvents(events: SimEvent[]): void {
     for (const e of events) {
       if (e.type === 'turnStarted') this.notifyTurnStart();
-      else if (e.type === 'matchEnded' && !this.ended) {
+      else if (e.type === 'matchEnded' && !this.ended && !this.opts.trial) {
         this.ended = true;
         this.opts.onMatchEnd?.(e.winnerTeamId ?? null);
       }
@@ -458,49 +448,6 @@ export class GameSession {
   }
 
   private decoded(): DecodedSnapshot {
-    const s = this.match.sim.state;
-    return {
-      tick: s.tick,
-      wind: { ...s.wind },
-      ...(s.nextWind ? { nextWind: { ...s.nextWind } } : {}),
-      turn: {
-        activeTeamId: s.turn.activeTeamId,
-        activeSnailId: s.turn.activeSnailId,
-        phase: s.turn.phase as WirePhase,
-        timeRemaining: s.turn.timeRemaining,
-        turnNumber: s.turn.turnNumber,
-      },
-      ...nextSnail(s),
-      snails: wireSnails(s),
-      ...researchFields(s, this.match.content.technologies),
-      projectiles: s.projectiles.map((p) => ({
-        id: p.id,
-        weaponId: p.weaponId,
-        position: p.position,
-        velocity: p.velocity,
-      })),
-      statuses: s.teams.flatMap((t) =>
-        t.snails.flatMap((n) =>
-          (n.statuses ?? []).map((st) => ({
-            snailId: n.id,
-            statusId: st.id,
-            turnsLeft: st.turnsLeft,
-            magnitude: st.magnitude,
-          })),
-        ),
-      ),
-      areas: s.areas.map((a) => ({
-        id: a.id,
-        kind: a.kind,
-        position: a.position,
-        radius: a.radius,
-        turnsLeft: a.turnsLeft,
-      })),
-      scheduled: wireScheduled(s.scheduled),
-      crates: wireCrates(s.crates),
-      objects: wireObjects(s.objects),
-      waterLevel: s.terrain.waterLevel,
-      ...wireHill(s),
-    };
+    return wireSnapshot(this.match);
   }
 }

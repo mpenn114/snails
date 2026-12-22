@@ -82,7 +82,7 @@ export const MOODS: Readonly<Record<MoodName, Mood>> = {
     cloudShade: 0xc3b4e8,
     silhouette: 0x3c7088,
     waterShallow: 0x5cdcd2,
-    waterDeep: 0x2267b0,
+    waterDeep: 0x255f8c,
   },
   golden: {
     ...NOON,
@@ -104,7 +104,7 @@ export const MOODS: Readonly<Record<MoodName, Mood>> = {
     cloudShade: 0xb487cc,
     silhouette: 0x8a5478,
     waterShallow: 0x4cc8c0,
-    waterDeep: 0x2a4c98,
+    waterDeep: 0x29497c,
   },
   dusk: {
     ...NOON,
@@ -132,6 +132,27 @@ export const MOODS: Readonly<Record<MoodName, Mood>> = {
     fireflies: true,
   },
 };
+
+/** Per-mood lift for phones: no bloom, small screen, often outdoors in daylight. */
+const PHONE_LIFT: Partial<Record<MoodName, { light: number; shadow: number; water: number }>> = {
+  golden: { light: 1.4, shadow: 0.55, water: 0x2f6c9c },
+  dusk: { light: 1.85, shadow: 0.35, water: 0x3565b0 },
+};
+
+/** The mood as lit on the phone tier: dim times of day are brightened so they stay readable. */
+export function phoneMood(mood: Mood): Mood {
+  const lift = PHONE_LIFT[mood.name];
+  if (!lift) return mood;
+  return {
+    ...mood,
+    sunIntensity: mood.sunIntensity * lift.light,
+    hemiIntensity: mood.hemiIntensity * lift.light,
+    fillIntensity: mood.fillIntensity * lift.light,
+    shadowIntensity: Math.min(mood.shadowIntensity, lift.shadow),
+    waterDeep: lift.water,
+    sunElevationDeg: Math.max(mood.sunElevationDeg, 32),
+  };
+}
 
 /** Share of matches per mood (noon and morning dominate). */
 const WEIGHTS: readonly (readonly [MoodName, number])[] = [

@@ -24,8 +24,15 @@ describe('tutorial steps', () => {
     expect(tutorialNext(s).index).toBe(-1);
   });
   it('skip ends it', () => expect(tutorialActive(tutorialSkip())).toBe(false));
-  it('covers the five controls', () =>
-    expect(TUTORIAL_STEPS.map((s) => s.id)).toEqual(['move', 'aim', 'power', 'weapon', 'fire']));
+  it('covers every control', () =>
+    expect(TUTORIAL_STEPS.map((s) => s.id)).toEqual([
+      'move',
+      'aim',
+      'power',
+      'weapon',
+      'fire',
+      'wait',
+    ]));
 });
 
 describe('seen flag', () => {

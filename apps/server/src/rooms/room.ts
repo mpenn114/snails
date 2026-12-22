@@ -1,3 +1,5 @@
+import { resolveTrial } from '../game/trial-run.js';
+import type { TrialDefinition } from '@snails/core';
 import {
   MAX_SNAIL_NAMES,
   MatchSettings,
@@ -37,12 +39,17 @@ export type LobbyAction =
   | { type: 'toggleTeam'; teamId: string }
   | { type: 'setColour'; colour: string }
   | { type: 'setTeamName'; name: string }
+  | { type: 'setHat'; hat: string | null }
   | { type: 'setSnailNames'; names: string[] }
   | { type: 'setReady'; ready: boolean }
   | { type: 'setSettings'; settings: MatchSettingsInput }
   | { type: 'addCpu'; difficulty: CpuDifficulty; personality: CpuPersonality }
   | { type: 'removeCpu'; teamId: string }
-  | { type: 'startMatch'; settings: MatchSettingsInput };
+  | { type: 'startMatch'; settings: MatchSettingsInput }
+  | { type: 'rematch'; newMap: boolean }
+  | { type: 'toLobby' }
+  | { type: 'leaveRoom' }
+  | { type: 'startTrial'; trialId: string };
 
 /** One connected participant, stored by session token. */
 export interface Member {
@@ -58,6 +65,8 @@ export interface Member {
   colour: string | null;
   /** Team name (cleaned, at most 16 characters); the first team of a phone uses it as is. */
   teamName?: string;
+  /** Chosen team hat; undefined means a mix. */
+  hat?: string;
   /** Snail names in order (always {@link MAX_SNAIL_NAMES} entries; a match uses the first N). */
   snailNames?: string[];
   ready: boolean;
@@ -70,6 +79,13 @@ export interface Member {
 
 /** Called when the host starts a match, with validated settings and the roster. */
 export type MatchStartHook = (settings: MatchSettings, members: readonly Member[]) => void;
+
+/** Called when the host starts a solo trial. */
+export type TrialStartHook = (
+  def: TrialDefinition,
+  settings: MatchSettings,
+  members: readonly Member[],
+) => void;
 
 /** A running match attached to a room (implemented by the match runner). */
 export interface ActiveMatch {
@@ -106,6 +122,10 @@ export class Room {
   phase: 'lobby' | 'playing' = 'lobby';
   /** Plug-in point for the game session; no-op by default. */
   onMatchStart: MatchStartHook = () => {};
+  /** Like {@link onMatchStart}, for a solo trial. */
+  onTrialStart: TrialStartHook = () => {};
+  /** The solo trial being played, or null in the lobby and in versus matches. */
+  private trial: TrialDefinition | null = null;
   /** Called whenever the lobby settings change (host edit or match start); used to remember them. */
   onSettingsChange: (settings: MatchSettings) => void = () => {};
   /** The running match while `phase === 'playing'`. */
@@ -180,6 +200,7 @@ export class Room {
       teamIds: [...m.teamIds],
       colour: m.colour,
       ...(m.teamName ? { teamName: m.teamName } : {}),
+      ...(m.hat ? { hat: m.hat } : {}),
       ...(m.snailNames ? { snailNames: [...m.snailNames] } : {}),
       ready: m.ready,
       connected: m.connected,
@@ -207,15 +228,84 @@ export class Room {
     this.match = null;
     this.onMatchEnd?.();
     this.phase = 'lobby';
+    this.trial = null;
     for (const m of this.members.values()) m.ready = false;
     this.broadcastLobby();
   }
 
   /** Applies a lobby action from `member`; errors go back to that member only. */
   handleLobbyAction(member: Member, action: LobbyAction): void {
+    if (action.type === 'leaveRoom') return this.remove(member.token);
+    if (action.type === 'startTrial') {
+      const failed = this.startTrial(member, action.trialId);
+      if (failed) member.send({ type: 'error', code: failed[0], message: failed[1] });
+      return;
+    }
+    if (action.type === 'rematch' || action.type === 'toLobby') {
+      const failed = this.afterMatch(member, action);
+      if (failed) member.send({ type: 'error', code: failed[0], message: failed[1] });
+      return;
+    }
     const err = this.apply(member, action);
     if (err) member.send({ type: 'error', code: err[0], message: err[1] });
     else this.broadcastLobby();
+  }
+
+  /**
+   * Rematch and back-to-lobby: allowed for the host phone and for the TV (a display), so a
+   * one-tap rematch works on the big screen. Broadcasts on success.
+   */
+  private afterMatch(
+    member: Member,
+    action: { type: 'rematch'; newMap: boolean } | { type: 'toLobby' },
+  ): Failure {
+    if (member.role !== 'display' && member.id !== this.hostId)
+      return ['not_host', 'Only the host can do that'];
+    if (this.phase !== 'playing') return ['bad_message', 'No match to leave'];
+    if (action.type === 'toLobby') {
+      this.endMatch();
+      return undefined;
+    }
+    if (this.trial) return this.runTrial(this.trial);
+    this.match?.stop();
+    this.match = null;
+    this.onMatchEnd?.();
+    if (action.newMap) this.settings = { ...this.settings, seed: this.freshSeed() };
+    this.onSettingsChange(this.settings);
+    this.broadcastLobby();
+    this.onMatchStart(this.settings, [...this.members.values()]);
+    return undefined;
+  }
+
+  /** The host starts a trial from the lobby, or swaps to another from a running one. */
+  private startTrial(member: Member, id: string): Failure {
+    if (member.id !== this.hostId) return ['not_host', 'Only the host can start'];
+    if (this.phase === 'playing' && !this.trial)
+      return ['match_in_progress', 'Match already started'];
+    const def = resolveTrial(id);
+    if (!def) return ['bad_message', 'No such trial'];
+    this.runTrial(def);
+    return undefined;
+  }
+
+  private runTrial(def: TrialDefinition): undefined {
+    this.match?.stop();
+    this.trial = def;
+    this.phase = 'playing';
+    this.broadcastLobby();
+    const settings = MatchSettings.parse({
+      ...this.settings,
+      turnTimeSeconds: 60,
+      research: 'off',
+      crates: 'off',
+      controlMode: 'perPlayer',
+      demo: false,
+    });
+    this.onTrialStart(def, settings, [...this.members.values()]);
+  }
+
+  private freshSeed(): number {
+    return Math.floor(this.random() * 0x100000000) >>> 0;
   }
 
   private apply(member: Member, action: LobbyAction): Failure {
@@ -223,6 +313,11 @@ export class Room {
     if (action.type === 'startMatch') return this.start(member, action.settings);
     if (this.phase !== 'lobby') return ['not_in_lobby', 'Match already started'];
     switch (action.type) {
+      case 'rematch':
+      case 'toLobby':
+      case 'leaveRoom':
+      case 'startTrial':
+        return undefined;
       case 'setTeam':
         member.teamIds = [action.teamId];
         member.teamId = action.teamId;
@@ -238,6 +333,10 @@ export class Room {
         return this.setColour(member, action.colour);
       case 'setTeamName':
         member.teamName = nameOr(action.name, this.defaultTeamName());
+        return undefined;
+      case 'setHat':
+        if (action.hat) member.hat = action.hat;
+        else delete member.hat;
         return undefined;
       case 'setSnailNames':
         this.setSnailNames(member, action.names);
@@ -351,6 +450,7 @@ export class Room {
     if (blocked) return ['not_ready', blocked];
     this.settings = parsed.data;
     this.onSettingsChange(parsed.data);
+    this.trial = null;
     this.phase = 'playing';
     this.broadcastLobby();
     this.onMatchStart(parsed.data, [...this.members.values()]);

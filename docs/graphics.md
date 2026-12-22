@@ -129,11 +129,12 @@ When `PropLayer` gets a `garden` map style, the greenery is code-built and the m
 - Explosion = flash light (short-lived PointLight pooled, max 2) + fireball sprites + sparks + smoke + debris meshes + shockwave ring + camera shake scaled by yield/distance.
 - Event-driven: each core event type maps to a VFX recipe registered by content (weapon definition's `vfx` id), keeping visuals data-driven ([extensibility.md](extensibility.md)).
 - Trails: projectile ribbon trails, fading by age.
-- As built (`packages/render/src/effects/`): `ExplosionEffects` emits a bloom-fed white flash ball and pooled point light (cap = tier `maxDynamicLights`), a **fire** layer drawn over the smoke (normal blending, since additive washes out against the pale flash; colour ramp white-hot, weapon tint, ember red via `fireColour`), grey smoke, tumbling terrain-coloured debris chunks, additive sparks and a horizontal **shockwave ring** (`ringRadius` = 1.7 x blast radius). All counts come from `blastCounts`/`fireCount` times the tier `particleScale` and are pooled. The terrain **scorch** is the existing `ScorchRing` uniform array (fed from `MatchRenderer.handleEvents`), not new geometry. **Camera shake** (`camera-shake.ts`) is trauma based: `CameraShake.traumaFor(radius, distance)` falls off with distance and grows with blast size; `CameraRig` owns it, applies a sum-of-sines offset plus a hair of roll after the smoothed pose, and `shakeScale` (0 under reduced motion, from `motionConfig`) disables it entirely.
+- As built (`packages/render/src/effects/`): `ExplosionEffects` runs one recipe per blast (`burst-recipes*.ts`, chosen by the weapon's `WeaponVfx.style`: fire, salt/frost, slime/acid, water, spore, beetle, drill, paper, leaf, nut, egg, pepper, magic). The parts are a star-shaped flash with a pooled point light (cap = tier `maxDynamicLights`, always in the light set at zero intensity so no program recompiles), `CloudPuffs` (noise-eroded billboards, depth-sorted, one draw call, shaded as fire or toon smoke), `SparkStreaks` (sparks, droplets, embers), `DebrisKit` (instanced clods, crystals, goo, splats, beetles, paper; idle pools are hidden) and `GroundWave` (a dust shockwave draped on the terrain). Counts scale with the tier `particleScale`. The terrain **scorch** is the `ScorchRing` uniform array and **camera shake** (`camera-shake.ts`) is trauma based, off under reduced motion.
 - **Camera director and game feel** (`packages/render/src/camera/`): in follow mode `Director` picks the shot from snapshots and events (round establishing shot, turn intro, over-the-shell follow, aim, projectile chase that never crosses the line of fire, impact hold, victim reaction, drowning, crate drop, sudden death, victory); `CameraRig` smooths, cuts and keeps it out of rock. `Cinema` adds render-clock-only feel: `TimeWarp` hit-stop (60 ms, 110 ms on kills) and slow motion, a FOV punch, and on the TV an instant replay (kills, drownings, long shots, multi-hits; at most once a turn; Space skips) that replays recorded snapshots and events at 0.4x over ground rewound by `TerrainRewind`. Any new shot or manual camera input ends a replay. Reduced motion turns off hit-stop, punch, slow motion, shake and swoops.
-- Projectiles: the shell has a dark back-face outline (clear silhouette on sky or grass), a warm additive halo sprite, a short additive **ember** trail on top of the smoke wisps, and a small point light on the first up to `min(2, maxDynamicLights)` shells (the phone has none; intensity is zeroed rather than toggled so the shader never recompiles).
-- Punch pass: the flash ball is additive, HDR (`FLASH_GAIN` 4.5, lives `FLASH_LIFE` 0.14 s), the shockwave ring is thin (0.9..1), additive and HDR (`RING_GAIN` 2.6, 0.38 s, fast ease-out), fire is HDR white-hot to saturated tint to dark ember, smoke is dim charcoal so the fire separates from it, and sparks are HDR with additive line streaks (`SparkPool.streaks`, no per-frame allocation). The shell is a 320-triangle egg-shaped icosphere (`buildPebbleGeometry`) with a faint emissive core.
-- Capture: `display-crater-flash` (`&fx=3`) and `display-crater-smoke` (`&fx=30`) show the flash and smoke moments; `display-crater` renders `&fx=N` frames (default 8, about 0.13 s) after the blast so the flash, fire and shockwave are visible in the still.
+- Projectiles: dark back-face outline, a halo and ribbon trail (`ribbon-trail.ts`) in the weapon's colour, smoke wisps, and a small point light on the first `min(2, maxDynamicLights)` shells. Water entry (`splash-effects.ts`) shows a jet, crown, droplets and foam rings (`water-ring.ts`).
+- Warm-up (`prewarm.ts`): drawing is held from match start until the scene is built (at most 6 s) and every program, including stand-ins for lazily created layers, is linked with `compileAsync` against the render target frames really use (15 s cap).
+- Capture: `node e2e/vfx-sheet.mjs` writes time-sequence sheets per recipe and size; `display-crater-flash` (`&fx=3`) and `display-crater-smoke` (`&fx=30`) show single moments.
+- Phones have no bloom and are often used outdoors, so the `mobile` tier lights golden hour and dusk brighter and with a higher sun (`phoneMood` in `environment/mood.ts`).
 - Visual RNG is independent of the sim RNG.
 
 ## Camera system
@@ -188,16 +189,18 @@ Measured after the low poly restyle with `pnpm build && NODE_PATH=$(npm root -g)
 
 | View | Draw calls (budget) | Triangles (budget) | Textures | Programs | Geometries |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Harness High | 538 (800) | 1.41 M (1.5 M) | 63 | 84 | 267 |
-| Harness Medium | 464 (700) | 992k (1.0 M) | 38 | 72 | 261 |
-| Harness Low | 482 (600) | 792k (800k) | 30 | 50 | 263 |
-| Harness Mobile (390x844) | 139 (250) | 175k (250k) | 28 | 29 | 256 |
-| Phone view (Mobile tier, live match) | 107 (250) | 148k (250k) | 18 | 25 | 89 |
+| Harness High | 504 (800) | 1.37 M (1.5 M) | 61 | 63 | 258 |
+| Harness Medium | 470 (700) | 937k (1.0 M) | 34 | 54 | 257 |
+| Harness Low | 499 (600) | 735k (800k) | 27 | 52 | 261 |
+| Harness Mobile (390x844) | 169 (250) | 198k (250k) | 33 | 46 | 255 |
+| Phone view (Mobile tier, live match) | 94 (250) | 140k (250k) | 18 | 47 | 122 |
+
+Programs include the warm-up set linked at match start, so more are live up front than are drawn in one frame.
 
 Notes:
 
 - Budgets are ceilings, and tiers must be monotonic (a lower tier never costs more than the one above). High uses the targets above (< 800 calls, < 1.5 M triangles); the others are derived.
-- Terrain chunks dominate triangles (roughly 400k to 700k on the three desktop tiers). Snails use LOD0 (up to 12000 triangles) on High only and LOD1 (under 3000) on every other tier, hats included. Draw calls, triangles and textures are within budget on every tier. High and Medium are over the 64-program budget (84 and 72); Mobile is well within every budget.
+- Terrain chunks dominate triangles (roughly 400k to 700k on the three desktop tiers). Snails use LOD0 (up to 12000 triangles) on High only and LOD1 (under 3000) on every other tier, hats included. Draw calls, triangles and textures are within budget on every tier. Every view is within the 64-program budget, High narrowly (63).
 - Textures and programs on High include the post-processing chain's render targets and shaders; programs compile once at load.
 - Per-object triangle budgets are in `TRIANGLE_BUDGETS` (`style/palette.ts`) and are covered by unit tests.
 - Prop count was trialled as a lever (low 170 to 110, medium 300 to 260): it changed draw calls by under 2%, so it was not trimmed. No tier exceeded its budget, so no trims were made to `quality.ts`.

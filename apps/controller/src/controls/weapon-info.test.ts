@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { techInfo, weaponInfo } from './weapon-info';
-import { needsCharge } from './weapon-list';
+import { needsCharge } from '@snails/protocol';
 
 describe('weaponInfo', () => {
   it('reports damage, ammo and tech requirement', () => {

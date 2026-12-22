@@ -1,3 +1,5 @@
+import { TrialRun } from './trial-run.js';
+import type { TrialDefinition } from '@snails/core';
 import {
   isTerrainEvent,
   type MatchSettings,
@@ -8,6 +10,7 @@ import type { IntentMessage, SocialMessage } from '../net/connection.js';
 import { sanitiseName } from '@snails/protocol';
 import { createCpuPlayer, type CpuPlayer } from '@snails/ai';
 import type { CpuTeam } from '../rooms/cpu-teams.js';
+import { CPU_HATS } from '../rooms/cpu-teams.js';
 import type { ActiveMatch, Member, Room } from '../rooms/room.js';
 import { GameSession, type SessionClock, type SessionTeam } from './game-session.js';
 import { clamp, HALF_PI } from './intent.js';
@@ -33,8 +36,10 @@ export interface MatchRunnerOptions {
   absentTurnGraceMs?: number;
   /** Think time before a CPU's first command each turn in ms. Default 1000; tests use 0. */
   cpuThinkMs?: number;
-  /** How long the final state stays up (winner screen) before the room returns to the lobby. Default 8000. */
+  /** How long the final state stays up (winner screen) before the room returns to the lobby. Default 30000 (rematch buttons end it sooner). */
   endHoldMs?: number;
+  /** Play this solo trial instead of a versus match. */
+  trial?: TrialDefinition;
 }
 
 /**
@@ -77,6 +82,7 @@ export function buildTeams(
           name: own ? label : sanitiseName(`${label} ${teamId}`),
           colour,
           playerIds: [],
+          ...(own && m.hat ? { hat: m.hat } : {}),
           ...(own && m.snailNames && m.snailNames.length > 0
             ? { snailNames: [...m.snailNames] }
             : {}),
@@ -87,7 +93,13 @@ export function buildTeams(
     }
   }
   for (const c of cpus)
-    teams.set(c.id, { id: c.id, name: c.name, colour: c.colour, playerIds: [] });
+    teams.set(c.id, {
+      id: c.id,
+      name: c.name,
+      colour: c.colour,
+      hat: CPU_HATS[c.personality],
+      playerIds: [],
+    });
   return [...teams.values()];
 }
 
@@ -144,6 +156,7 @@ export class MatchRunner implements ActiveMatch {
   private readonly teamPlayers = new Map<string, string[]>();
   private readonly now: () => number;
   private readonly fans: Social;
+  private readonly trial: TrialRun | null;
 
   constructor(
     private readonly room: Room,
@@ -157,12 +170,17 @@ export class MatchRunner implements ActiveMatch {
       (msg) => this.broadcast(msg),
       this.now,
     );
-    const cpus = room.cpuTeams;
-    const teams = buildTeams(members, cpus);
+    const def = opts.trial;
+    this.trial = def ? new TrialRun(def, (s) => this.broadcast(s)) : null;
+    const cpus = def ? [] : room.cpuTeams;
+    const teams = this.trial
+      ? this.trial.teams(members.filter((m) => m.role === 'controller').map((m) => m.id))
+      : buildTeams(members, cpus);
     for (const t of teams) this.teamPlayers.set(t.id, t.playerIds);
     this.session = new GameSession({
       settings,
       teams,
+      ...(this.trial ? { trial: this.trial } : {}),
       ...(opts.clock ? { clock: opts.clock } : {}),
       cpuPlayers: buildCpuPlayers(teams, cpus, settings.seed),
       ...(opts.cpuThinkMs !== undefined ? { cpuThinkMs: opts.cpuThinkMs } : {}),
@@ -206,6 +224,7 @@ export class MatchRunner implements ActiveMatch {
       });
     member.send(filterMessage(this.session.snapshot(), viewerTeams(member)));
     member.send(this.session.inventoryMessage());
+    if (this.trial?.latest) member.send(this.trial.latest);
     const turn = this.session.currentTurn();
     if (!turn) return;
     member.send({ type: 'turnStart', ...turn.info });
@@ -283,7 +302,7 @@ export class MatchRunner implements ActiveMatch {
     this.endTimer = (this.opts.setTimeout ?? setTimeout)(() => {
       this.endTimer = null;
       this.room.endMatch();
-    }, this.opts.endHoldMs ?? 8000);
+    }, this.opts.endHoldMs ?? 30_000);
   }
 
   /** Stops the session and pending timers. */

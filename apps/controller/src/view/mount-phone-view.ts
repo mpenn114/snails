@@ -27,7 +27,7 @@ export function mountPhoneView(
     toggle.setAttribute('aria-pressed', String(on));
   };
   paint(false);
-  toggle.className = BTN_CLASS;
+  toggle.className = `${BTN_CLASS} shell-battery`;
   let on = false;
   const handle: PhoneViewHandle = attachPhoneView(client, container, undefined, aimStore, playerId);
   toggle.addEventListener('click', () => {
