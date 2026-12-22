@@ -1,4 +1,8 @@
-import { smoothstep } from './shared.js';
+import { smoothstep as smoothstepImport } from './shared.js';
+
+// Bound locally: test transforms turn every use of an import into a getter call, and these are
+// used once or more per cell.
+const smoothstep = smoothstepImport;
 
 /** A sea stack: a tall, irregular rock pillar standing in the water. Lengths in cells unless noted. */
 export interface Stack {
@@ -89,7 +93,41 @@ export function archDistance(a: Arch, cs: number, x: number, y: number, z: numbe
   return Math.max(d, -(yy + 1.6));
 }
 
-/** True when the cell lies close to a stack or the arch (for rock material). */
+/** Bit of a {@link reachMasks} entry saying the arch is within reach of the column. */
+export const ARCH_BIT = 1 << 30;
+
+/**
+ * Per column (row-major, z * nx + x), which features can come within `limit` metres of any of
+ * its `ny` cells: bit i for stack i, {@link ARCH_BIT} for the arch. Cleared bits are certain,
+ * so the cells of the column can skip those features.
+ */
+export function reachMasks(
+  stacks: readonly Stack[],
+  arch: Arch,
+  size: { nx: number; ny: number; nz: number; cellSize: number },
+  limit: number,
+): Int32Array {
+  const { nx, nz, cellSize: cs } = size;
+  const height = (size.ny - 1) * cs;
+  const out = new Int32Array(nx * nz);
+  const reach = arch.ring + arch.tube * 2 + 3;
+  for (let c = 0; c < out.length; c++) {
+    const x = c % nx;
+    const z = Math.floor(c / nx);
+    let mask = 0;
+    stacks.forEach((s, i) => {
+      const wide = s.r * 1.26 + limit / cs;
+      const near = (v: number, at: number, lean: number): boolean =>
+        v - at - Math.max(0, lean * height) < wide && at + Math.min(0, lean * height) - v < wide;
+      if (near(x, s.x, s.leanX) && near(z, s.z, s.leanZ)) mask |= 1 << i;
+    });
+    if (Math.abs(x * cs - arch.x) <= reach && Math.abs(z * cs - arch.z) <= reach) mask |= ARCH_BIT;
+    out[c] = mask;
+  }
+  return out;
+}
+
+/** True when the cell lies close to one of the column's features (for rock material). */
 export function nearRock(
   stacks: readonly Stack[],
   arch: Arch,
@@ -97,11 +135,16 @@ export function nearRock(
   x: number,
   y: number,
   z: number,
+  mask: number,
 ): boolean {
+  if (mask === 0) return false;
   const yy = y * cs;
-  for (const s of stacks) {
-    if (!stackBeyond(s, cs, x, y, z, 1.5) && stackDistance(s, cs, x, y, z) < 1.5) return true;
+  for (let i = 0; i < stacks.length; i++) {
+    const s = stacks[i] as Stack;
+    if ((mask & (1 << i)) === 0 || stackBeyond(s, cs, x, y, z, 1.5)) continue;
+    if (stackDistance(s, cs, x, y, z) < 1.5) return true;
   }
+  if ((mask & ARCH_BIT) === 0) return false;
   if (Math.abs(yy - arch.y0) > arch.ring + arch.tube * 1.23 + 1.2) return false;
   return archDistance(arch, cs, x, y, z) < 1.2;
 }
