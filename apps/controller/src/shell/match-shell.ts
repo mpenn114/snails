@@ -23,6 +23,7 @@ import { mountLobbyView } from '../ui/lobby-view';
 import { mountResearch } from '../research/mount-research';
 import { adoptA11yButtons } from '../ui/a11y-panel';
 import { mountPhoneView } from '../view/mount-phone-view';
+import { mountRematchBar } from '../ui/rematch-bar';
 import { SHELL_CSS, SLOT_ACTIONS, SLOT_LEFT, SLOT_RIGHT, SLOT_TOP, Z } from './layers';
 import { mountSettingsMenu } from './settings-menu';
 import type { LayerName } from './layers';
@@ -137,14 +138,14 @@ function mountSession(client: ControllerClient, screen: HTMLElement, playerId: s
     screenFacing: facing.screenFacing,
     onAimingChange: (a) => phone.handle.setAiming(a),
   });
-  const showLobby = (): ReturnType<typeof mountLobbyView> =>
-    mountLobbyView(screen, playerId, (m) => client.send(m));
+  const showLobby = () => mountLobbyView(screen, playerId, (m) => client.send(m));
   const disposeSpectate = mountSpectate(modal, client, playerId, () => {
     lobby = showLobby();
   });
   const disposeFeedback = mountFeedback(banners, client, playerId);
   const releaseA11y = adoptA11yButtons(document, document.getElementById(SLOT_RIGHT));
   let lobby = showLobby();
+  const disposeRematch = mountRematchBar(modal, client, playerId);
   const pass = mountPassPhone(modal);
   const tutorial = mountTutorialHelp(modal);
   const disposeResearch = mountResearch(modal, client, playerId, technologies);
@@ -174,6 +175,7 @@ function mountSession(client: ControllerClient, screen: HTMLElement, playerId: s
   return () => {
     offs.forEach((off) => off());
     pass.destroy();
+    disposeRematch();
     tutorial.destroy();
     disposeResearch();
     disposeFeedback();

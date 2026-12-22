@@ -4,6 +4,8 @@
  * inline SVG; colours come from the `--snl-*` theme tokens.
  */
 
+import { LOGO_CSS, logoSvg } from './logo.js';
+
 /** Inline SVG logo mark: an orange spiral-shell snail. */
 export const LOGO_SVG =
   '<svg class="m-mark" viewBox="0 0 72 52" aria-hidden="true" focusable="false">' +
@@ -17,12 +19,12 @@ export const LOGO_SVG =
   '</svg>';
 
 /**
- * Logo block: mark plus the wordmark.
+ * Logo block: the lettered wordmark plus an optional tagline.
  * @param tagline optional line under the wordmark (plain text, escaped by the caller)
  */
 export function logoHtml(tagline = ''): string {
   const sub = tagline ? `<span class="m-tag">${tagline}</span>` : '';
-  return `<div class="m-logo">${LOGO_SVG}<span class="m-word">Snails</span>${sub}</div>`;
+  return `<div class="m-logo">${logoSvg()}${sub}</div>`;
 }
 
 /** The shared menu stylesheet. */
@@ -31,10 +33,10 @@ export function menuCss(): string {
 .m-bg{background:radial-gradient(120% 70% at 12% -10%,rgba(134,176,74,.38),transparent 60%),radial-gradient(90% 60% at 100% 110%,rgba(42,127,158,.45),transparent 60%),linear-gradient(165deg,#3a2f52 0%,#2b2438 45%,#1e3a30 100%);color:var(--snl-paper);font-family:var(--snl-font)}
 .m-bg::after{content:"";position:fixed;left:0;right:0;bottom:0;height:16px;pointer-events:none;z-index:0;
   background:radial-gradient(circle at 12px 16px,var(--snl-grass) 11px,transparent 12px) 0 100%/24px 16px repeat-x,linear-gradient(var(--snl-grass-edge,#5c8a34),var(--snl-grass-edge,#5c8a34)) 0 100%/100% 5px no-repeat}
-.m-logo{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
+.m-logo{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.m-logo .snl-logo{width:min(330px,86vw)}
 .m-mark{width:84px;height:auto;filter:drop-shadow(0 4px 6px rgba(0,0,0,.35));animation:m-bob 3.6s ease-in-out infinite}
-.m-word{font-weight:900;font-size:clamp(2.4rem,9vw,3.6rem);line-height:1;letter-spacing:.02em;background:linear-gradient(180deg,#ffd27a,var(--snl-accent) 80%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 rgba(0,0,0,.35))}
-.m-tag{font-weight:700;font-size:var(--snl-text-s);opacity:.75;letter-spacing:.04em}
+.m-tag{font-weight:900;font-size:var(--snl-text-s);letter-spacing:.24em;text-transform:uppercase;text-shadow:0 2px 6px rgba(0,0,0,.6)}
 @keyframes m-bob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-4px) rotate(2deg)}}
 .m-card{background:linear-gradient(180deg,rgba(var(--snl-paper-rgb),.11),rgba(var(--snl-paper-rgb),.05));border:1.5px solid rgba(var(--snl-paper-rgb),.16);border-radius:18px;padding:14px 16px;box-shadow:0 6px 18px rgba(0,0,0,.28);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .m-card>h2,.m-card>legend,.m-h{margin:0 0 10px;padding:0;font-size:var(--snl-text-s);font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:var(--snl-foam);opacity:.85}
@@ -58,7 +60,7 @@ export function menuCss(): string {
 .m-badge.off{background:rgba(255,255,255,.08);opacity:.7}
 .m-badge.cpu{background:var(--snl-water)}
 @media (prefers-reduced-motion:reduce){.m-mark{animation:none}.m-btn{transition:none}}
-`;
+${LOGO_CSS}`;
 }
 
 /**

@@ -58,7 +58,16 @@ const INTENT_TYPES = new Set([
   'queueResearch',
   'cancelResearch',
 ]);
-const LOBBY_TYPES = new Set(['createRoom', 'setTeam', 'setColour', 'setReady', 'startMatch']);
+const LOBBY_TYPES = new Set([
+  'createRoom',
+  'setTeam',
+  'setColour',
+  'setHat',
+  'setReady',
+  'startMatch',
+  'rematch',
+  'toLobby',
+]);
 
 type Handler<T extends ServerMessage['type']> = (m: Extract<ServerMessage, { type: T }>) => void;
 

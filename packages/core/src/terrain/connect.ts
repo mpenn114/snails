@@ -1,8 +1,9 @@
-import { applyRamp, extractBox, type RampSpec } from './ramp.js';
+import { applyRamp, extractBox, rampBox, type RampSpec } from './ramp.js';
 import {
   analyzeReachability,
   columnNodes,
   nodeNear,
+  type KnownFloors,
   type ReachabilityMap,
 } from './reachability.js';
 import type { SdfGrid } from './sdf-grid.js';
@@ -49,13 +50,29 @@ interface Ctx {
   colOf: Int32Array;
 }
 
-function makeCtx(grid: SdfGrid, waterLevel: number): Ctx {
-  const map = analyzeReachability(grid, waterLevel);
+function makeCtx(grid: SdfGrid, waterLevel: number, known?: KnownFloors): Ctx {
+  const map = analyzeReachability(grid, waterLevel, {}, known);
   const colOf = new Int32Array(map.count);
   for (let c = 0; c < map.nx * map.nz; c++) {
     colOf.fill(c, map.colStart[c] as number, map.colStart[c + 1] as number);
   }
   return { grid, waterLevel, map, colOf };
+}
+
+/** The old floors, with the columns any of the new ramps can have changed flagged for rescan. */
+function floorsAfter(ctx: Ctx, cut: readonly RampSpec[]): KnownFloors {
+  const { map, grid } = ctx;
+  const dirty = new Uint8Array(map.nx * map.nz);
+  for (const ramp of cut) {
+    // One column of margin: a floor's slope test reads its neighbours.
+    const { x0, x1, z0, z1 } = rampBox(grid, ramp, 0, 0);
+    for (let z = Math.max(0, z0 - 1); z <= Math.min(map.nz - 1, z1 + 1); z++) {
+      for (let x = Math.max(0, x0 - 1); x <= Math.min(map.nx - 1, x1 + 1); x++) {
+        dirty[x + map.nx * z] = 1;
+      }
+    }
+  }
+  return { colStart: map.colStart, nodeY: map.nodeY, dirty };
 }
 
 /** Cost of a ramp between two nodes: run length needed for the rise (a longer run if steep). */
@@ -450,7 +467,7 @@ export function ensureReachable(grid: SdfGrid, waterLevel: number): ConnectStats
     }
     stats.ramps += cut.length;
     if (cut.length > 0 && round < MAX_ROUNDS) {
-      ctx = makeCtx(grid, waterLevel);
+      ctx = makeCtx(grid, waterLevel, floorsAfter(ctx, cut));
       continue;
     }
     if (!desperate && round < MAX_ROUNDS) {

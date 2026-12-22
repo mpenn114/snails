@@ -1,5 +1,12 @@
-import type { GameState, Snail } from '@snails/core';
-import type { CrateState, ObjectState, DecodedSnapshot, ScheduledState } from '@snails/protocol';
+import { isWeaponLocked, peekNextActive } from '@snails/core';
+import type { GameState, Snail, WeaponDefinition } from '@snails/core';
+import type {
+  CrateState,
+  DecodedSnapshot,
+  Inventory,
+  ObjectState,
+  ScheduledState,
+} from '@snails/protocol';
 
 /** Wire view of the telegraphed scheduled effects. */
 export function wireScheduled(list: GameState['scheduled']): ScheduledState[] {
@@ -68,4 +75,26 @@ export function wireSnails(s: GameState): DecodedSnapshot['snails'] {
       ...(n.hatchling ? { hatchling: true } : {}),
     })),
   );
+}
+
+/** The snapshot's "next up" snail, when there is one. */
+export function nextSnail(s: GameState): { nextSnailId?: string } {
+  const next = peekNextActive(s);
+  return next ? { nextSnailId: next.snailId } : {};
+}
+
+/** Every team's weapon stock and tech locks (the `inventory` wire message). */
+export function wireInventory(s: GameState, weapons: readonly WeaponDefinition[]): Inventory {
+  return {
+    type: 'inventory',
+    teams: s.teams.map((t) => ({
+      teamId: t.id,
+      stock: { ...t.inventory },
+      locked: Object.fromEntries(
+        weapons.flatMap((w) =>
+          w.requiresTech !== undefined && isWeaponLocked(t, w) ? [[w.id, w.requiresTech]] : [],
+        ),
+      ),
+    })),
+  };
 }

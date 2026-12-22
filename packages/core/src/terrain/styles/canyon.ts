@@ -109,7 +109,13 @@ function gorgeDistance(gorges: Pt[][], x: number, z: number): number {
   let best = Infinity;
   for (const g of gorges) {
     for (let i = 0; i + 1 < g.length; i++) {
-      best = Math.min(best, segmentDistance(g[i] as Pt, g[i + 1] as Pt, x, 0, z));
+      const a = g[i] as Pt;
+      const b = g[i + 1] as Pt;
+      // A segment whose bounding box is further off than the best so far cannot improve it.
+      const bx = Math.max(Math.min(a.x, b.x) - x, x - Math.max(a.x, b.x));
+      const bz = Math.max(Math.min(a.z, b.z) - z, z - Math.max(a.z, b.z));
+      if (bx > best || bz > best) continue;
+      best = Math.min(best, segmentDistance(a, b, x, 0, z));
     }
   }
   return best;
@@ -176,6 +182,33 @@ function wallHalf(col: Columns, i: number, yy: number): number {
   return hw + 0.9 * smooth((col.top[i] as number) - 1.8, col.top[i] as number, yy);
 }
 
+/**
+ * `wallHalf` of one column, remembered by quarter-metre step (`stamp` marks which entries are for
+ * this column): neighbouring cells ask for the same heights.
+ */
+const wall = {
+  col: null as Columns | null,
+  i: -1,
+  id: 0,
+  stamp: new Int32Array(256),
+  value: new Float64Array(256),
+};
+
+function wallHalfAt(col: Columns, i: number, yy: number): number {
+  const q = yy * 4 + 1;
+  if (!Number.isInteger(q) || q < 0 || q >= 256) return wallHalf(col, i, yy);
+  if (wall.col !== col || wall.i !== i) {
+    wall.col = col;
+    wall.i = i;
+    wall.id += 1;
+  }
+  if (wall.stamp[q] !== wall.id) {
+    wall.stamp[q] = wall.id;
+    wall.value[q] = wallHalf(col, i, yy);
+  }
+  return wall.value[q] as number;
+}
+
 /** Signed distance of the solid kept by a bridge (negative inside), along `b`. */
 function bridgeSolid(b: Bridge, cs: number, x: number, y: number, z: number): number {
   const dx = x * cs - b.x;
@@ -188,9 +221,18 @@ function bridgeSolid(b: Bridge, cs: number, x: number, y: number, z: number): nu
   return Math.max(Math.abs(along) - b.half, under - y * cs);
 }
 
+/** Last column's sediment wobble: cells of a column are asked for one after another. */
+const sediment = { noise: null as ValueNoise | null, key: NaN, wob: 0 };
+
 /** Layered sediment: alternating rock and clay bands that wobble gently with position. */
 function strata(noise: ValueNoise, cs: number, x: number, yy: number, z: number): number {
-  const wob = noise.fbm2(x * cs * 0.07 + 31, z * cs * 0.07 - 17, 2) * 1.6;
+  const key = z * 65536 + x;
+  if (sediment.noise !== noise || sediment.key !== key) {
+    sediment.noise = noise;
+    sediment.key = key;
+    sediment.wob = noise.fbm2(x * cs * 0.07 + 31, z * cs * 0.07 - 17, 2) * 1.6;
+  }
+  const wob = sediment.wob;
   const band = (((yy + wob) % BAND_PERIOD) + BAND_PERIOD) % BAND_PERIOD;
   return band < BAND_ROCK ? MATERIAL_ROCK : MATERIAL_CLAY;
 }
@@ -204,15 +246,20 @@ function gorgeCarve(
   x: number,
   y: number,
   z: number,
+  current: number,
 ): number {
   const d = col.gorge[i] as number;
   if (d > 12) return -1e3;
   const yy = y * cs;
-  const hw = wallHalf(col, i, yy);
-  const slope = (wallHalf(col, i, yy + 0.25) - wallHalf(col, i, yy - 0.25)) / 0.5;
-  const wall = (hw - d) / Math.sqrt(1 + slope * slope);
   const channel = 0.9 * (1 - smooth(0, 2.4, d));
-  let v = Math.min(wall, yy - ((col.floor[i] as number) - channel));
+  const floor = yy - ((col.floor[i] as number) - channel);
+  // The result never exceeds the floor term, nor zero outside the wall: skip the profile then.
+  if (floor <= current) return floor;
+  const hw = wallHalfAt(col, i, yy);
+  if (hw <= d && current >= 0) return current;
+  const slope = (wallHalfAt(col, i, yy + 0.25) - wallHalfAt(col, i, yy - 0.25)) / 0.5;
+  const wall = (hw - d) / Math.sqrt(1 + slope * slope);
+  let v = Math.min(wall, floor);
   for (const b of bridges) v = Math.min(v, bridgeSolid(b, cs, x, y, z));
   return v;
 }
@@ -241,7 +288,7 @@ export const canyonStyle: TerrainStyleImpl = {
         if (e > 3) return 1e3;
         return Math.max(e, yy - (col.top[i] as number));
       },
-      carve: (x, y, z) => gorgeCarve(col, bridges, cs, z * c.nx + x, x, y, z),
+      carve: (x, y, z, _h, v) => gorgeCarve(col, bridges, cs, z * c.nx + x, x, y, z, v),
       material: (x, y, z) => {
         const i = z * c.nx + x;
         const yy = y * cs;

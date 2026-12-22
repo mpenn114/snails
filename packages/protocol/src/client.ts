@@ -24,6 +24,14 @@ export const SetTeam = z.object({ type: z.literal('setTeam'), teamId: TeamId });
 /** Toggles membership of a team without leaving others (hot-seat: one phone, several teams). */
 export const ToggleTeam = z.object({ type: z.literal('toggleTeam'), teamId: TeamId });
 export const SetColour = z.object({ type: z.literal('setColour'), colour: Colour });
+/** Chooses the team's hat (cosmetic); null means "surprise me", a different one per snail. */
+export const SetHat = z.object({
+  type: z.literal('setHat'),
+  hat: z
+    .string()
+    .regex(/^[a-z]{1,24}$/)
+    .nullable(),
+});
 /** Renames the sender's team (cleaned and length-limited by the server; empty = a fresh default). */
 export const SetTeamName = z.object({ type: z.literal('setTeamName'), name: z.string().max(200) });
 /** Renames the sender's snails in order (cleaned by the server; empty entries get defaults). */
@@ -43,6 +51,16 @@ export const AddCpu = z.object({
 /** Host-only: removes a CPU team from the lobby. */
 export const RemoveCpu = z.object({ type: z.literal('removeCpu'), teamId: TeamId });
 export const StartMatch = z.object({ type: z.literal('startMatch'), settings: MatchSettings });
+
+/**
+ * After a match (or to abandon one): start again with the same settings. `newMap` picks a fresh
+ * seed. Sent by the host phone or the TV.
+ */
+export const Rematch = z.object({ type: z.literal('rematch'), newMap: z.boolean() });
+/** Ends the running match and returns everyone to the lobby (host phone or TV). */
+export const ToLobby = z.object({ type: z.literal('toLobby') });
+/** Leaves the room for good, freeing the team slot at once (no reconnect grace). */
+export const LeaveRoom = z.object({ type: z.literal('leaveRoom') });
 
 /**
  * Optional client sequence number on every intent (latency instrumentation, M3-30). When present the
@@ -106,6 +124,7 @@ export const ClientMessage = z.discriminatedUnion('type', [
   SetTeam,
   ToggleTeam,
   SetColour,
+  SetHat,
   SetTeamName,
   SetSnailNames,
   SetReady,
@@ -113,6 +132,9 @@ export const ClientMessage = z.discriminatedUnion('type', [
   AddCpu,
   RemoveCpu,
   StartMatch,
+  Rematch,
+  ToLobby,
+  LeaveRoom,
   Move,
   Jump,
   Backflip,

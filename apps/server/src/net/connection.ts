@@ -79,11 +79,15 @@ const LOBBY_TYPES = new Set([
   'setTeamName',
   'setSnailNames',
   'setColour',
+  'setHat',
   'setReady',
   'setSettings',
   'addCpu',
   'removeCpu',
   'startMatch',
+  'rematch',
+  'toLobby',
+  'leaveRoom',
 ]);
 const INTENT_TYPES = new Set([
   'move',

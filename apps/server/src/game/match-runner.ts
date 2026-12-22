@@ -8,6 +8,7 @@ import type { IntentMessage, SocialMessage } from '../net/connection.js';
 import { sanitiseName } from '@snails/protocol';
 import { createCpuPlayer, type CpuPlayer } from '@snails/ai';
 import type { CpuTeam } from '../rooms/cpu-teams.js';
+import { CPU_HATS } from '../rooms/cpu-teams.js';
 import type { ActiveMatch, Member, Room } from '../rooms/room.js';
 import { GameSession, type SessionClock, type SessionTeam } from './game-session.js';
 import { clamp, HALF_PI } from './intent.js';
@@ -33,7 +34,7 @@ export interface MatchRunnerOptions {
   absentTurnGraceMs?: number;
   /** Think time before a CPU's first command each turn in ms. Default 1000; tests use 0. */
   cpuThinkMs?: number;
-  /** How long the final state stays up (winner screen) before the room returns to the lobby. Default 8000. */
+  /** How long the final state stays up (winner screen) before the room returns to the lobby. Default 30000 (rematch buttons end it sooner). */
   endHoldMs?: number;
 }
 
@@ -77,6 +78,7 @@ export function buildTeams(
           name: own ? label : sanitiseName(`${label} ${teamId}`),
           colour,
           playerIds: [],
+          ...(own && m.hat ? { hat: m.hat } : {}),
           ...(own && m.snailNames && m.snailNames.length > 0
             ? { snailNames: [...m.snailNames] }
             : {}),
@@ -87,7 +89,13 @@ export function buildTeams(
     }
   }
   for (const c of cpus)
-    teams.set(c.id, { id: c.id, name: c.name, colour: c.colour, playerIds: [] });
+    teams.set(c.id, {
+      id: c.id,
+      name: c.name,
+      colour: c.colour,
+      hat: CPU_HATS[c.personality],
+      playerIds: [],
+    });
   return [...teams.values()];
 }
 
@@ -283,7 +291,7 @@ export class MatchRunner implements ActiveMatch {
     this.endTimer = (this.opts.setTimeout ?? setTimeout)(() => {
       this.endTimer = null;
       this.room.endMatch();
-    }, this.opts.endHoldMs ?? 8000);
+    }, this.opts.endHoldMs ?? 30_000);
   }
 
   /** Stops the session and pending timers. */

@@ -29,7 +29,7 @@ describe('CPU teams in the lobby', () => {
     room.handleLobbyAction(host, addCpu);
     const lobby = room.lobbyState();
     const cpus = lobby.type === 'lobbyState' ? lobby.players.filter((p) => p.cpu) : [];
-    expect(cpus.map((p) => p.name)).toEqual(['CPU Rookie', 'CPU Rookie 2']);
+    expect(cpus.map((p) => p.name)).toEqual(['Blaze (CPU)', 'Blaze 2 (CPU)']);
     expect(cpus.every((p) => p.ready && p.connected && p.teamId === p.id)).toBe(true);
     expect(new Set(cpus.map((p) => p.colour)).size).toBe(2);
     room.handleLobbyAction(guest, { type: 'removeCpu', teamId: 'cpu-1' });

@@ -1,5 +1,5 @@
 import type { ControllerClient } from '../net/client';
-import type { InventoryView } from './weapon-list';
+import type { InventoryView } from '@snails/protocol';
 
 /** Latest per-team inventory received from the server. */
 export interface InventoryTracker {

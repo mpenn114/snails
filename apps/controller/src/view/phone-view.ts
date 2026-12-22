@@ -1,5 +1,6 @@
 import {
   MatchRenderer,
+  teamHatLookup,
   WireSnapshotMapper,
   createCappedScheduler,
   createGameView,
@@ -170,6 +171,7 @@ export class PhoneView {
         initialMaxHealth: msg.settings.startingHealth,
       });
       r.init(buildTerrainInit(msg.seed, msg.terrain, msg.settings.demo));
+      r.snailLayer?.setHatOf(teamHatLookup(msg.teams));
       // Building the view applies the tier's own resolution; put the phone's back.
       this.scalePixelRatio(this.governor.settings.pixelRatioScale);
       this.startOverlay(r, msg.teams);
