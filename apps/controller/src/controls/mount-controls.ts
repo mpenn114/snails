@@ -23,6 +23,7 @@ import type { InventoryView, WeaponLike, WeaponTile } from '@snails/protocol';
 import { SHEET_CSS } from './sheet.css';
 import { SHEET_HTML, renderCards, wireSheet } from './weapon-sheet';
 import { createEndTurn } from './end-turn';
+import { buzz } from '../feedback/haptics';
 import { wireJumpButton } from './jump-button';
 import { trackRetreat } from './retreat';
 import type { Retreat } from './retreat';
@@ -113,7 +114,10 @@ function wireRetreat(
   const retreat = trackRetreat(client);
   retreat.onChange(() => {
     const on = retreat.active();
-    if (on) onOpen();
+    if (on) {
+      onOpen();
+      if (root.classList.contains('mine')) buzz('retreat');
+    }
     paintRetreat(root, sheet, on);
     paint();
   });

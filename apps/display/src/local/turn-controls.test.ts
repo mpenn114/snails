@@ -6,14 +6,25 @@ import { KEY_BINDINGS, stickActions } from './bindings';
 function setup(category = 'projectile') {
   const sent: ClientMessage[] = [];
   let now = 0;
+  let tick: (() => void) | null = null;
   const c = createTurnControls({
     send: (m) => sent.push(m),
     now: () => now,
-    every: () => () => {},
+    every: (fn) => {
+      tick = fn;
+      return () => (tick = null);
+    },
     weapon: () => ({ id: 'w', name: 'W', ammo: 'infinite', category }),
   });
   c.setActive(true);
-  return { c, sent, advance: (ms: number) => (now += ms) };
+  /** Moves the clock in 50 ms gauge refreshes, as a live page does. */
+  const advance = (ms: number): void => {
+    for (let left = ms; left > 0; left -= 50) {
+      now += Math.min(left, 50);
+      tick?.();
+    }
+  };
+  return { c, sent, advance };
 }
 
 describe('local turn controls', () => {
@@ -22,8 +33,10 @@ describe('local turn controls', () => {
     c.press('fire');
     advance(900);
     c.release('fire');
-    expect(sent.map((m) => m.type)).toEqual(['aim', 'fire']);
-    expect(sent[0]).toMatchObject({ power: 0.5 });
+    expect(sent.at(-1)).toEqual({ type: 'fire' });
+    const aim = sent.at(-2) as { type: string; power: number };
+    expect(aim.type).toBe('aim');
+    expect(aim.power).toBeCloseTo(0.5);
   });
 
   it('sends move only when the held keys change', () => {
