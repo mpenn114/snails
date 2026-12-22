@@ -49,6 +49,9 @@ export const CUE_IDS = [
   'boing',
   'swap',
   'eggStick',
+  'backflip',
+  'retreat',
+  'hatch',
   'voice',
 ] as const;
 

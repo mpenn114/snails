@@ -84,6 +84,9 @@ const plain = [
   'boing',
   'swap',
   'eggStick',
+  'backflip',
+  'retreat',
+  'hatch',
 ];
 const jobs = [
   ...weapons.map((w) => cue(`fire-${w}`, { id: 'fire', weaponId: `base:${w}` }, 2)),

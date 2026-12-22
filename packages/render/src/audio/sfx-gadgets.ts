@@ -191,6 +191,40 @@ export function eggStick(k: Kit): void {
   ticks(k, 0.2, 8);
 }
 
+/** A springy somersault: a boing with a whoosh that wheels round. */
+export function backflip(k: Kit): void {
+  tone(k, { f: vary(k, 260), to: 780, dur: 0.22, g: 0.35, vib: { rate: 20, depth: 0.1 } });
+  hiss(k, {
+    at: 0.05,
+    dur: 0.3,
+    attack: 0.15,
+    g: 0.3,
+    filter: { type: 'bandpass', f: 800, to: 3000, q: 3 },
+  });
+  tone(k, { at: 0.2, f: 700, to: 350, dur: 0.18, g: 0.18 });
+}
+
+/** Squeezing into the shell: a slurp, then a hollow clop. */
+export function retreat(k: Kit): void {
+  hiss(k, {
+    dur: 0.22,
+    attack: 0.12,
+    g: 0.4,
+    filter: { type: 'bandpass', f: 1600, to: 300, q: 6 },
+  });
+  tone(k, { f: 420, to: 110, dur: 0.22, g: 0.25 });
+  mallet(k, vary(k, 300), 0.2, 0.55, 0.16);
+}
+
+/** An egg cracking open to a happy little flourish. */
+export function hatch(k: Kit): void {
+  for (const at of [0, 0.16, 0.28]) {
+    hiss(k, { at, dur: 0.03, g: 0.55, filter: { type: 'highpass', f: 2500 } });
+  }
+  tone(k, { at: 0.34, f: 250, to: 900, dur: 0.12, g: 0.4 });
+  [784, 1047, 1319, 1568].forEach((f, i) => bell(k, f, 0.45 + i * 0.07, 0.14, 0.6));
+}
+
 /** Launch sounds of the expansion weapons. */
 export const GADGET_LAUNCHES: Readonly<Record<string, Design>> = {
   // Seed packet: tear and rattle.

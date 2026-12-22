@@ -83,7 +83,9 @@ const HANDLERS: Handlers = {
       : e.kind === 'barrel' && e.reason === 'exploded'
         ? [{ id: 'barrelBurst' }]
         : [],
-  snailJumped: (e) => [{ id: e.air ? 'airJump' : 'jump' }],
+  snailJumped: (e) => [{ id: e.flip ? 'backflip' : e.air ? 'airJump' : 'jump' }],
+  snailShelled: () => [{ id: 'retreat' }],
+  snailRespawned: () => [{ id: 'hatch' }],
   // Tiny hops stay silent so slope bumps do not thud.
   snailLanded: (e) =>
     e.impactSpeed >= MIN_LAND_SPEED ? [{ id: 'land', impact: e.impactSpeed }] : [],

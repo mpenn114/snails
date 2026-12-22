@@ -97,6 +97,9 @@ const SOUNDS: Readonly<Record<CueId, SoundDesign>> = {
   boing: { build: (k) => gadget.boing(k), priority: 5, verb: 0.15, cooldown: 0.1 },
   swap: { build: (k) => gadget.swap(k), priority: 6, verb: 0.35, cooldown: 0.3 },
   eggStick: { build: (k) => gadget.eggStick(k), priority: 7, verb: 0.15 },
+  backflip: { build: (k) => gadget.backflip(k), priority: 4, verb: 0.15, cooldown: 0.1 },
+  retreat: { build: (k) => gadget.retreat(k), priority: 4, verb: 0.15, cooldown: 0.2 },
+  hatch: { build: (k) => gadget.hatch(k), priority: 6, verb: 0.3 },
   voice: {
     build: (k, r) => speak(k, r.mood ?? 'select', r.snailId),
     bus: 'voice',

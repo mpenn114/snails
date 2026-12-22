@@ -114,6 +114,9 @@ describe('expansion weapons and hazards', () => {
       'barrelBurst',
     ]);
     expect(ids({ type: 'mushroomBounced' })).toEqual(['boing']);
+    expect(ids({ type: 'snailJumped', flip: true })).toEqual(['backflip']);
+    expect(ids({ type: 'snailShelled' })).toEqual(['retreat']);
+    expect(ids({ type: 'snailRespawned' })).toEqual(['hatch']);
     expect(ids({ type: 'scheduledCreated', weaponId: 'base:egg-timer' })).toEqual(['eggStick']);
     expect(ids({ type: 'areaCreated', kind: 'base:acid-cloud' })).toEqual(['acidCloud']);
   });
