@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SdfGrid } from '@snails/core';
-import type { GameSnapshot, SimEvent } from '@snails/core';
+import type { GameSnapshot, SimEvent, TerrainStyle } from '@snails/core';
 import { CameraRig, type CameraMode, type CameraRigOptions } from './camera/camera-rig.js';
 import { ExplosionEffects } from './effects/explosion-effects.js';
 import { TechUnlockBurst } from './effects/tech-unlock-burst.js';
@@ -24,7 +24,7 @@ import type { LabelTextureFactory } from './snail-assets.js';
 import { SnailLayer } from './snail-layer.js';
 import { snailViewsFromSnapshot } from './snail-view.js';
 import { createWorkerPool, type MeshTransport } from './terrain/mesh-transport.js';
-import { createTerrainMaterialForTier, type TerrainMaterial } from './terrain/terrain-material.js';
+import { createMatchTerrainMaterial, type TerrainMaterial } from './terrain/terrain-material.js';
 import type { TerrainTextureSources } from './terrain/terrain-textures.js';
 import { TerrainMeshManager } from './terrain/terrain-mesh-manager.js';
 import { TerrainReplica } from './terrain/terrain-replica.js';
@@ -42,6 +42,8 @@ export interface MatchInit {
   waterLevel: number;
   /** Time-of-day look; by default derived from the start terrain (so from the match seed). */
   mood?: MoodName;
+  /** Map style, used only to theme the terrain colours and scenery. */
+  mapStyle?: TerrainStyle;
 }
 
 /** Terrain world bounds and water level handed to the view factory. */
@@ -185,19 +187,20 @@ export class MatchRenderer {
     view.setMood(init.mood ?? moodForSeed(moodSeedFromGrid(init.grid)));
     if (this.tier) view.setTier(this.tier);
     if (this.size) view.resize(this.size.w, this.size.h);
-    this.built = this.build(view, init.grid, init.waterLevel);
+    this.built = this.build(view, init);
     view.setSource(this.buffer);
   }
 
-  private build(view: GameView, source: SdfGrid, waterLevel: number): Built {
+  private build(view: GameView, init: MatchInit): Built {
+    const { grid: source, waterLevel, mapStyle = 'island' } = init;
     const q = view.quality;
     const grid = cloneGrid(source);
     const transport = this.deps.makeTransport?.() ?? createWorkerPool(2);
-    const material = createTerrainMaterialForTier(view.tier, {
-      originalGrid: source,
-      waterLevel,
-      ...(this.deps.terrainTextures ? { textures: this.deps.terrainTextures } : {}),
-    });
+    const material = createMatchTerrainMaterial(
+      view.tier,
+      { grid: source, waterLevel, mapStyle },
+      this.deps.terrainTextures,
+    );
     const terrain = new TerrainMeshManager({
       ...{ grid, transport, material },
       budgetMs: q.chunkBudgetMs,
@@ -215,7 +218,7 @@ export class MatchRenderer {
     const [scheduled, crates] = [new ScheduledLayer(), new CrateLayer()];
     const hill = new HillLayer();
     const explosions = this.makeExplosions(q.particleScale, q.maxDynamicLights);
-    const props = this.makeProps(grid, waterLevel, q.propCount, q.shadows);
+    const props = this.makeProps(grid, waterLevel, q, mapStyle);
     view.roots.entities.add(snails.group, snails.debrisGroup, ...(props ? [props.group] : []));
     const splashes = this.makeSplashes(view, source, waterLevel);
     const wind = this.makeWind(grid, q.particleScale);
@@ -458,11 +461,12 @@ export class MatchRenderer {
   }
 
   /** Builds the cosmetic prop layer when a model URL prefix is configured. */
-  private makeProps(grid: SdfGrid, waterLevel: number, count: number, shadows: boolean) {
+  private makeProps(grid: SdfGrid, waterLevel: number, q: TierProfile, style: TerrainStyle) {
+    const { propCount: count, shadows } = q;
     const baseUrl = this.deps.modelBaseUrl;
     if (!baseUrl || count <= 0) return null;
     const loader = this.deps.modelLoader ?? (this.ownedLoader ??= createGltfModelLoader());
-    return new PropLayer({ grid, waterLevel, count, baseUrl, loader, shadows });
+    return new PropLayer({ grid, waterLevel, count, baseUrl, loader, shadows, garden: style });
   }
 
   /** Disposes everything. */

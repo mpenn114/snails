@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import type { SdfGrid } from '@snails/core';
+import type { SdfGrid, TerrainStyle } from '@snails/core';
+import { GardenLayer } from './garden-layer.js';
 import type { FrameUpdater, RenderState } from '../render-loop.js';
 import { snailViewsFromSnapshot } from '../snail-view.js';
 import type { ModelAsset, ModelLoader } from './model-loader.js';
@@ -28,7 +29,17 @@ export interface PropLayerOptions {
   seed?: number;
   shadows?: boolean;
   kinds?: readonly PropKind[];
+  /** Map style: adds code-built grass and themed dressing (see {@link GardenLayer}). */
+  garden?: TerrainStyle;
 }
+
+/** With the garden layer on, only the stones, logs and stumps come from model files. */
+const STONE_KINDS = PROP_KINDS.filter((k) => /^(rock|log|stump)/.test(k.file)).map((k) => ({
+  ...k,
+  weight: k.weight * 0.6,
+}));
+/** Model props per unit of tier budget when the garden carries the greenery. */
+const STONE_SHARE = 0.22;
 
 /** Frames between ground checks (cheap: a few hundred field samples). */
 const CHECK_EVERY = 4;
@@ -59,15 +70,25 @@ export class PropLayer {
   private done = false;
   private shadows: boolean;
   private disposed = false;
+  private readonly garden: GardenLayer | null = null;
+  private planted = false;
 
   /** Starts loading the models; nothing is drawn until they arrive. */
   constructor(private readonly opts: PropLayerOptions) {
-    this.kinds = opts.kinds ?? PROP_KINDS;
+    this.kinds = opts.kinds ?? (opts.garden ? STONE_KINDS : PROP_KINDS);
     this.shadows = opts.shadows ?? false;
     this.group.name = 'props';
     this.done = opts.count <= 0;
+    if (opts.garden && !this.done) {
+      const { grid, waterLevel, shadows = false, count: propCount } = opts;
+      this.garden = new GardenLayer({ grid, waterLevel, style: opts.garden, propCount, shadows });
+      this.group.add(this.garden.group);
+    }
     if (!this.done) void this.loadAll();
-    this.updater = (_dt, state) => this.update(state);
+    this.updater = (dt, state) => {
+      this.tend(dt, state);
+      this.update(state);
+    };
   }
 
   /** True once props were built (or will never be: disabled or all loads failed). */
@@ -83,9 +104,18 @@ export class PropLayer {
   /** Enables or disables shadow casting (only kinds flagged `castShadow` ever cast). */
   setShadows(on: boolean): void {
     this.shadows = on;
+    this.garden?.setShadows(on);
     for (const [i, row] of this.batches) {
       for (const b of row) b.mesh.castShadow = on && (this.kinds[i] as PropKind).castShadow;
     }
+  }
+
+  private tend(dt: number, state: RenderState | null | undefined): void {
+    if (this.disposed || !this.garden || !state?.snapshot) return;
+    const snails = snailViewsFromSnapshot(state.snapshot).map((v) => v.position);
+    if (!this.planted) this.garden.build(snails);
+    this.planted = true;
+    this.garden.update(dt, snails);
   }
 
   private async loadAll(): Promise<void> {
@@ -114,7 +144,7 @@ export class PropLayer {
     const plan = planProps({
       grid: this.opts.grid,
       seed: this.opts.seed ?? seedFromGrid(this.opts.grid),
-      count: this.opts.count,
+      count: this.garden ? Math.round(this.opts.count * STONE_SHARE) : this.opts.count,
       waterLevel: this.opts.waterLevel,
       avoid,
       kinds: this.kinds,
@@ -197,6 +227,7 @@ export class PropLayer {
   /** Removes the meshes; geometry belongs to the model loader and is freed there. */
   dispose(): void {
     this.disposed = true;
+    this.garden?.dispose();
     for (const row of this.batches.values()) for (const b of row) b.mesh.dispose();
     this.batches.clear();
     this.group.clear();

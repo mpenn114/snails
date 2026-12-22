@@ -8,5 +8,9 @@ import type { MatchStarted } from './match-adapter';
  */
 export function buildTerrainInit(m: MatchStarted): MatchInit {
   const { grid } = generateMatchTerrain(m.terrain, new RngStreams(m.seed).terrain, m.settings.demo);
-  return { grid, waterLevel: m.terrain.waterLevel };
+  return {
+    grid,
+    waterLevel: m.terrain.waterLevel,
+    ...(m.terrain.style ? { mapStyle: m.terrain.style } : {}),
+  };
 }
