@@ -1,6 +1,7 @@
-import { BTN_CLASS, SLOT_RIGHT } from '../shell/layers';
+import { iconSvg } from '@snails/render';
+import { ROUND_CLASS, SLOT_ACTIONS } from '../shell/layers';
 import type { HoldReveal } from './hold-reveal';
-import { RESEARCH_CSS } from './research-view';
+import { RESEARCH_CSS } from './research.css';
 
 const TOAST_MS = 2500;
 
@@ -31,19 +32,24 @@ export function createResearchDom(parent: HTMLElement): ResearchDom {
   const screen = document.createElement('div');
   screen.className = 'rs';
   screen.setAttribute('role', 'dialog');
+  screen.setAttribute('aria-label', 'Research');
   const head = document.createElement('div');
   head.className = 'rs-head';
   const calc = document.createElement('div');
   calc.className = 'rs-calc';
-  const closeBtn = btn('rs-btn rs-close', 'Close');
+  const closeBtn = btn('rs-btn rs-close rs-back', '');
+  closeBtn.setAttribute('aria-label', 'Close');
+  closeBtn.innerHTML = iconSvg('ui:back');
   head.append(calc, closeBtn);
   screen.append(head);
   const toast = document.createElement('div');
   toast.className = 'rs-toast';
   toast.style.display = 'none';
-  const button = btn(BTN_CLASS, 'Research');
+  const button = btn(`${ROUND_CLASS} rs-open`, '');
+  button.setAttribute('aria-label', 'Research');
+  button.innerHTML = iconSvg('ui:research');
   parent.append(style, screen, toast);
-  (document.getElementById(SLOT_RIGHT) ?? parent).append(button);
+  (document.getElementById(SLOT_ACTIONS) ?? parent).append(button);
   let timer: ReturnType<typeof setTimeout> | undefined;
   return {
     screen,

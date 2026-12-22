@@ -168,7 +168,7 @@ async function hudShots(browser, base, errors) {
 
 /** Opens the research screen on the phone and saves its screenshot. */
 async function researchShot(active) {
-  await active.locator('button.shell-btn', { hasText: 'Research' }).click();
+  await active.locator('button.rs-open').click();
   await active.waitForSelector('.rs.open .rs-card', { timeout: 30000 });
   await active.screenshot({ path: join(out, 'phone-research.png'), timeout: SHOT_TIMEOUT });
   captions.push({

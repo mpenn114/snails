@@ -1,7 +1,17 @@
 // End-to-end Weapons demo: the host ticks "Weapons demo map" in the lobby settings, then three
 // turns fire three different weapons (two ballistic, one melee) and each must resolve cleanly.
 // Usage: pnpm build && node e2e/demo.mjs   (needs `playwright`, see smoke.mjs)
-import { chromium, devices, fail, startServer, step, teamOf, until, watch } from './lib.mjs';
+import {
+  chromium,
+  devices,
+  fail,
+  holdFire,
+  startServer,
+  step,
+  teamOf,
+  until,
+  watch,
+} from './lib.mjs';
 
 const WEAPON_TURNS = ['Pebble Toss', 'Salt Shaker', 'Shell Bash'];
 const { server, base } = await startServer();
@@ -37,8 +47,11 @@ try {
     await page.fill('#name', name);
     await page.fill('#room', code);
     await page.click('form.join button[type=submit]');
-    await page.waitForSelector('.lobby .teams');
-    await page.click(`.lobby .teams button[data-v="${team}"]`);
+    // Teams are auto-assigned on join (the `.teams` row is hot-seat only): check the slot chip.
+    await page.waitForFunction(
+      (t) => document.querySelector('.lobby .slot')?.textContent === t,
+      team,
+    );
     await page.click(`.lobby .colours button.pick:not([disabled]) >> nth=${i}`);
     await page.click('.lobby button.ready');
     phones.push({ page, frames, name });
@@ -111,7 +124,7 @@ try {
       await active.page.waitForTimeout(300);
       if (done()) break;
       if (tries > 0) retries.push(Date.now());
-      await active.page.evaluate(() => document.querySelector('.ctl-fire')?.click());
+      await holdFire(active.page, 600);
       const until10 = Date.now() + 10000;
       while (!done() && Date.now() < until10) await active.page.waitForTimeout(250);
     }
