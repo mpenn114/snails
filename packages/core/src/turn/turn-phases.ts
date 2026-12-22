@@ -1,3 +1,4 @@
+import { objectsBusy } from '../objects/object-rules.js';
 import { teamStat } from '../research/tech-effects.js';
 import type { GameState, MatchStatus, Snail, Team, TurnPhase } from '../state/types.js';
 import type { SimEvent } from '../sim/events.js';
@@ -137,12 +138,14 @@ export function requestEndTurn(state: GameState, emit: Emit = () => undefined): 
 
 function allAtRest(state: GameState, eps: number): boolean {
   return (
+    !objectsBusy(state) &&
     state.teams.every((t) =>
       t.snails.every((s) => {
         const v = s.velocity;
         return !s.alive || Math.hypot(v.x, v.y, v.z) < eps;
       }),
-    ) && state.crates.every((c) => c.grounded)
+    ) &&
+    state.crates.every((c) => c.grounded)
   );
 }
 
@@ -211,7 +214,7 @@ export function advanceTurn(
       if (t.timeRemaining === 0) setPhase(state, 'settle', emit);
       break;
     case 'fire':
-      if (state.projectiles.length === 0) setPhase(state, 'resolve', emit);
+      if (state.projectiles.length === 0 && !objectsBusy(state)) setPhase(state, 'resolve', emit);
       break;
     case 'resolve':
       if (t.phaseTime >= config.resolveDelay) setPhase(state, 'retreat', emit);

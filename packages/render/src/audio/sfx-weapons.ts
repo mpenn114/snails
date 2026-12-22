@@ -1,5 +1,6 @@
 /** Launch sounds, one design per weapon. */
 import { bell, between, hiss, mallet, pluck, tone, vary, type Kit } from './kit.js';
+import { GADGET_LAUNCHES } from './sfx-gadgets.js';
 
 type Design = (k: Kit) => void;
 
@@ -24,6 +25,7 @@ function grains(k: Kit, n: number, span: number, f: number, g: number, q = 6): v
 }
 
 const DESIGNS: Readonly<Record<string, Design>> = {
+  ...GADGET_LAUNCHES,
   // Glass cellar shaken twice.
   'base:salt-shaker': (k) => {
     grains(k, 14, 0.13, 5200, 0.55);

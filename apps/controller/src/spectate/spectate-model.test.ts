@@ -128,4 +128,21 @@ describe('spectate model', () => {
     const draw = run(lobby('red'), started, events({ type: 'matchEnded', status: 'draw' }));
     expect(deriveView(draw).title).toBe('Draw!');
   });
+
+  it('lists the play order from the active team, skipping wiped-out teams', () => {
+    const s = run(lobby('red'), started, turn('blue', 'blue1'));
+    expect(deriveView(s).order.map((t) => [t.name, t.active, t.mine])).toEqual([
+      ['BLUE', true, false],
+      ['GREEN', false, false],
+      ['RED', false, true],
+    ]);
+    const dead = reduceSpectate(
+      reduceSpectate(
+        s,
+        events({ type: 'snailDied', snailId: 'green1', teamId: 'green', cause: 'fall' }),
+      ),
+      events({ type: 'snailDied', snailId: 'green2', teamId: 'green', cause: 'fall' }),
+    );
+    expect(deriveView(dead).order.map((t) => t.name)).toEqual(['BLUE', 'RED']);
+  });
 });

@@ -18,6 +18,7 @@ import {
 import { createPostController, type PostFactory } from './post/post-controller.js';
 import { createPostPipeline } from './post/post-pipeline.js';
 import { createEnvironment, type Environment } from './environment/environment.js';
+import type { MoodName } from './environment/mood.js';
 import type { Water } from './environment/water.js';
 import type { Bounds3 } from './environment/lighting.js';
 import { createSceneGraph, type SceneRoots } from './scene-graph.js';
@@ -69,6 +70,8 @@ export interface GameView {
   readonly postReady: Promise<boolean>;
   /** The water surface (feed it the terrain via `setTerrain` for depth tint and foam). */
   readonly water: Water;
+  /** Switches the cosmetic time-of-day look. */
+  setMood(mood: MoodName): void;
   /** Switches tier at runtime (pixel ratio, shadow flag, draw distance); see applyQuality. */
   setTier(tier: QualityTier): void;
   dispose(): void;
@@ -143,6 +146,7 @@ export function createGameViewWith(deps: GameViewDeps): GameView {
     get quality() {
       return state.quality;
     },
+    setMood: (mood) => env.setMood(mood),
     setTier: (tier) => {
       state.tier = tier;
       state.quality = applyQuality(deps.renderer, tier, deps.devicePixelRatio);

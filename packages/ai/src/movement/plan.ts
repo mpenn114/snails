@@ -74,9 +74,23 @@ function candidateScripts(id: string, maxTicks: number, count: number): PlannedC
   return Array.from({ length: n }, (_, i) => all[Math.floor((i * all.length) / n)]!);
 }
 
+/** Clearance kept from mines and barrels when choosing where to stop. */
+const DANGER_CLEARANCE: Readonly<Record<string, number>> = { mine: 3, barrel: 2.5 };
+
+/** True when `to` is inside a mine's or barrel's reach and closer to it than `from`. */
+function walksIntoDanger(match: MatchSetup, from: Vec3, to: Vec3): boolean {
+  return (match.sim.state.objects ?? []).some((o) => {
+    const keep = DANGER_CLEARANCE[o.kind];
+    if (keep === undefined) return false;
+    const d = distance(to, o.position);
+    return d < keep && d < distance(from, o.position);
+  });
+}
+
 function isSafe(match: MatchSetup, before: Snail, out: MoveOutcome): boolean {
   const water = match.sim.state.terrain.waterLevel;
   return (
+    !walksIntoDanger(match, before.position, out.position) &&
     out.alive &&
     out.grounded &&
     out.health >= before.health &&

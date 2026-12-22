@@ -43,10 +43,10 @@ Scene rendering uses an HDR (half-float) render target; tone mapping happens at 
 | --- | --- | --- |
 | SSAO (GTAO or N8AO) | Contact shadowing in craters/crevices | High, Medium (half-res) |
 | Bloom (selective, threshold on emissive) | Explosions, glowing tech | High, Medium |
-| Tone mapping (ACES Filmic or AgX) | HDR to display range | All |
+| Tone mapping (Khronos PBR Neutral) | HDR to display range | All |
 | DOF (bokeh) | Only during aiming/cinematic cams to isolate the active snail | High |
 | FXAA/SMAA | Anti-aliasing | SMAA High, FXAA Medium, none Low (use MSAA 4x on low-res target if affordable) |
-| Colour grade (warm highlights, cool shadows, mild contrast/saturation) and gentle vignette | Art direction; one merged effect with AgX (`post-config.ts` `warm`/`grade`/`vignette`) | High |
+| Colour grade (warm highlights, cool shadows, mild contrast/saturation) and gentle vignette | Art direction; one merged effect with Khronos neutral tone mapping (`post-config.ts` `warm`/`grade`/`vignette`) | High |
 
 DOF is driven by the camera system: focus distance tracks the active snail, aperture eases in over 300 ms when the aim camera engages and out when a projectile flies.
 
@@ -81,10 +81,12 @@ sequenceDiagram
 
 The terrain shader (`terrain-shader.ts`) colours by the per-cell core material first and by slope second. `materialWeights` (`terrain-mesh-manager.ts`) writes a one-hot `aMatW` vertex attribute (sand, clay, rock; all zero for soil) from the cell just inside each vertex, on the main thread, so the worker transport is unchanged and LOD chunks get it too.
 
-- Rock cells are grey stone, clay is reddish banded earth, sand is pale; all three get horizontal strata bands by world height. Soil turns to stone on steep faces. Grass needs soil, an upward normal and uncarved ground, so it never appears on walls, overhang undersides, sand, clay or rock.
+- The ground is painted procedurally (the CC0 textures only add a very faint grain): clean turf colour fields with soft patches and flecks, rippled sand, and layered warm strata with lit ledges, dark seams and cracks on cliffs.
+- Grass lip: the original height map tells how far a steep face is below its cliff top; turf hangs over it with a scalloped, dripping edge and a shadow band underneath.
+- Craters and tunnels show a soil profile by depth under the original surface (humus, soil, clay, sand, deep earth, pebbles) with a charred rim.
+- Map style themes the ground colours (`TERRAIN_THEMES` in `palette.ts`, passed via `MatchInit.mapStyle`); canyon also has more bare sand.
 - Snow caps need a narrow, genuinely high summit: `snowStartFor` (original-height.ts) enables them only when the map peaks at 16 m or more and under 3% of the land is within 2.5 m of the top (highlands yes; caverns mesas, canyon and islands no). Snow needs an upward normal and stops at the carved ground.
-- Macro variation (wide shots): two low-frequency noise fields (about 30 m and 17 m features, a third octave on full tiers) tint grass between lush (cool, deep) and dry (golden-olive), cut bare-earth patches into gentle slopes and push the beach line inland in places. Purely shader-side noise in world space, so it never touches the simulation or the chunk meshes.
-- Cliff strata are noise-warped layers of uneven thickness: each layer cell gets a hashed brightness and a cool-to-warm tint, some joints get thin dark seams, and the warp tilts layers across the map. This replaced a regular sine stripe that looked banded on caverns.
+- Macro variation (wide shots): low-frequency noise fields tint grass between lush and dry and cut bare sandy patches into gentle ground. Shader-side only.
 - Ambient occlusion is baked per vertex (`terrain-ao.ts`) into `aMatW.w`: two or three probes along the vertex normal compare `d` with the SDF at that point, so craters, ravines, tunnels and overhang roots darken. It runs on the main thread beside `materialWeights` (a handful of trilinear samples per vertex), leaving the worker and dirty-chunk re-meshing untouched. High and medium use three probes, low/mobile and coarse-LOD chunks two (`ambientOcclusion` option of `TerrainMeshManager`).
 - Flower props gather in meadow drifts (a dedicated cluster field in `prop-plan.ts`) instead of a uniform sprinkle.
 - Pale beach on gentle ground just above the waterline, and a darker wet band at it (`waterLevel` option).
@@ -96,15 +98,19 @@ The terrain shader (`terrain-shader.ts`) colours by the per-cell core material f
 
 A single large plane at the map's water level (`environment/water.ts`, `water-shader.ts`), drawn by one custom shader with no authored textures:
 
-- Depth colour: metres of water over the terrain come from the terrain height texture (`setTerrain`), so no depth buffer pass is needed. Colour runs from shallow turquoise to deep blue (palette `waterShallow`/`waterDeep`, lightly banded); shallows are more transparent.
-- Fresnel: grazing views blend toward a sky tint (palette `skyHorizon` low, `skyTop` high). It is a constant tint, not a live reflection, so it stays in the water files and costs one `pow`.
-- Fresnel tint is sun-aware: the reflected direction is warmed towards the sun colour (`uSunDir`/`uSunColor`, from the art-direction sun), plus a faint broad sun path that survives distance.
-- Wide shots: ripples/glints fade over 50 to 150 m instead of 30 to 80 m, and slow large-scale colour patches (`swell`, two sine-noise octaves) vary the sea where ripples are gone.
-- Sun glints are anti-aliased with `fwidth` and fade out by 25 to 60 m: the old hard `step` on a sub-pixel lobe aliased into a dotted white speckle patch beside the sun mirror point in wide shots. Beyond the map border the depth blends to deep water so the clamped border texel cannot sweep foam contours across open sea. The fresnel tint now follows a haze/mid/zenith gradient with soft cloud-like brightening (no reflection pass); the sky keeps a thinner warm haze band so more blue shows low down.
-- Water fog is eased (`f*f*(2-f)`) so the sea keeps colour at mid distance yet still reaches the exact haze colour at the fog far plane; grazing view angles (just under the horizon) always blend to haze, removing the seam at the horizon.
-- Cliff bases: the depth texture jumps from deep to dry inside one cell, so depth foam is thin there. `shoreCloseness` samples the height texture in rings around the fragment (3 rings x 4 taps on High, 1 ring on Medium, none on Low/Mobile, only within 90 m of the camera) and adds a broken lapping foam band plus a darker wet-edge tint within about 2 m of land.
-- Shoreline foam follows the depth contour (the terrain edge): a thin rim, a noise-broken band that laps in and out, and one lapping ring. The noise is texture-free sines.
-- Ripples (`waterQuality` in `quality.ts`): `ripples` (High) uses two rotated, differently scaled, domain-warped layers plus toon sun glints and vertex waves, so the pattern does not visibly repeat; `simple` (Medium) keeps one ripple layer and vertex waves; `flat` (Low, Mobile) has a flat plane with the depth colour, fresnel and foam only.
+- Water map (`water-maps.ts`): a two-channel half-float texture of terrain height and distance to the
+  nearest shore (chamfer transform, recomputed when sudden death raises the water). Distance drives a
+  turquoise shelf grading to deep blue, so even cliff coasts get a halo and foam; depth keeps the
+  shallows see-through.
+- Foam: a soft collar at the coast plus thin wave lines rolling in and fading, broken up by noise and
+  anti-aliased with `fwidth`.
+- Ripples: scrolling samples of one tileable, mipmapped noise texture at unrelated scales (no visible
+  repeat, no aliasing). `ripples` (High) adds a second layer and twinkling star sparkles (denser
+  towards the sun); `simple` (Medium) keeps one layer; `flat` (Low, Mobile) has no normal ripples but
+  the same colour, foam and fresnel.
+- Fresnel reflects the mood's haze/mid/zenith gradient, plus a soft sun path.
+- Water fog is eased (`f*f*(2-f)`) so the sea keeps colour at mid distance, and grazing view angles
+  blend into the haze so the horizon has no seam.
 - Snails or projectiles that cross the plane emit `snailDrowned`/splash events from core; the view only reacts.
 
 ## Scenery props and glTF assets
@@ -112,6 +118,10 @@ A single large plane at the map's water level (`environment/water.ts`, `water-sh
 Cosmetic scenery (rocks, mushrooms, grass, flowers, plants, a log and a stump) are CC0 Quaternius models kept in `packages/content-base/assets/models/` (credits in `assets/CREDITS.md`). Vite copies them to `models/` in the display and controller builds (`scripts/vite-content-assets.mjs`), so the server serves them with the bundles. `scripts/prepare-models.mjs` documents how the committed files were recoloured to the palette and rescaled from the original packs.
 
 In `@snails/render`, `CachedModelLoader` (`props/model-loader.ts`) loads each URL once with `GLTFLoader` and converts it to world-baked geometry plus shared flat toon materials. `PropLayer` scatters a seeded plan (`props/prop-plan.ts`: surface above water, normal.y at least 0.72, clear of snails) as one `InstancedMesh` per model part, with `propCount` instances per quality tier. It loads asynchronously (the first frame never waits), builds on the first snapshot, drops props whose ground is carved away (re-checked every few frames) and never feeds the simulation. `MatchRenderer` enables it when given `modelBaseUrl`.
+
+### Garden dressing (`props/garden-layer.ts`)
+
+When `PropLayer` gets a `garden` map style, the greenery is code-built and the model files only supply stones, logs and stumps. Grass tufts and clover are instanced (about 22 per unit of the tier's `propCount`), gathered in drifts with a fringe along cliff tops, and sway in the vertex shader (off under reduced motion). Hero pieces (mushrooms, daisies, dandelions, flowerpots, a gnome, watering can, trowel, plant label, fence, bottle caps, crystals, succulents) are placed as composed vignettes per style (`dressing-catalog.ts`). Pieces whose ground is carved tumble away; tall ones dither out when they would hide a snail. All of it is cosmetic.
 
 ## Particles and VFX
 
@@ -159,7 +169,7 @@ Used by `apps/controller` by default; selected from a device probe (GPU string, 
 | Setting | Mobile |
 | --- | --- |
 | Target | 30-60 fps on mid-range Android (Snapdragon 6/7-series class); 30 fps cap while idle/between turns |
-| Resolution | Adaptive DPR: start at min(devicePixelRatio, 1.5), scale 0.6-1.5 to hold frame time |
+| Resolution | Adaptive DPR: start at min(devicePixelRatio, 2) (native, not upscaled), step down to 0.55x of that to hold frame time |
 | Shadows | Single 1024 map, hard/PCF 2x2, short range around active snail (or blob shadows when thermally throttled) |
 | Post | No SSAO, no DOF; optional cheap bloom off; tone mapping + FXAA only |
 | Terrain | Lower LOD: coarser marching-cubes step (2 cells) beyond ~40 m, 1 mesher worker, no triplanar on far chunks (single albedo + normal) |
@@ -204,10 +214,17 @@ Phone follow camera: a three-quarter view (about 40 degrees to the side, pitch 0
 
 ## Sky, haze and horizon
 
-- The sky dome (`environment/sky.ts`) is one gradient shader: `skyTop` to `skyMid` to a thin warm `skyHorizon` band mostly on the sun side (blue shows through low in the sky), a sun glow and disc, and pure `haze` at and below the horizon. It deliberately skips tone mapping so its horizon band equals the scene fog colour exactly.
-- Scene fog (`LIGHTING.fogStart/EndFraction` of the camera far plane) fades the sea and terrain into that same haze colour, so the horizon is soft rather than a hard line.
-- Clouds are merged clusters of flat-shaded low-poly puffs (one draw call each) in two altitude layers with different drift speeds, banded lit/shade tones and a fade into the haze near the horizon. No textures.
-- Tiers (`skyConfig`): High 14 clusters of 6 puffs; Medium 6 clusters of 4 puffs; Low and Mobile keep only the gradient, haze and glow (no extra draw calls).
+- The sky dome (`environment/sky.ts`, `sky-shader.ts`) is one shader: zenith/mid/horizon gradient,
+  warm sun side, sun glow and HDR disc (bloom gives it a halo), stars at dusk, and pure `haze` at the
+  horizon. It skips tone mapping so the horizon equals the fog colour.
+- Scene fog (`LIGHTING.fogStart/EndFraction` of the camera far plane) fades sea and terrain into
+  that haze.
+- Clouds and distant garden silhouettes (flowers, grass blades, toadstools, flowerpots, fences) are
+  painted once on the CPU into two textures (`sky-textures.ts`) and sampled by the dome: opaque,
+  softly shaded, drifting, no extra draw calls. All tiers get them; Low and Mobile use half the
+  texture width.
+- Time-of-day moods (`mood.ts`) recolour sky, lights, fog and water together; dusk adds one
+  additive point cloud of fireflies (`fireflies.ts`, static under reduced motion).
 
 ## Lighting balance, snail skin and grounding
 

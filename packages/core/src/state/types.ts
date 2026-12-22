@@ -111,10 +111,43 @@ export interface ScheduledEffect {
   position: Vec3;
   /** Remaining turn starts; the effects run when it reaches 0. */
   turnsLeft: number;
+  /** Snail the entry is stuck to; its position follows that snail. */
+  stickSnailId?: string;
   /** Effects run at `position` (never another `schedule`). */
   effects: BasicEffect[];
   /** Warning marker radius in metres, and which warning it is (`arrival` = a snail lands). */
   telegraph: { radius: number; style: 'strike' | 'arrival' };
+}
+
+/** Kind of a physical object in the world. */
+export type MapObjectKind = 'barrel' | 'mushroom' | 'mine';
+
+/**
+ * A physical object on the map (serialisable): map hazards seeded at match start (exploding
+ * pufferball barrels, bouncy mushrooms) and mines dropped by weapons.
+ */
+export interface MapObject {
+  /** Deterministic id `o<counter>`. */
+  id: string;
+  kind: MapObjectKind;
+  /** Centre of the body. */
+  position: Vec3;
+  /** Vertical speed while the ground under it is gone. */
+  velocityY: number;
+  /** Who made it or set it off (kill credit); empty for untouched map hazards. */
+  ownerSnailId: string;
+  /** Weapon (mines) or hazard id credited in events. */
+  weaponId: string;
+  /** Seconds until it detonates once triggered; absent while quiet. */
+  fuse?: number;
+  /** Turn starts until a mine arms; 0 or absent = armed. */
+  armIn?: number;
+  /** Remaining turn starts of a mine; absent = permanent. */
+  turnsLeft?: number;
+  /** Proximity trigger radius of a mine. */
+  triggerRadius?: number;
+  /** Effects run when it detonates. */
+  effects?: BasicEffect[];
 }
 
 /** A supply crate in the world (serialisable). Definition lives in the `crates` registry. */
@@ -302,6 +335,10 @@ export interface GameState {
   /** Counter used to assign deterministic crate ids. */
   nextCrateId: number;
   match: MatchStatus;
+  /** Barrels, mushrooms and mines; absent = none yet. */
+  objects?: MapObject[];
+  /** Counter used to assign deterministic object ids. */
+  nextObjectId?: number;
   /** Rules chosen for this match; absent = Classic defaults. */
   rules?: MatchRules;
   /** Present once sudden death has begun. */

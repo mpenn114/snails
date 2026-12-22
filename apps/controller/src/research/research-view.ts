@@ -1,42 +1,26 @@
-import { createInfoButton, showInfoPopover } from '../controls/info-popover';
+import { iconSvg } from '@snails/render';
 import { techInfo } from '../controls/weapon-info';
-import type { ResearchModel, TechCard } from './research-model';
-
-/** Stylesheet of the research screen (injected once by `mountResearch`). */
-export const RESEARCH_CSS = `
-.rs{position:fixed;inset:0;display:none;flex-direction:column;pointer-events:auto;background:var(--snl-ink);color:var(--snl-paper);font-family:var(--snl-font);
-  padding:calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));touch-action:pan-y}
-.rs.open{display:flex}
-.rs-head{display:flex;align-items:center;gap:10px;min-height:48px}
-.rs-calc{flex:1;font-size:var(--snl-text-l);font-weight:800}
-.rs-btn{min-height:48px;min-width:48px;padding:6px 14px;border:0;border-radius:var(--snl-radius);font:inherit;font-weight:700;background:rgba(var(--snl-paper-rgb),.16);color:var(--snl-paper);touch-action:manipulation}
-.rs-queue{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;font-size:var(--snl-text-s)}
-.rs-slot{display:flex;align-items:center;gap:6px;padding:4px 4px 4px 10px;border-radius:var(--snl-radius);background:rgba(var(--snl-paper-rgb),.1)}
-.rs-slot.active{border:var(--snl-outline) solid var(--snl-accent)}
-.rs-slot button{min-height:44px;min-width:44px;border:0;border-radius:var(--snl-radius);font:inherit;font-weight:800;background:rgba(var(--snl-paper-rgb),.16);color:inherit}
-.rs-tree{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(4,minmax(78px,1fr));gap:6px;align-content:start}
-.rs-col{font-size:var(--snl-text-s);font-weight:800;text-align:center;opacity:.8}
-.rs-card{min-height:76px;padding:6px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;font:inherit;font-size:var(--snl-text-s);font-weight:700;
-  color:var(--snl-paper);background:rgba(var(--snl-paper-rgb),.1);border:var(--snl-outline) solid transparent;border-radius:var(--snl-radius);touch-action:manipulation}
-.rs-cardwrap{position:relative;display:flex}
-.rs-cardwrap>.rs-card{flex:1}
-.rs-card small{font-weight:600;opacity:.8}
-.rs-card.available{border-color:var(--snl-foam)}
-.rs-card.queued,.rs-card.active{border-color:var(--snl-accent)}
-.rs-card.researched{background:var(--snl-water)}
-.rs-card.locked{opacity:.45}
-.rs-card.capstone{font-weight:800}
-.rs-hold{min-height:72px;margin-top:8px;font-size:var(--snl-text-m);background:var(--snl-accent);color:var(--snl-ink);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
-.rs-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);max-width:90vw;padding:10px 16px;border-radius:var(--snl-radius);
-  background:rgba(var(--snl-ink-rgb),.92);color:var(--snl-paper);font:700 var(--snl-text-m) var(--snl-font);box-shadow:var(--snl-shadow);pointer-events:none;z-index:50}
-`;
+import { BRANCH_COLOURS } from './research.css';
+import { BRANCHES } from './research-model';
+import type { BranchColumn, ResearchModel, TechCard } from './research-model';
+import { NODE_CENTRE_PX, ROW_PX, layoutBranch } from './tree-layout';
+import type { PlacedNode, TreeLink } from './tree-layout';
+import { renderDetail } from './tech-detail';
 
 /** Callbacks of the rendered screen. */
 export interface ViewActions {
   queue(techId: string): void;
   cancel(techId: string): void;
-  /** A locked card was tapped; shows why. */
-  explain(card: TechCard): void;
+  /** A node was tapped (opens its detail sheet), or the sheet was closed (null). */
+  select(techId: string | null): void;
+  /** Switches the branch shown on narrow screens. */
+  showBranch(branch: string): void;
+}
+
+/** What the screen is looking at. */
+export interface ViewState {
+  branch: string;
+  selected: string | null;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -50,69 +34,127 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return e;
 }
 
+const turnsText = (n: number): string => `${n} turn${n === 1 ? '' : 's'}`;
+
 function slot(
   s: { techId: string; name: string; turns: number },
   active: boolean,
   a: ViewActions,
 ): HTMLElement {
   const wrap = el('div', active ? 'rs-slot active' : 'rs-slot');
-  const turns = `${s.turns} turn${s.turns === 1 ? '' : 's'}`;
-  wrap.append(
-    el('span', '', `${active ? 'Researching ' : ''}${s.name} (${turns}${active ? ' left' : ''})`),
-  );
-  const x = el('button', '', '✕');
+  wrap.innerHTML = iconSvg(`tech:${s.techId}`);
+  const text = el('span', '', s.name);
+  const when = active ? `Researching, ${turnsText(s.turns)} left` : `Next, ${turnsText(s.turns)}`;
+  text.append(el('small', '', when));
+  const x = el('button', '');
   x.type = 'button';
+  x.innerHTML = iconSvg('ui:close');
   x.setAttribute('aria-label', `Cancel ${s.name}`);
   x.addEventListener('click', () => a.cancel(s.techId));
-  wrap.append(x);
+  wrap.append(text, x);
   return wrap;
 }
 
-function card(c: TechCard, a: ViewActions): HTMLElement {
-  const wrap = el('div', 'rs-cardwrap');
-  wrap.append(
-    cardButton(c, a),
-    createInfoButton(c.name, () => showInfoPopover(techInfo(c))),
-  );
-  return wrap;
+/** The mark on a node's corner: price, tick, lock, queue position or turns left. */
+function mark(c: TechCard, m: ResearchModel): string {
+  if (c.state === 'researched') return iconSvg('ui:check');
+  if (c.state === 'locked') return iconSvg('ui:lock');
+  if (c.state === 'active') return `${m.active?.turns ?? c.turns}t`;
+  if (c.state === 'queued') return `#${m.queue.findIndex((q) => q.techId === c.id) + 1}`;
+  return `${iconSvg('ui:calcium')}${c.cost}`;
 }
 
-function cardButton(c: TechCard, a: ViewActions): HTMLElement {
-  const b = el('button', `rs-card ${c.state}${c.capstone ? ' capstone' : ''}`);
+function node(p: PlacedNode, m: ResearchModel, a: ViewActions, selected: boolean): HTMLElement {
+  const c = p.card;
+  const affordable = c.state === 'available' && m.calcium >= c.cost;
+  const b = el('button', `rs-card ${c.state}`);
+  b.classList.toggle('affordable', affordable);
+  b.classList.toggle('capstone', c.capstone);
+  b.classList.toggle('sel', selected);
   b.type = 'button';
   b.dataset.tech = c.id;
-  b.append(el('span', '', c.name));
-  const status = c.state === 'available' || c.state === 'locked' ? `${c.cost} Ca` : c.state;
-  b.append(el('small', '', `${status} · ${c.turns}t`));
-  b.addEventListener('click', () => {
-    if (c.state === 'available') a.queue(c.id);
-    else if (c.state === 'locked') a.explain(c);
-  });
+  b.title = techInfo(c).lines.join('\n');
+  b.style.left = `${p.x}%`;
+  b.style.top = `${p.row * ROW_PX}px`;
+  b.setAttribute(
+    'aria-label',
+    `${c.name}: ${affordable ? 'affordable' : c.state}, ${c.cost} calcium, ${turnsText(c.turns)}`,
+  );
+  b.innerHTML = `<span class="rs-orb">${iconSvg(`tech:${c.id}`)}<span class="rs-mark">${mark(c, m)}</span></span>`;
+  if (c.state === 'active') {
+    const done = 1 - (m.active?.turns ?? c.turns) / Math.max(1, c.turns);
+    b.style.setProperty('--p', `${Math.max(8, Math.round(done * 100))}%`);
+  }
+  b.append(el('span', 'rs-label', c.name.replace('Great Spiral: ', '')));
+  b.addEventListener('click', () => a.select(c.id));
   return b;
 }
 
-/** Re-renders the header and tree of the screen body from the model. */
-export function renderResearch(body: HTMLElement, m: ResearchModel, a: ViewActions): void {
+function connector(l: TreeLink): string {
+  const y1 = l.from.row * ROW_PX + NODE_CENTRE_PX;
+  const y2 = l.to.row * ROW_PX + NODE_CENTRE_PX;
+  const mid = y2 - (ROW_PX - NODE_CENTRE_PX) / 2 - 6;
+  const lit = l.from.card.state === 'researched' ? ' class="lit"' : '';
+  return `<path${lit} d="M${l.from.x * 2} ${y1}C${l.from.x * 2} ${mid + 20} ${l.to.x * 2} ${mid - 20} ${l.to.x * 2} ${y2}" vector-effect="non-scaling-stroke"/>`;
+}
+
+function branch(col: BranchColumn, m: ResearchModel, a: ViewActions, v: ViewState): HTMLElement {
+  const { nodes, links, rows } = layoutBranch(col);
+  const panel = el('section', `rs-branch${v.branch === col.branch ? ' on' : ''}`);
+  panel.style.setProperty('--b', BRANCH_COLOURS[col.branch]);
+  const graph = el('div', 'rs-graph');
+  graph.style.height = `${rows * ROW_PX}px`;
+  graph.innerHTML = `<svg viewBox="0 0 200 ${rows * ROW_PX}" preserveAspectRatio="none" aria-hidden="true">${links.map(connector).join('')}</svg>`;
+  for (const p of nodes) graph.append(node(p, m, a, v.selected === p.card.id));
+  panel.append(el('h3', '', col.label), graph);
+  return panel;
+}
+
+function tabs(a: ViewActions, v: ViewState): HTMLElement {
+  const bar = el('div', 'rs-tabs');
+  bar.setAttribute('role', 'tablist');
+  for (const { branch: id, label } of BRANCHES) {
+    const t = el('button', 'rs-tab', label);
+    t.type = 'button';
+    t.style.setProperty('--b', BRANCH_COLOURS[id]);
+    t.setAttribute('role', 'tab');
+    t.setAttribute('aria-selected', String(v.branch === id));
+    t.addEventListener('click', () => a.showBranch(id));
+    bar.append(t);
+  }
+  return bar;
+}
+
+/** Removes everything {@link renderResearch} added. */
+export function clearResearch(body: HTMLElement): void {
+  body.querySelectorAll('.rs-queue,.rs-tabs,.rs-tree,.rs-scrim').forEach((e) => e.remove());
+}
+
+/** Re-renders the header, queue, tree and (if a node is selected) the detail sheet. */
+export function renderResearch(
+  body: HTMLElement,
+  m: ResearchModel,
+  a: ViewActions,
+  v: ViewState,
+): void {
+  const scroll = body.querySelector('.rs-tree')?.scrollTop ?? 0;
+  clearResearch(body);
   const queue = el('div', 'rs-queue');
   if (m.active) queue.append(slot(m.active, true, a));
   for (const q of m.queue) queue.append(slot(q, false, a));
-  if (!m.active && m.queue.length === 0) queue.append(el('span', '', 'Nothing queued: tap a tech'));
-  const tree = el('div', 'rs-tree');
-  for (const col of m.columns) tree.append(el('div', 'rs-col', col.label));
-  const maxTier = Math.max(0, ...m.columns.flatMap((c) => c.cards.map((x) => x.tier)));
-  for (let tier = 0; tier <= maxTier; tier++) {
-    const perCol = m.columns.map((c) => c.cards.filter((x) => x.tier === tier));
-    const rows = Math.max(...perCol.map((c) => c.length));
-    for (let r = 0; r < rows; r++) {
-      for (const cards of perCol) {
-        const c = cards[r];
-        tree.append(c ? card(c, a) : el('div', ''));
-      }
-    }
+  if (!m.active && m.queue.length === 0) {
+    queue.append(el('span', 'rs-empty', 'Nothing in research: tap a tech to start'));
   }
+  const tree = el('div', 'rs-tree');
+  for (const col of m.columns) tree.append(branch(col, m, a, v));
   const calc = body.querySelector('.rs-calc');
-  if (calc) calc.textContent = `Calcium ${m.calcium}`;
-  body.querySelector('.rs-queue')?.remove();
-  body.querySelector('.rs-tree')?.remove();
-  body.querySelector('.rs-head')?.after(queue, tree);
+  if (calc) {
+    calc.innerHTML = `${iconSvg('ui:calcium')}<span></span><small></small>`;
+    (calc.querySelector('span') as HTMLElement).textContent = `Calcium ${m.calcium}`;
+    (calc.querySelector('small') as HTMLElement).textContent = `+${m.income} per turn`;
+  }
+  body.querySelector('.rs-head')?.after(queue, tabs(a, v), tree);
+  tree.scrollTop = scroll;
+  const card = m.columns.flatMap((c) => c.cards).find((c) => c.id === v.selected);
+  if (card) body.append(renderDetail(card, m, a));
 }

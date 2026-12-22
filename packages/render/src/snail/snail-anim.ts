@@ -202,6 +202,11 @@ export class SnailAnimator {
     this.seed = seed - Math.floor(seed);
   }
 
+  /** Crawl wave phase (radians) and blend weight, for the foot-skirt ripple. */
+  get wave(): { phase: number; weight: number } {
+    return { phase: this.phase, weight: this.crawl };
+  }
+
   /** Triggers the hurt squash with strength 0..1. */
   hit(strength = 1): void {
     this.hurt = Math.max(this.hurt, clamp(strength, 0, 1));

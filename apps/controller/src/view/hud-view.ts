@@ -1,7 +1,8 @@
 import type { GameSnapshot } from '@snails/core';
-import { windLabel } from './hud';
+import { iconSvg } from '@snails/render';
+import { windArrow } from './minimap';
 import type { TeamHealth } from './hud';
-import { BTN_CLASS, SLOT_LEFT, SLOT_RIGHT } from '../shell/layers';
+import { BTN_CLASS, SLOT_LEFT, SLOT_RIGHT, SLOT_TOP } from '../shell/layers';
 
 const SAFE = 'max(8px, env(safe-area-inset-top))';
 
@@ -37,7 +38,12 @@ export class HudView {
       `position:absolute;top:${SAFE};left:max(8px, env(safe-area-inset-left));display:flex;flex-direction:column;gap:6px`,
     );
     this.bars = el('display:flex;flex-direction:column;gap:3px;width:112px');
-    this.wind = el('opacity:.85;font-size:var(--snl-text-s)');
+    this.wind = el(
+      'width:56px;height:56px;flex:none;order:2;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;' +
+        'background:var(--snl-ink);color:var(--snl-paper);font:900 var(--snl-text-xs) var(--snl-font);box-shadow:0 4px 0 rgba(0,0,0,.3),0 6px 14px rgba(0,0,0,.3)',
+    );
+    this.wind.className = 'hud-wind';
+    this.wind.setAttribute('role', 'img');
     // Kill feed sits in the free centre column, below the single top bar.
     this.feed = el(
       `position:absolute;top:calc(${SAFE} + 60px);left:calc(max(8px, env(safe-area-inset-left)) + 120px);` +
@@ -50,7 +56,9 @@ export class HudView {
     this.modeButton.className = BTN_CLASS;
     this.modeButton.type = 'button';
     this.modeButton.addEventListener('click', cb.onModeButton);
-    this.left.append(this.bars, this.wind);
+    this.left.append(this.bars);
+    const topSlot = doc.getElementById(SLOT_TOP);
+    (topSlot ?? this.left).append(this.wind);
     this.root.append(this.feed);
     // The shell's slots (above the view layer) host the columns; without them stay self-contained.
     const doc2 = this.root.ownerDocument;
@@ -75,12 +83,12 @@ export class HudView {
 
   /** Shows the camera mode on the toggle button. */
   setMode(mode: string): void {
-    this.modeButton.textContent = `Camera: ${mode}`;
+    this.modeButton.innerHTML = `${iconSvg('ui:camera')}<span>Camera: ${mode}</span>`;
   }
 
   /** Redraws title, wind, health bars and feed. */
   update(snapshot: GameSnapshot, health: TeamHealth[], feed: string[]): void {
-    this.wind.textContent = `Wind ${windLabel(snapshot.wind)}`;
+    this.paintWind(snapshot.wind);
     this.bars.replaceChildren(...health.map((h) => this.bar(h)));
     this.feed.replaceChildren(
       ...feed.map((t) => {
@@ -94,21 +102,34 @@ export class HudView {
   /** Removes the overlay. */
   dispose(): void {
     this.left.remove();
+    this.wind.remove();
     this.modeButton.remove();
     this.root.remove();
+  }
+
+  /** Wind dial: an arrow pointing where the wind blows (as on the minimap) and its strength. */
+  private paintWind(wind: GameSnapshot['wind']): void {
+    const w = windArrow(wind);
+    const calm = w.length <= 0.02;
+    const deg = (Math.atan2(w.dy, w.dx) * 180) / Math.PI + 90;
+    const arrow = calm
+      ? iconSvg('ui:wind', { size: 22 })
+      : `<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style="transform:rotate(${deg.toFixed(0)}deg)"><path d="M12 2l8 9h-5v11H9V11H4z" fill="#9ae4ee"/></svg>`;
+    this.wind.innerHTML = `${arrow}<span>${wind.strength.toFixed(1)}</span>`;
+    this.wind.setAttribute('aria-label', `Wind strength ${wind.strength.toFixed(1)}`);
   }
 
   private bar(h: TeamHealth): HTMLElement {
     const d = this.root.ownerDocument;
     const row = d.createElement('div');
-    row.style.cssText = `background:rgba(var(--snl-ink-rgb),.6);border-radius:var(--snl-outline);height:16px;position:relative;${h.active ? 'outline:var(--snl-outline) solid var(--snl-paper);' : ''}`;
+    row.style.cssText = `background:rgba(var(--snl-ink-rgb),.78);border-radius:999px;height:20px;position:relative;overflow:hidden;box-shadow:0 2px 0 rgba(0,0,0,.3);${h.active ? 'outline:2px solid var(--snl-paper);' : ''}`;
     const fill = d.createElement('div');
-    fill.style.cssText = `background:${h.colour};height:100%;border-radius:var(--snl-outline);width:${(h.fraction * 100).toFixed(1)}%`;
+    fill.style.cssText = `background:${h.colour};height:100%;box-shadow:inset 0 -5px 0 rgba(0,0,0,.18),inset 0 3px 0 rgba(255,255,255,.25);width:${(h.fraction * 100).toFixed(1)}%`;
     // Name truncates so long team names never wrap onto the wind line; HP stays visible.
     const label = d.createElement('span');
     label.style.cssText =
-      'position:absolute;inset:-1px 4px auto;display:flex;gap:4px;white-space:nowrap;' +
-      'font-size:var(--snl-text-s);font-weight:800';
+      'position:absolute;inset:2px 7px auto;display:flex;gap:4px;white-space:nowrap;' +
+      'font-size:var(--snl-text-xs);line-height:1.35;font-weight:900';
     const name = d.createElement('span');
     name.style.cssText = 'overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0';
     name.textContent = h.name;

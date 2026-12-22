@@ -52,6 +52,17 @@ function collected(e: Of<'crateCollected'>): CueRequest[] {
     : [{ id: 'cratePickup' }];
 }
 
+const AREA_CUES: Readonly<Record<string, CueRequest['id']>> = {
+  'base:spore-cloud': 'sporePuff',
+  'base:acid-cloud': 'acidCloud',
+  'base:salt-patch': 'saltGlow',
+};
+
+const SCHEDULE_CUES: Readonly<Record<string, CueRequest['id']>> = {
+  'base:egg-timer': 'eggStick',
+  'base:salt-lamp': 'saltGlow',
+};
+
 type Handlers = { [T in SimEvent['type']]?: (e: Of<T>, opts: EventCueOptions) => CueRequest[] };
 
 const HANDLERS: Handlers = {
@@ -59,14 +70,26 @@ const HANDLERS: Handlers = {
   explosion: (e) => [{ id: 'explosion', weaponId: e.weaponId, radius: e.radius }],
   projectileHit: hit,
   snailDamaged: damaged,
-  meleeStruck: () => [{ id: 'bonk' }],
+  meleeStruck: (e) => [{ id: e.weaponId === 'base:pepper-sneeze' ? 'sneeze' : 'bonk' }],
+  terrainFilled: () => [{ id: 'wallGrow' }],
+  snailsPulled: () => [{ id: 'whirl' }],
+  snailMoved: () => [{ id: 'swap' }],
+  mushroomBounced: () => [{ id: 'boing' }],
+  objectAdded: (e) => (e.kind === 'mine' ? [{ id: 'mineArm' }] : []),
+  objectTriggered: (e) => [{ id: e.kind === 'mine' ? 'mineBeep' : 'barrelHiss' }],
+  objectRemoved: (e) =>
+    e.reason === 'water'
+      ? [{ id: 'splash' }]
+      : e.kind === 'barrel' && e.reason === 'exploded'
+        ? [{ id: 'barrelBurst' }]
+        : [],
   snailJumped: (e) => [{ id: e.air ? 'airJump' : 'jump' }],
   // Tiny hops stay silent so slope bumps do not thud.
   snailLanded: (e) =>
     e.impactSpeed >= MIN_LAND_SPEED ? [{ id: 'land', impact: e.impactSpeed }] : [],
-  areaCreated: (e) => (e.kind === 'base:spore-cloud' ? [{ id: 'sporePuff' }] : [{ id: 'goo' }]),
+  areaCreated: (e) => [{ id: AREA_CUES[e.kind] ?? 'goo' }],
   ropeAttached: () => [{ id: 'ropeTwang' }],
-  scheduledCreated: () => [{ id: 'incoming' }],
+  scheduledCreated: (e) => [{ id: SCHEDULE_CUES[e.weaponId] ?? 'incoming' }],
   crateSpawned: () => [{ id: 'crateSpawn' }],
   crateLanded: () => [{ id: 'crateLand' }],
   crateCollected: collected,

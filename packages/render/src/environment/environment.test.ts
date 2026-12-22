@@ -83,8 +83,8 @@ describe('water', () => {
 });
 
 describe('water shader', () => {
-  it('keeps cliff-base foam, sun-aware fresnel and the horizon blend in the shader source', () => {
-    expect(WATER_FRAG).toContain('shoreCloseness');
+  it('keeps shore foam, the sun path and the horizon blend in the shader source', () => {
+    expect(WATER_FRAG).toContain('float shore');
     expect(WATER_FRAG).toContain('uSunDir');
     expect(WATER_FRAG).toContain('graze');
   });

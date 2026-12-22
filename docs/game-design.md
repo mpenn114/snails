@@ -179,6 +179,32 @@ unlocks, crates and match settings.
 | 10 | Dew Bomb | Area | Water balloon; leaves a temporary puddle for 3 turns. | 5, r=3 m | Floods low pits; extinguishes salt; can drown enemies. |
 | 11 | Beetle Barrage | Special | Calls in 6 delayed shells across a line. | 18 each | Unlocked by research (Weaponry III). Telegraphed to avoid cheap kills. |
 | 12 | Snail Mail | Utility | Teleport your snail to a marked spot after a 1 turn delay. | 0 | Utility branch unlock; telegraphed arrival point. |
+| 13 | Lettuce Wall | Utility | Grows a 5 x 2 m soil bank where it lands, for cover or trapping; never buries a snail. | 0 | 2 uses; available from the start. |
+| 14 | Dew Whirl | Thrown | Yanks snails within 5 m to the impact (into water, mines, barrels), then pops. | 10, r=1.5 m | 1 use; Eye-Stalk Optics. |
+| 15 | Pepper Sneeze | Melee | Cone from the muzzle: little damage, huge shove, no crater. | 8 + knockback 14 | 2 uses; available from the start. |
+| 16 | Seed Pod Mine | Thrown | Stays where it lands, arms next turn, lasts 6 turns; beeps 1.5 s when a snail is within 1.5 m. | 30, r=2 m | 2 uses; Spiked Whorl. Blasts set it off. |
+| 17 | Conker Splitter | Bouncing | 2 s fuse, then 6 bouncing conkers. | 10 each, r=1.2 m | 2 uses; Heavy Pebbles. |
+| 18 | Acid Rain | Area | Cloud for 3 turns that nibbles the ground away. | 3 per turn, r=3 m | 1 use; Beetle Calls. |
+| 19 | Egg Timer | Thrown | Sticks to a snail or the ground and goes off after 2 turns (follows the snail). | 40, r=3 m | 1 use; Egg Hunt. |
+| 20 | Frost Lettuce | Thrown | Chills: crawl x0.3 and weaker jumps for one turn. | 8, r=3 m | 2 uses; Weather Vane. |
+| 21 | Salt Lamp | Special | Marks a 10 m strip; a turn later 4 salt patches sit on it for 3 turns. | 4 per turn (salt) | 2 uses; Salt Mining. |
+| 22 | Swap Slug | Utility | Swaps places with the snail nearest the impact (2 m). | 0 | 1 use; Hop Training. |
+
+The Gadget Crate (Conker Splitter, Seed Pod Mine) and Party Crate (Dew Whirl, Swap Slug, Egg
+Timer) give these without research. CPU snails value delayed and indirect weapons through each
+weapon's `aiHint`, and rotate one extra weapon into the search each turn.
+
+## Map hazards
+
+With the "Barrels and mushrooms" setting on (default), 3 to 8 hazards are seeded from the match
+seed away from spawns (fixed spots on the demo map):
+
+- **Pufferball barrel:** explodes when a blast reaches it (25 damage, r=3 m, small crater) and
+  chains to other barrels and mines. A projectile that hits it detonates.
+- **Bouncy mushroom:** snails falling onto the cap bounce (90% of the speed, no fall damage) and
+  projectiles ricochet off it.
+
+Both fall if the ground under them is carved away and are lost in water.
 
 ## Crates and pickups
 
@@ -245,6 +271,7 @@ Modes are content definitions; custom modes are possible via the event bus.
 | Research | Off (classic weapons only) / **On** / Fast |
 | Sudden death | Off / **Round 20** / Round 12; type water / drain / **both** |
 | Fall damage | Off / **On** / High |
+| Barrels and mushrooms | Off / **On** |
 | Friendly fire | **On** / Off |
 | Team colours | Auto or picked in the lobby |
 | Weapons demo | **Off** / On (see below) |

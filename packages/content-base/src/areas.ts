@@ -38,5 +38,24 @@ export const sporeCloud = {
   windDrift: 1,
 } satisfies AreaDefinition;
 
+/** Acid cloud: stings for 3 and eats the ground, three small craters each turn start. */
+export const acidCloud = {
+  id: 'base:acid-cloud',
+  name: 'Acid Rain',
+  defaultRadius: 3,
+  defaultTurns: 3,
+  perTurnDamage: 3,
+  erode: { radius: 0.9, drips: 3, power: 8 },
+} satisfies AreaDefinition;
+
+/** Salt patch: whoever stands in it at a turn start is salted. */
+export const saltPatch = {
+  id: 'base:salt-patch',
+  name: 'Salt Patch',
+  defaultRadius: 1.4,
+  defaultTurns: 3,
+  applyStatus: { statusId: 'base:salt', turns: 1 },
+} satisfies AreaDefinition;
+
 /** Base-game lingering areas. */
-export const areas: AreaDefinition[] = [gooSplat, puddle, sporeCloud];
+export const areas: AreaDefinition[] = [gooSplat, puddle, sporeCloud, acidCloud, saltPatch];

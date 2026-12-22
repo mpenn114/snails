@@ -135,6 +135,16 @@ export interface SpectateView {
   colour: string | null;
   hint: string;
   mySnails: SpectateSnail[];
+  /** Living teams in play order, starting with the one playing now. */
+  order: TurnChip[];
+}
+
+/** One team in the "who plays when" strip. */
+export interface TurnChip {
+  name: string;
+  colour: string;
+  mine: boolean;
+  active: boolean;
 }
 
 const alive = (t: SpectateTeam): boolean => t.snails.some((s) => s.hp === null || s.hp > 0);
@@ -152,6 +162,21 @@ export function turnsUntilMine(state: SpectateState): number | null {
     if (t.id === myTeamId) return n;
   }
   return null;
+}
+
+/** Living teams in play order, the active one first (empty before the first turn). */
+export function turnOrder(state: SpectateState): TurnChip[] {
+  const from = state.teams.findIndex((t) => t.id === state.activeTeamId);
+  if (from < 0) return [];
+  return state.teams
+    .map((_, i) => state.teams[(from + i) % state.teams.length] as SpectateTeam)
+    .filter((t, i) => i === 0 || alive(t))
+    .map((t, i) => ({
+      name: t.name,
+      colour: t.colour,
+      mine: t.id === state.myTeamId,
+      active: i === 0,
+    }));
 }
 
 /** "Your turn next" / "Your turn in N turns" or an empty string. */
@@ -178,14 +203,15 @@ export function deriveView(state: SpectateState): SpectateView {
   if (state.phase === 'ended') {
     const win = state.teams.find((t) => t.id === state.winnerTeamId);
     const colour = win?.colour ?? null;
-    return { kind: 'ended', title: endedTitle(state), colour, hint: '', mySnails };
+    return { kind: 'ended', title: endedTitle(state), colour, hint: '', mySnails, order: [] };
   }
   const active = state.teams.find((t) => t.id === state.activeTeamId);
   if (state.phase !== 'playing' || !active) {
-    return { kind: 'hidden', title: '', colour: null, hint: '', mySnails };
+    return { kind: 'hidden', title: '', colour: null, hint: '', mySnails, order: [] };
   }
   const snail = active.snails.find((s) => s.id === state.activeSnailId);
-  const title = `${active.name}'s turn${snail ? ` — ${snail.name}` : ''}`;
+  const owner = active.name.endsWith('s') ? `${active.name}'` : `${active.name}'s`;
+  const title = `${owner} turn${snail ? ` — ${snail.name}` : ''}`;
   const isMine = active.id === state.myTeamId;
   return {
     kind: isMine ? 'myTurn' : 'waiting',
@@ -193,5 +219,6 @@ export function deriveView(state: SpectateState): SpectateView {
     colour: active.colour,
     hint: turnHint(state),
     mySnails,
+    order: turnOrder(state),
   };
 }

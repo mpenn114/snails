@@ -6,6 +6,7 @@ import * as jingle from './sfx-jingles.js';
 import * as hit from './sfx-impacts.js';
 import { launch } from './sfx-weapons.js';
 import * as world from './sfx-world.js';
+import * as gadget from './sfx-gadgets.js';
 import { speak } from './voices.js';
 
 /** How a cue is rendered. */
@@ -84,6 +85,18 @@ const SOUNDS: Readonly<Record<CueId, SoundDesign>> = {
   hillScored: { build: (k) => jingle.hillScored(k), priority: 5, verb: 0.3 },
   victory: { build: (k) => jingle.victory(k), priority: 9, verb: 0.3, cooldown: 2 },
   defeat: { build: (k) => jingle.defeat(k), priority: 9, verb: 0.3, cooldown: 2 },
+  sneeze: { build: (k) => gadget.sneeze(k), priority: 7, verb: 0.2 },
+  wallGrow: { build: (k) => gadget.wallGrow(k), priority: 6, verb: 0.2 },
+  whirl: { build: (k) => gadget.whirl(k), priority: 6, verb: 0.25 },
+  acidCloud: { build: (k) => gadget.acidCloud(k), priority: 5, verb: 0.2, cooldown: 0.3 },
+  saltGlow: { build: (k) => gadget.saltGlow(k), priority: 5, verb: 0.4, cooldown: 0.4 },
+  mineArm: { build: (k) => gadget.mineArm(k), priority: 5, verb: 0.15 },
+  mineBeep: { build: (k) => gadget.mineBeep(k), priority: 8, verb: 0.1 },
+  barrelHiss: { build: (k) => gadget.barrelHiss(k), priority: 7, verb: 0.15, cooldown: 0.15 },
+  barrelBurst: { build: (k) => gadget.barrelBurst(k), priority: 7, verb: 0.3 },
+  boing: { build: (k) => gadget.boing(k), priority: 5, verb: 0.15, cooldown: 0.1 },
+  swap: { build: (k) => gadget.swap(k), priority: 6, verb: 0.35, cooldown: 0.3 },
+  eggStick: { build: (k) => gadget.eggStick(k), priority: 7, verb: 0.15 },
   voice: {
     build: (k, r) => speak(k, r.mood ?? 'select', r.snailId),
     bus: 'voice',

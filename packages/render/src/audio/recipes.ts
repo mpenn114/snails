@@ -37,6 +37,18 @@ export const CUE_IDS = [
   'hillScored',
   'victory',
   'defeat',
+  'sneeze',
+  'wallGrow',
+  'whirl',
+  'acidCloud',
+  'saltGlow',
+  'mineArm',
+  'mineBeep',
+  'barrelHiss',
+  'barrelBurst',
+  'boing',
+  'swap',
+  'eggStick',
   'voice',
 ] as const;
 

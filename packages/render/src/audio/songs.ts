@@ -39,7 +39,7 @@ const MATCH: Song = {
   swing: 0.62,
   scale: scaleOf('c', MAJOR),
   drive: 'bounce',
-  form: ['intro', 'a', 'b', 'a', 'bridge'],
+  form: ['intro', 'a', 'b', 'a2', 'bridge'],
   loopFrom: 1,
   sections: {
     intro: { chords: ['C', 'Am', 'F', 'G'], melody: rest4, lead: 'none', cap: 1 },
@@ -58,7 +58,7 @@ const MATCH: Song = {
       ],
     },
     b: {
-      chords: ['F', 'G', 'Em', 'Am', 'F', 'G', 'C', 'C'],
+      chords: ['F', 'G', 'Em', 'Am', 'F', 'G', 'C', 'G'],
       lead: 'marimba',
       melody: [
         'a5:1 g5:.5 f5:.5 a5:2',
@@ -68,7 +68,22 @@ const MATCH: Song = {
         'f5:.5 g5:.5 a5:.5 c6:.5 a5:1 f5:1',
         'g5:.5 a5:.5 b5:.5 d6:.5 b5:1 g5:1',
         'c6:1 g5:.5 e5:.5 c5:1 e5:1',
-        'g5:.5 -:.5 g5:.5 -:.5 c6:2',
+        'g5:.5 -:.5 g5:.5 -:.5 d5:1 b4:1',
+      ],
+    },
+    // The hook again, developed: it climbs higher and fills its own gaps.
+    a2: {
+      chords: ['C', 'Am', 'F', 'G', 'C', 'Am', 'Dm', 'G'],
+      lead: 'whistle',
+      melody: [
+        'e5:.5 g5:.5 c6:.5 a5:.5 g5:.5 a5:.5 e5:1',
+        'c5:.5 e5:.5 -:.5 g5:.5 e5:.5 d5:.5 a4:1',
+        'a4:.5 c5:.5 f5:.5 a5:.5 g5:.5 f5:.5 e5:.5 c5:.5',
+        'd5:.5 g5:.5 b5:1 a5:.5 g5:.5 -:1',
+        'e5:.5 g5:.5 -:.5 a5:.5 g5:1 c6:1',
+        'a5:.5 e5:.5 -:.5 c6:.5 a5:1 g5:1',
+        'f5:.5 e5:.5 d5:.5 f5:.5 a5:.5 c6:.5 a5:1',
+        'b5:.5 a5:.5 g5:.5 f5:.5 d5:2',
       ],
     },
     bridge: {
@@ -114,7 +129,7 @@ const LOBBY: Song = {
       ],
     },
     b: {
-      chords: ['Bb', 'C', 'Am', 'Dm', 'Bb', 'C', 'F', 'F'],
+      chords: ['Bb', 'C', 'Am', 'Dm', 'Bb', 'C', 'F', 'C'],
       lead: 'whistle',
       melody: [
         'd5:1.5 f5:.5 bb5:2',
@@ -124,7 +139,7 @@ const LOBBY: Song = {
         'd5:.5 f5:.5 bb5:1 a5:1 f5:1',
         'e5:.5 g5:.5 c6:1 bb5:1 g5:1',
         'a5:1 f5:1 c5:2',
-        '-:2 c5:.5 e5:.5 f5:1',
+        'e5:1 -:1 c5:.5 e5:.5 g5:1',
       ],
     },
   },

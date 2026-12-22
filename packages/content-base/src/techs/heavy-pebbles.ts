@@ -10,8 +10,9 @@ export const heavyPebbles = {
   researchTurns: 2,
   prerequisites: [],
   anyOf: ['salt-mining', 'sticky-slime'],
-  description: 'Pebble Toss +25% damage and radius.',
+  description: 'Pebble Toss +25% damage and radius. Unlocks Conker Splitter.',
   effects: [
+    { type: 'unlockWeapon', weaponId: 'base:conker-splitter' },
     { type: 'modifyWeapon', weaponId: 'base:pebble-toss', stat: 'damage', op: 'mul', value: 1.25 },
     { type: 'modifyWeapon', weaponId: 'base:pebble-toss', stat: 'radius', op: 'mul', value: 1.25 },
   ],

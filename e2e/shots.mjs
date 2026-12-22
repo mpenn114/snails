@@ -33,6 +33,12 @@ const DISPLAY_SHOTS = [
     'Display, High: close-up from the landward side so the contact shadow and slope grounding read',
     '&az=2.4&dist=2.8',
   ],
+  ...['turntable', 'expressions', 'actions', 'hats'].map((sheet) => [
+    `snail-${sheet}`,
+    'close',
+    `Snail studio: ${sheet} sheet`,
+    `&studio=${sheet}`,
+  ]),
   ['display-wide', 'wide', 'Display 1920x1080, High: wide overview of the island'],
   ['display-crater', 'crater', 'Display 1920x1080, High: fresh explosion crater'],
   [
@@ -137,9 +143,38 @@ async function settled(page) {
   }
 }
 
+/** Broadcast HUD states scripted by the display's `?demo=` harness (see harness/hud-demo.ts). */
+const HUD_SHOTS = [
+  ['hud-play', 'play', 'TV HUD: scoreboard, round, timer dial and wind'],
+  ['hud-turn', 'turn', 'TV HUD: turn intro banner'],
+  ['hud-urgent', 'urgent', 'TV HUD: last five seconds of the turn'],
+  ['hud-combat', 'combat', 'TV HUD: weapon callout, damage numbers, kill feed, announcer'],
+  ['hud-sudden', 'sudden', 'TV HUD: sudden death'],
+  ['hud-victory', 'victory', 'TV HUD: victory title card'],
+  ['hud-awards', 'awards', 'TV HUD: awards screen'],
+  ['hud-pause', 'pause', 'TV HUD: host menu'],
+];
+
+async function hudShots(browser, base, errors) {
+  const ctx = await browser.newContext({ viewport: DISPLAY_VIEWPORT, deviceScaleFactor: 1 });
+  for (const [name, state, caption] of HUD_SHOTS) {
+    if (only && !only.includes(name)) continue;
+    const page = await ctx.newPage();
+    watch(page, name, errors);
+    await page.goto(`${base}/display/?demo=${state}&tier=medium&mute=1`);
+    await page.waitForFunction(() => window.__hudReady === true, null, { timeout: 900000 });
+    await page.waitForTimeout(Number(process.env.SHOTS_HUD_WAIT ?? 1600));
+    await page.screenshot({ path: join(out, `${name}.png`), timeout: SHOT_TIMEOUT });
+    captions.push({ file: `${name}.png`, caption });
+    step(`saved ${name}.png`);
+    await page.close();
+  }
+  await ctx.close();
+}
+
 /** Opens the research screen on the phone and saves its screenshot. */
 async function researchShot(active) {
-  await active.locator('button.shell-btn', { hasText: 'Research' }).click();
+  await active.locator('button.rs-open').click();
   await active.waitForSelector('.rs.open .rs-card', { timeout: 30000 });
   await active.screenshot({ path: join(out, 'phone-research.png'), timeout: SHOT_TIMEOUT });
   captions.push({
@@ -246,6 +281,7 @@ const errors = [];
 try {
   browser = await chromium.launch({ args: GL_ARGS });
   await displayShots(browser, base, errors);
+  await hudShots(browser, base, errors);
   if (!only || only.includes('phone-my-turn')) await phoneShot(browser, base, errors);
   sheet();
   if (errors.length) fail(`uncaught page errors:\n${errors.join('\n')}`);

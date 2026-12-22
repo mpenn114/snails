@@ -75,6 +75,12 @@ export const WeaponSchema = z
      * firer along the facing, and the firer is never hurt by them.
      */
     melee: z.object({ reach: pos }).strict().optional(),
+    /** Sub-munition: only ever spawned by another weapon, never offered to players. */
+    hidden: z.boolean().optional(),
+    /** Damage the AI should assume for weapons whose hurt is delayed or indirect. */
+    aiHint: z.object({ radius: pos, maxDamage: nonNeg, knockback: nonNeg }).strict().optional(),
+    /** One-line flavour text shown to players. */
+    description: z.string().min(1).optional(),
     /** False for weapons that do not end the action phase when used (utilities); default true. */
     endsAction: z.boolean().optional(),
   })
@@ -128,6 +134,8 @@ export const StatusSchema = z
     perTurnDamage: nonNeg.optional(),
     /** Crawl speed multiplier while afflicted (default 1). */
     moveSpeedMultiplier: nonNeg.optional(),
+    /** Jump speed multiplier while afflicted (default 1). */
+    jumpMultiplier: nonNeg.optional(),
     /** Duration in turns when the applying effect gives none (default 1). */
     defaultTurns: posInt.optional(),
     /** Ids of statuses removed when this one is applied. */
@@ -156,6 +164,14 @@ export const AreaSchema = z
       .optional(),
     /** Metres the area drifts downwind per turn per unit of wind strength (0 = fixed). */
     windDrift: nonNeg.optional(),
+    /**
+     * Eats the terrain: each turn start carves `drips` craters of `radius` m on the ground under
+     * the area (a fixed spiral pattern, so it is deterministic).
+     */
+    erode: z
+      .object({ radius: pos, drips: z.number().int().min(1).max(12), power: nonNeg.optional() })
+      .strict()
+      .optional(),
     /** Snails inside drown (die with cause `drown`). */
     drowns: z.boolean().optional(),
     /**

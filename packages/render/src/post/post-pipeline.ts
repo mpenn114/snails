@@ -1,4 +1,4 @@
-import { HalfFloatType, Uniform, Vector3 } from 'three';
+import { Color, HalfFloatType, Uniform, Vector3 } from 'three';
 import type { Camera, Scene, WebGLRenderer } from 'three';
 import type { PostConfig } from './post-config.js';
 
@@ -68,6 +68,8 @@ function addAo(
   pass.configuration.aoRadius = ao.radius;
   pass.configuration.distanceFalloff = ao.distanceFalloff;
   pass.configuration.intensity = ao.intensity;
+  // Occlusion tints towards blue-violet rather than black.
+  pass.configuration.color = new Color(ao.color);
   composer.addPass(pass);
 }
 
@@ -92,15 +94,15 @@ function buildEffects(cfg: PostConfig, pp: Pp): InstanceType<Pp['Effect']>[] {
     ]);
     effects.push(new pp.Effect('WarmGradeEffect', WARM_GRADE_FRAGMENT, { uniforms }));
   }
-  effects.push(new pp.ToneMappingEffect({ mode: pp.ToneMappingMode.AGX }));
+  effects.push(new pp.ToneMappingEffect({ mode: pp.ToneMappingMode.NEUTRAL }));
   if (cfg.vignette) effects.push(new pp.VignetteEffect(cfg.vignette));
   return effects;
 }
 
 /**
  * Builds the composer for a config. `full`: render, N8AO, then one pass of bloom + warm grade +
- * AgX tone mapping + vignette, then SMAA. `basic`: render, AgX tone mapping, SMAA. The renderer's
- * own tone mapping does not apply to render targets, so AgX lives in the chain exactly once.
+ * neutral tone mapping + vignette, then SMAA. `basic`: render, neutral tone mapping, SMAA. The renderer's
+ * own tone mapping does not apply to render targets, so neutral lives in the chain exactly once.
  */
 export async function createPostPipeline(deps: PostPipelineDeps): Promise<FrameRenderer> {
   const modules = await (deps.load ?? loadPostModules)();

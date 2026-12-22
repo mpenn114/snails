@@ -99,6 +99,26 @@ describe('movement and pickup cues', () => {
   });
 });
 
+describe('expansion weapons and hazards', () => {
+  it('has a launch design for every new weapon and maps the new events', () => {
+    for (const w of 'lettuce-wall dew-whirl pepper-sneeze seed-pod-mine conker-splitter acid-rain egg-timer frost-lettuce salt-lamp swap-slug'.split(
+      ' ',
+    )) {
+      expect(WEAPON_SOUND_IDS, w).toContain(`base:${w}`);
+    }
+    const ids = (e: unknown) => cuesForEvent(ev(e)).map((c) => c.id);
+    expect(ids({ type: 'meleeStruck', weaponId: 'base:pepper-sneeze' })).toEqual(['sneeze']);
+    expect(ids({ type: 'objectTriggered', kind: 'barrel' })).toEqual(['barrelHiss']);
+    expect(ids({ type: 'objectTriggered', kind: 'mine' })).toEqual(['mineBeep']);
+    expect(ids({ type: 'objectRemoved', kind: 'barrel', reason: 'exploded' })).toEqual([
+      'barrelBurst',
+    ]);
+    expect(ids({ type: 'mushroomBounced' })).toEqual(['boing']);
+    expect(ids({ type: 'scheduledCreated', weaponId: 'base:egg-timer' })).toEqual(['eggStick']);
+    expect(ids({ type: 'areaCreated', kind: 'base:acid-cloud' })).toEqual(['acidCloud']);
+  });
+});
+
 describe('event cues', () => {
   it('maps events', () => {
     expect(cuesForEvent(ev({ type: 'projectileFired', weaponId: 'w' }))).toEqual([

@@ -1,12 +1,14 @@
+import { iconSvg } from '@snails/render';
 import type { WireEvent } from '@snails/protocol';
 import type { ControllerClient } from '../net/client';
 
 const TOAST_MS = 3000;
 const CRATE_TOAST_CSS =
-  '.crate-toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));' +
-  'transform:translateX(-50%);max-width:90vw;padding:10px 16px;border-radius:12px;' +
-  'background:rgba(20,40,20,.92);color:#fff;font-weight:600;z-index:60;' +
-  'box-shadow:0 4px 16px rgba(0,0,0,.35);text-align:center}';
+  '.crate-toast{position:fixed;left:50%;top:calc(84px + env(safe-area-inset-top));transform:translateX(-50%);z-index:60;' +
+  'display:flex;align-items:center;gap:10px;width:max-content;max-width:90vw;box-sizing:border-box;padding:8px 18px 8px 12px;border-radius:999px;' +
+  'background:linear-gradient(180deg,#ffe9a8,#ffc94d);color:var(--snl-ink);border:2.5px solid var(--snl-ink);' +
+  'font:800 var(--snl-text-m) var(--snl-font);box-shadow:0 6px 18px rgba(0,0,0,.4);text-align:left}' +
+  '.crate-toast svg{width:30px;height:30px;flex:none}';
 
 /** Toast texts for crates collected by one of `myTeams` (pure). */
 export function crateToasts(events: readonly WireEvent[], myTeams: readonly string[]): string[] {
@@ -33,8 +35,11 @@ export function mountCrateToast(
   const off = client.on('eventBatch', (b) => {
     const texts = crateToasts(b.events, getMyTeams());
     if (texts.length === 0) return;
-    toast.textContent = texts.join(' | ');
-    toast.style.display = 'block';
+    const label = document.createElement('span');
+    label.textContent = texts.join(' | ');
+    toast.innerHTML = iconSvg('ui:crate');
+    toast.append(label);
+    toast.style.display = 'flex';
     clearTimeout(timer);
     timer = setTimeout(() => (toast.style.display = 'none'), TOAST_MS);
   });

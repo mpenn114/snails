@@ -17,8 +17,12 @@ export interface DamageContext {
   techs?: TechRegistry;
 }
 
-/** Damage specs (with knockback) of every `damage` effect of a weapon. */
+/**
+ * Damage specs (with knockback) of a weapon: its `aiHint` if it has one (delayed or indirect
+ * weapons such as mines, eggs and conkers), else every `damage` effect.
+ */
 export function damageSpecs(weapon: WeaponDefinition): DamageSpec[] {
+  if (weapon.aiHint) return [{ ...weapon.aiHint, falloff: 'linear' }];
   const out: DamageSpec[] = [];
   for (const e of weapon.effects) {
     if (e.type === 'damage') {

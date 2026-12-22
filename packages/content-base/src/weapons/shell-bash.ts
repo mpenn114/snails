@@ -11,6 +11,7 @@ export const shellBash = {
   id: 'base:shell-bash',
   name: 'Shell Bash',
   category: 'melee',
+  description: 'Headbutt. Simple, personal, and very satisfying near water.',
   launch: { minSpeed: 1, maxSpeed: 1, gravityScale: 0, windScale: 0, projectileRadius: 0.1 },
   fuseSeconds: 0,
   melee: { reach: 1 },

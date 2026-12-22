@@ -2,6 +2,7 @@
 import { between, hiss, mallet, tone, vary, type Kit } from './kit.js';
 import { bell } from './kit.js';
 import { blastScale, shellTapHz } from './recipes.js';
+import { GADGET_BLASTS } from './sfx-gadgets.js';
 
 /** Falling clods and grit after a blast. */
 function debris(k: Kit, size: number, g: number): void {
@@ -89,6 +90,9 @@ export function explosion(k: Kit, weaponId: string | undefined, radius: number |
   } else if (weaponId === 'base:dew-bomb') {
     boom(k, size * 0.7, gain * 0.65, 2200);
     splash(k, gain * 0.8);
+  } else if (weaponId && weaponId in GADGET_BLASTS) {
+    boom(k, size * 0.6, gain * 0.6, 2800);
+    GADGET_BLASTS[weaponId]!(k);
   } else {
     boom(k, size, gain, weaponId === 'base:shell-drill' ? 4200 : 3000);
   }

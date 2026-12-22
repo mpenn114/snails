@@ -14,18 +14,28 @@ export interface FlightState {
 }
 
 /** Sound families. */
-export type FlightKind = 'whistle' | 'rocket' | 'grind' | 'buzz' | 'rumble';
+export type FlightKind =
+  'whistle' | 'rocket' | 'grind' | 'buzz' | 'rumble' | 'swirl' | 'flutter' | 'tick';
+
+const KINDS: Readonly<Record<string, FlightKind>> = {
+  'base:radula-missile': 'rocket',
+  'base:shell-drill': 'grind',
+  'base:beetle-barrage': 'buzz',
+  'base:pebble-roller': 'rumble',
+  'base:conker': 'rumble',
+  'base:conker-splitter': 'rumble',
+  'base:dew-whirl': 'swirl',
+  'base:lettuce-wall': 'flutter',
+  'base:frost-lettuce': 'flutter',
+  'base:egg-timer': 'tick',
+};
 
 /**
  * The family a weapon's projectile sounds like.
  * @param weaponId weapon id
  */
 export function flightKind(weaponId: string): FlightKind {
-  if (weaponId === 'base:radula-missile') return 'rocket';
-  if (weaponId === 'base:shell-drill') return 'grind';
-  if (weaponId === 'base:beetle-barrage') return 'buzz';
-  if (weaponId === 'base:pebble-roller') return 'rumble';
-  return 'whistle';
+  return KINDS[weaponId] ?? 'whistle';
 }
 
 /**
@@ -39,6 +49,9 @@ export function flightPitch(kind: FlightKind, s: Pick<FlightState, 'vy' | 'speed
   if (kind === 'rocket') return clamp(600 + s.speed * 40, 500, 2400);
   if (kind === 'grind') return 120;
   if (kind === 'buzz') return 170;
+  if (kind === 'swirl') return clamp(600 + s.vy * 30, 300, 1400);
+  if (kind === 'flutter') return clamp(2200 + s.vy * 60, 1200, 3600);
+  if (kind === 'tick') return 2100;
   return clamp(150 + s.speed * 20, 120, 500);
 }
 
@@ -57,6 +70,27 @@ const LEVEL: Readonly<Record<FlightKind, number>> = {
   grind: 0.14,
   buzz: 0.1,
   rumble: 0.35,
+  swirl: 0.3,
+  flutter: 0.12,
+  tick: 0.09,
+};
+
+/** Noise-based families and their filter type. */
+const NOISE_FILTER: Readonly<Partial<Record<FlightKind, BiquadFilterType>>> = {
+  rocket: 'bandpass',
+  rumble: 'lowpass',
+  swirl: 'bandpass',
+  flutter: 'bandpass',
+};
+
+/** LFO rate (Hz) and depth (Hz) of the pitch or filter wobble. */
+const WOBBLE: Readonly<Partial<Record<FlightKind, readonly [number, number]>>> = {
+  whistle: [7, 14],
+  grind: [47, 30],
+  buzz: [33, 30],
+  swirl: [5, 260],
+  flutter: [19, 900],
+  tick: [6, 500],
 };
 
 function wobble(ac: BaseAudioContext, rate: number, depth: number, to: AudioParam): OscillatorNode {
@@ -81,25 +115,26 @@ function buildLoop(ac: BaseAudioContext, out: AudioNode, kind: FlightKind): Loop
   } else amp.connect(out);
   const filter = ac.createBiquadFilter();
   filter.connect(amp);
-  if (kind === 'rocket' || kind === 'rumble') {
+  const wob = WOBBLE[kind];
+  const noise = NOISE_FILTER[kind];
+  if (noise) {
     const src = ac.createBufferSource();
     src.buffer = noiseBufferFor(ac);
     src.loop = true;
-    filter.type = kind === 'rocket' ? 'bandpass' : 'lowpass';
-    filter.Q.value = 1.4;
+    filter.type = noise;
+    filter.Q.value = kind === 'swirl' ? 4 : 1.4;
     src.connect(filter);
     src.start();
-    return { kind, src, extra: undefined, param: filter.frequency, amp, pan };
+    const extra = wob ? wobble(ac, wob[0], wob[1], filter.frequency) : undefined;
+    return { kind, src, extra, param: filter.frequency, amp, pan };
   }
   const osc = ac.createOscillator();
-  osc.type = kind === 'whistle' ? 'sine' : 'sawtooth';
+  osc.type = kind === 'whistle' ? 'sine' : kind === 'tick' ? 'square' : 'sawtooth';
   filter.type = 'lowpass';
-  filter.frequency.value = kind === 'whistle' ? 4000 : 1400;
+  filter.frequency.value = kind === 'whistle' || kind === 'tick' ? 4000 : 1400;
   osc.connect(filter);
   osc.start();
-  const rate = kind === 'whistle' ? 7 : kind === 'grind' ? 47 : 33;
-  const depth = kind === 'whistle' ? 14 : 30;
-  const extra = wobble(ac, rate, depth, osc.frequency);
+  const extra = wob ? wobble(ac, wob[0], wob[1], osc.frequency) : undefined;
   return { kind, src: osc, extra, param: osc.frequency, amp, pan };
 }
 

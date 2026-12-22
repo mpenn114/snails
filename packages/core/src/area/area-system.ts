@@ -2,6 +2,8 @@ import type { ContentRegistry } from '../content/registry.js';
 import type { AreaDefinition, StatusDefinition } from '../content/types.js';
 import { applyDamage, livingSnails } from '../entities/snail.js';
 import { distance } from '../math/vec3.js';
+import { carveAt } from '../physics/explosion.js';
+import { findGround } from '../terrain/collision.js';
 import { windAcceleration } from '../physics/ballistics.js';
 import { SNAIL_RADIUS } from '../physics/projectile-system.js';
 import type { SimContext } from '../sim/types.js';
@@ -108,6 +110,23 @@ function drift(ctx: SimContext, area: AreaInstance, def: AreaDefinition): void {
   ctx.emit({ type: 'areaMoved', areaId: area.id, position: { ...area.position } });
 }
 
+/** Carves the drips of an eroding area on the ground, spiralling outwards (golden angle). */
+function erodeGround(ctx: SimContext, area: AreaInstance, e: NonNullable<AreaDefinition['erode']>) {
+  for (let i = 0; i < e.drips; i++) {
+    const k = i + area.turnsLeft * e.drips;
+    const a = k * 2.39996;
+    const r = area.radius * Math.sqrt(((k * 0.618) % 1) * 0.9);
+    const x = area.position.x + Math.cos(a) * r;
+    const z = area.position.z + Math.sin(a) * r;
+    const hit = findGround(
+      ctx.terrain,
+      { x, y: area.position.y + area.radius, z },
+      3 * area.radius,
+    );
+    if (hit) carveAt(ctx, hit.point, e.radius, true, e.power);
+  }
+}
+
 /**
  * Turn-start hook body. For every area, in creation order: drift with the wind (`windDrift`
  * metres per unit of wind strength), then affect each living snail inside (per-turn damage,
@@ -119,6 +138,7 @@ export function processAreasAtTurnStart(ctx: SimContext, r: AreaRegistries): voi
     const def = r.areas.get(area.kind);
     if (def) {
       drift(ctx, area, def);
+      if (def.erode) erodeGround(ctx, area, def.erode);
       if (isWaterArea(def)) applyWater(ctx, area, def);
       else
         for (const snail of livingSnails(ctx.state)) {

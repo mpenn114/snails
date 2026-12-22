@@ -1,5 +1,5 @@
 import { createEventCueMapper, heartbeatIntervalMs } from '@snails/render';
-import type { CueRequest, EventCueMapper, FlightState, Mood } from '@snails/render';
+import type { CueRequest, EventCueMapper, FlightState, MusicMood } from '@snails/render';
 import { decodeEventBatch, decodeSnapshot } from '@snails/protocol';
 import type { ServerMessage } from '@snails/protocol';
 import type { SimEvent } from '@snails/core';
@@ -10,7 +10,7 @@ export interface CuePort {
   play(req: CueRequest): void;
   startMusic(): void;
   stopMusic(): void;
-  setMood(mood: Mood): void;
+  setMood(mood: MusicMood): void;
   setIntensity(n: number): void;
   startAmbience(): void;
   stopAmbience(): void;
@@ -139,7 +139,7 @@ export function createDisplayAudio(
 ): DisplayAudio {
   let s = fresh();
   let nextBeat = 0;
-  const begin = (mood: Mood): void => {
+  const begin = (mood: MusicMood): void => {
     s = fresh();
     port.syncFlights([]);
     port.setMood(mood);
