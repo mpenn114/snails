@@ -29,6 +29,8 @@ export interface HudState {
   power: number | null;
   /** Whether the research tree exists in this match. */
   research?: boolean;
+  /** Suggested research while the person at the computer has none on the go. */
+  picks?: readonly { id: string; name: string }[];
 }
 
 /** First visible weapon index so that the selected one is on screen. */
@@ -87,11 +89,14 @@ export function hudMarkup(s: HudState): string {
   // Some trials are pure movement: no power bar, weapons or aim to show.
   if (s.weapons.length === 0)
     return `${status}<p class="lh-unarmed">No weapons this time: it is all crawling and hopping.</p><div class="lh-weapons"></div><div class="lh-keys">${keysHtml(false, false)}</div>`;
+  const nudge = s.picks?.length
+    ? `<div class="lh-nudge"><b>\u2697 Nothing researching</b>${s.picks.map((p) => `<button type="button" data-pick="${esc(p.id)}">${esc(p.name)}</button>`).join('')}<small>or press Tab</small></div>`
+    : '';
   const label =
     s.power === null
       ? `Hold to ${fireLabel(chosen).toLowerCase()} &mdash; ${esc(chosen?.name ?? '')}`
       : `${power}%`;
-  return `${status}<div class="lh-row"><div class="lh-angle">${angleSvg(s.angle)}<span>${Math.round((s.angle * 180) / Math.PI)}&deg;</span></div>
+  return `${nudge}${status}<div class="lh-row"><div class="lh-angle">${angleSvg(s.angle)}<span>${Math.round((s.angle * 180) / Math.PI)}&deg;</span></div>
     <div class="lh-mid"><div class="lh-power"><i style="width:${power}%"></i><span>${label}</span></div>
     <div class="lh-weapons">${weaponsHtml(s)}</div></div></div><div class="lh-keys">${keysHtml(s.research !== false, true)}</div>`;
 }

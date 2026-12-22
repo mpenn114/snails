@@ -51,5 +51,6 @@ export const HUD_BASE_CSS = `
 .pips i.dead{background:rgba(0,0,0,.5);border-color:rgba(var(--snl-paper-rgb),.3)}
 .pips .extra{margin-left:auto;white-space:nowrap;opacity:.9}
 .pips .extra.busy{animation:hud-glow 1.4s ease-in-out infinite}
+.pips .extra.idle{color:#ffd666;font-weight:900;opacity:1}
 @keyframes hud-glow{50%{opacity:.35}}
 `;

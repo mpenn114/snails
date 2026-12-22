@@ -1,5 +1,11 @@
 import { decodeSnapshot, type ServerMessage, type WireTeamEntry } from '@snails/protocol';
-import { weapons } from '@snails/content-base';
+import { technologies, weapons } from '@snails/content-base';
+import {
+  suggestResearch,
+  type GameState,
+  type Team,
+  type TechnologyDefinition,
+} from '@snails/core';
 import { defaultWeaponId, stockFor, weaponBlock, type InventoryView } from '@snails/protocol';
 import type { Action } from './bindings';
 import { safeStorage } from '../hud/preferences';
@@ -49,6 +55,20 @@ function usable(s: State) {
   return weapons
     .filter((w) => weaponBlock(w, inv) === null)
     .map((weapon) => ({ weapon, stock: stockFor(weapon, inv) }));
+}
+
+/** Three suggestions for the team about to play, if it has nothing on the go. */
+function researchPicks(s: State, team: string | undefined): TechnologyDefinition[] {
+  const entry = s.research.get(team ?? '');
+  const setting = s.match.settings.research;
+  if (setting === 'off' || !entry?.research) return [];
+  const byId = new Map(technologies.map((t) => [t.id, t]));
+  return suggestResearch(
+    { research: setting } as GameState,
+    { researched: entry.researched ?? [], research: entry.research } as unknown as Team,
+    technologies,
+    { get: (id) => byId.get(id) },
+  );
 }
 
 function statusLine(s: State, mine: boolean): string {
@@ -144,6 +164,8 @@ class SoloMatch {
       const id = (e.target as HTMLElement).closest<HTMLElement>('[data-weapon]')?.dataset['weapon'];
       (document.activeElement as HTMLElement | null)?.blur();
       if (id) this.select(id);
+      const tech = (e.target as HTMLElement).closest<HTMLElement>('[data-pick]')?.dataset['pick'];
+      if (tech) commander(this.s, this.deps.session)?.send({ type: 'queueResearch', techId: tech });
     });
   }
 
@@ -249,6 +271,7 @@ class SoloMatch {
       angle: this.controls.angle,
       power: this.controls.power,
       research: s.match.settings.research !== 'off',
+      picks: mine ? researchPicks(s, team?.id) : [],
     };
   }
 
