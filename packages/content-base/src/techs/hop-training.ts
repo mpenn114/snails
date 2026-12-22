@@ -9,8 +9,9 @@ export const hopTraining: TechnologyDefinition = {
   cost: 35,
   researchTurns: 2,
   prerequisites: ['lubricated-foot'],
-  description: '+1 jump charge (a mid-air jump); jumps 30% longer.',
+  description: '+1 jump charge (a mid-air jump); jumps 30% longer. Unlocks Swap Slug.',
   effects: [
+    { type: 'unlockWeapon', weaponId: 'base:swap-slug' },
     {
       type: 'modifyStat',
       stat: 'jumpCharges',

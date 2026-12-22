@@ -9,8 +9,9 @@ export const weatherVane: TechnologyDefinition = {
   cost: 20,
   researchTurns: 1,
   prerequisites: [],
-  description: "Next turn's wind is shown in advance.",
+  description: "Next turn's wind is shown in advance. Unlocks Frost Lettuce.",
   effects: [
+    { type: 'unlockWeapon', weaponId: 'base:frost-lettuce' },
     {
       type: 'setFlag',
       flag: 'seeNextWind',

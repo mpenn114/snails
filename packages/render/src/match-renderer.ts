@@ -11,6 +11,7 @@ import { moodForSeed, moodSeedFromGrid, type MoodName } from './environment/mood
 import { createWindParticles, type WindParticles } from './environment/wind-particles.js';
 import { ScheduledLayer } from './effects/scheduled-layer.js';
 import { AreaLayer } from './effects/area-layer.js';
+import { ObjectLayer } from './effects/object-layer.js';
 import { HillLayer } from './effects/hill-layer.js';
 import { StrandEffects } from './effects/strand-effects.js';
 import { CrateLayer } from './effects/crate-layer.js';
@@ -105,6 +106,7 @@ interface Built {
   snails: SnailLayer;
   projectiles: ProjectileLayer;
   areas: AreaLayer;
+  objects: ObjectLayer;
   hill: HillLayer;
   strands: StrandEffects;
   scheduled: ScheduledLayer;
@@ -121,6 +123,17 @@ interface Built {
 
 function aoMode(detail: boolean): 'full' | 'cheap' {
   return detail ? 'full' : 'cheap';
+}
+
+/** The layers that draw the items lying in the world. */
+function makeItemLayers() {
+  return {
+    areas: new AreaLayer(),
+    scheduled: new ScheduledLayer(),
+    crates: new CrateLayer(),
+    objects: new ObjectLayer(),
+    hill: new HillLayer(),
+  };
 }
 
 /**
@@ -213,10 +226,9 @@ export class MatchRenderer {
     const snails = this.makeSnails(view, grid);
     snails.setWaterLevel(waterLevel);
     const projectiles = this.makeProjectiles(q);
-    const areas = new AreaLayer();
+    const items = makeItemLayers();
+    const { areas, scheduled, crates, objects, hill } = items;
     const strands = this.makeStrands(q.particleScale);
-    const [scheduled, crates] = [new ScheduledLayer(), new CrateLayer()];
-    const hill = new HillLayer();
     const explosions = this.makeExplosions(q.particleScale, q.maxDynamicLights);
     const props = this.makeProps(grid, waterLevel, q, mapStyle);
     view.roots.entities.add(snails.group, snails.debrisGroup, ...(props ? [props.group] : []));
@@ -226,7 +238,7 @@ export class MatchRenderer {
     const effects = [projectiles, areas, scheduled, explosions, splashes, strands, crates].map(
       (l) => l.group,
     );
-    view.roots.effects.add(...effects, hill.group, wind.object);
+    view.roots.effects.add(...effects, objects.group, hill.group, wind.object);
     const rig = createRig(view.camera, grid, this.deps.rigOptions);
     const built: Built = {
       view,
@@ -234,11 +246,8 @@ export class MatchRenderer {
       replica: new TerrainReplica({ grid }),
       snails,
       projectiles,
-      areas,
-      hill,
+      ...items,
       strands,
-      scheduled,
-      crates,
       props,
       explosions,
       splashes,
@@ -330,6 +339,7 @@ export class MatchRenderer {
     if (b.props) add(b.props.updater);
     add(b.projectiles.updater);
     add(b.areas.updater);
+    add(b.objects.updater);
     add(b.hill.updater);
     add(b.strands.updater);
     add(b.scheduled.updater);
@@ -379,6 +389,7 @@ export class MatchRenderer {
     this.built?.explosions.handleEvents(events);
     this.built?.strands.handleEvents(events);
     this.built?.crates.handleEvents(events);
+    this.built?.objects.handleEvents(events);
     this.built?.snails.handleEvents(events);
     this.built?.unlock.handleEvents(events);
     this.shakeCamera(events);
@@ -448,6 +459,7 @@ export class MatchRenderer {
     b.props?.dispose();
     b.projectiles.dispose();
     b.areas.dispose();
+    b.objects.dispose();
     b.hill.dispose();
     b.strands.dispose();
     b.scheduled.dispose();

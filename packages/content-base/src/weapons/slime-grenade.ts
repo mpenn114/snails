@@ -10,6 +10,7 @@ export const slimeGrenade = {
   id: 'base:slime-grenade',
   name: 'Slime Grenade',
   category: 'thrown',
+  description: 'Bounce-free goo bomb. Everyone nearby gets sticky and slow.',
   launch: { minSpeed: 3, maxSpeed: 16, gravityScale: 1, windScale: 0.5, projectileRadius: 0.2 },
   fuseSeconds: 3,
   effects: [

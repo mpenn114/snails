@@ -9,6 +9,7 @@ export const saltShaker = {
   id: 'base:salt-shaker',
   name: 'Salt Shaker',
   category: 'projectile',
+  description: 'Seasoning as a war crime. Salted snails keep hurting.',
   launch: { minSpeed: 4, maxSpeed: 22, gravityScale: 1, windScale: 1.5, projectileRadius: 0.1 },
   fuseSeconds: 0,
   pattern: { count: 5, spread: 0.3, spreadByPower: true },

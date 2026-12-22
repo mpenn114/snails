@@ -1,6 +1,7 @@
 import { destroyCratesInRadius } from '../crate/crate-destroy.js';
 import { applyDamage, findSnail, livingSnails } from '../entities/snail.js';
 import { distance, normalize, sub } from '../math/vec3.js';
+import { igniteObjects } from '../objects/object-rules.js';
 import { applyProjectileReflect } from '../research/tech-defence.js';
 import {
   applyMeleeThorns,
@@ -144,6 +145,18 @@ function knockSnail(snail: Snail, centre: Vec3, speed: number): void {
   }
 }
 
+/** Sets off barrels and mines touched by a blast, announcing each. */
+function lightFuses(ctx: SimContext, centre: Vec3, radius: number, ownerSnailId: string): void {
+  for (const o of igniteObjects(ctx.state, centre, radius, ownerSnailId)) {
+    ctx.emit({
+      type: 'objectTriggered',
+      objectId: o.id,
+      kind: o.kind,
+      position: { ...o.position },
+    });
+  }
+}
+
 /** Damage part of an explosion. */
 export type DamageSpec = Pick<ExplosionSpec, 'radius' | 'maxDamage' | 'knockback' | 'falloff'>;
 
@@ -167,6 +180,7 @@ export function damageAround(
     });
   }
   destroyCratesInRadius(ctx, centre, spec.radius);
+  lightFuses(ctx, centre, spec.radius, source.ownerSnailId);
   const damaged: ExplosionHit[] = [];
   const killed: string[] = [];
   for (const snail of livingSnails(ctx.state)) {

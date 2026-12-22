@@ -60,6 +60,11 @@ const FALL: readonly Option[] = [
   ['high', 'High'],
 ];
 
+const HAZARDS: readonly Option[] = [
+  ['on', 'On'],
+  ['off', 'Off'],
+];
+
 /** The settings the host can change in the lobby, in display order (game-design "Match settings"). */
 export const SETTING_FIELDS: readonly SettingField[] = [
   { kind: 'select', key: 'mode', label: 'Game mode', options: MODE },
@@ -71,6 +76,7 @@ export const SETTING_FIELDS: readonly SettingField[] = [
   { kind: 'select', key: 'suddenDeathRound', label: 'Sudden death', options: SUDDEN_ROUND },
   { kind: 'select', key: 'suddenDeathType', label: 'Sudden death type', options: SUDDEN_TYPE },
   { kind: 'select', key: 'fallDamage', label: 'Fall damage', options: FALL },
+  { kind: 'select', key: 'hazards', label: 'Barrels and mushrooms', options: HAZARDS },
   { kind: 'check', key: 'demo', label: 'Weapons demo map (all weapons, 99 each)' },
   { kind: 'check', key: 'friendlyFire', label: 'Friendly fire' },
   { kind: 'check', key: 'lazyStart', label: 'Lazy start (timer starts on first input)' },

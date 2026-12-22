@@ -210,6 +210,30 @@ const PROFILES = new Map<string, WeaponVfx>([
     'base:pebble-roller',
     vfx({ smoke: 0.8, debris: 1.4, trail: { colour: TRAIL_COLOUR, size: 1.2, spacing: 1 } }),
   ],
+  ...(
+    [
+      ['base:lettuce-wall', 0x7fd04a],
+      ['base:dew-whirl', 0x8fd0ee],
+      ['base:pepper-sneeze', 0xe4533c],
+      ['base:seed-pod-mine', 0xb08a44],
+      ['base:conker-splitter', 0xc7d94a],
+      ['base:conker', 0x9a6a34],
+      ['base:acid-rain', 0xa6e53a],
+      ['base:egg-timer', 0xffc83d],
+      ['base:frost-lettuce', 0xcff2ff],
+      ['base:salt-lamp', 0xffb3a0],
+      ['base:swap-slug', 0xd68cff],
+    ] as const
+  ).map(([id, colour]): [string, WeaponVfx] => [
+    id,
+    vfx({
+      debrisColours: [{ colour, weight: 1 }],
+      sparkColour: colour,
+      flashColour: colour,
+      ringColour: colour,
+      trail: { colour, size: 0.9, spacing: 1 },
+    }),
+  ]),
   [
     'base:shell-bash',
     vfx({

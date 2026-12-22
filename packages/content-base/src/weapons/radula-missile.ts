@@ -10,6 +10,7 @@ export const radulaMissile = {
   id: 'base:radula-missile',
   name: 'Radula Missile',
   category: 'guided',
+  description: 'Steer it yourself. Scrape the other team off the map.',
   launch: { minSpeed: 6, maxSpeed: 16, gravityScale: 0.35, windScale: 2, projectileRadius: 0.2 },
   fuseSeconds: 10,
   motion: { kind: 'guided', steerRate: 1.4, guidanceSeconds: 4 },

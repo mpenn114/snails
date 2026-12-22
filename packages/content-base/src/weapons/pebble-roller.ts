@@ -9,6 +9,7 @@ export const pebbleRoller = {
   id: 'base:pebble-roller',
   name: 'Pebble Roller',
   category: 'bouncing',
+  description: 'A boulder with a short fuse and no brakes.',
   launch: { minSpeed: 4, maxSpeed: 18, gravityScale: 1, windScale: 0.3, projectileRadius: 0.3 },
   fuseSeconds: 4,
   motion: { kind: 'bounce', restitution: 0.45, friction: 0.2, rollDrag: 0.35 },

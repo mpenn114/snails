@@ -16,5 +16,14 @@ export const goo = {
   defaultTurns: 2,
 } satisfies StatusDefinition;
 
+/** Chill: frosty feet. Crawl speed x0.3 and weaker jumps for one full turn of the victim. */
+export const chill = {
+  id: 'base:chill',
+  name: 'Chilled',
+  moveSpeedMultiplier: 0.3,
+  jumpMultiplier: 0.7,
+  defaultTurns: 2,
+} satisfies StatusDefinition;
+
 /** Base-game statuses. */
-export const statuses: StatusDefinition[] = [salt, goo];
+export const statuses: StatusDefinition[] = [salt, goo, chill];

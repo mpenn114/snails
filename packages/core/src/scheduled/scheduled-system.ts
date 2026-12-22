@@ -1,6 +1,8 @@
 import type { EffectOf } from '../content/effects/effect-schemas.js';
 import { runEffects, type EffectSource } from '../content/effects/handlers.js';
 import { withContent, type EffectContext, type MatchContent } from '../content/match-content.js';
+import { livingSnails } from '../entities/snail.js';
+import { distance } from '../math/vec3.js';
 import type { SimContext } from '../sim/types.js';
 import type { Simulation } from '../sim/simulation.js';
 import type { ScheduledEffect, Vec3 } from '../state/types.js';
@@ -10,6 +12,8 @@ import { skipTurnIfActiveDead } from '../turn/turn-hooks.js';
 /** Metres above the target the ground probe starts, and how far down it looks. */
 const SNAP_UP = 25;
 const SNAP_DOWN = 60;
+/** Distance within which a sticky effect catches a snail. */
+const STICK_REACH = 1.1;
 
 /** Points of a barrage line: `count` evenly spaced over `length` m along x, centred on `at`. */
 function linePoints(at: Vec3, count: number, length: number): Vec3[] {
@@ -42,7 +46,11 @@ export function scheduleEffect(
   const points = e.line
     ? linePoints(at, e.line.count, e.line.length).map((p) => snapToGround(ctx, p))
     : [{ ...at }];
-  for (const position of points) {
+  const stuckTo = e.stick
+    ? livingSnails(state).find((s) => distance(s.position, at) <= STICK_REACH)
+    : undefined;
+  for (const point of points) {
+    const position = stuckTo ? { ...stuckTo.position } : point;
     const entry: ScheduledEffect = {
       id: `s${state.nextScheduledId}`,
       groupId,
@@ -50,6 +58,7 @@ export function scheduleEffect(
       ownerSnailId: source.ownerSnailId,
       position,
       turnsLeft: e.turns,
+      ...(stuckTo ? { stickSnailId: stuckTo.id } : {}),
       effects: e.effects.map((x) => ({ ...x })),
       telegraph: { radius: e.telegraph.radius, style: e.telegraph.style ?? 'strike' },
     };

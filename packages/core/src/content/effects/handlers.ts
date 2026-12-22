@@ -11,6 +11,7 @@ import { applyStatus } from '../../status/status-system.js';
 import type { Vec3 } from '../../state/types.js';
 import type { EffectContext } from '../match-content.js';
 import type { Effect, EffectOf, EffectType } from './effect-schemas.js';
+import { fillHandler, mineHandler, pullHandler, swapHandler } from './gadget-handlers.js';
 
 /** Who caused an effect. */
 export interface EffectSource {
@@ -116,6 +117,10 @@ const spawn: EffectHandler<EffectOf<'spawn'>> = (ctx, e, at, source) => {
 };
 
 const move: EffectHandler<EffectOf<'move'>> = (ctx, e, at, source) => {
+  if (e.mode === 'swap') {
+    swapHandler(ctx, e, at, source);
+    return;
+  }
   const snail = findSnail(ctx.state, source.ownerSnailId);
   if (!snail || !snail.alive) return;
   const from = { ...snail.position };
@@ -148,6 +153,9 @@ export const effectHandlers: { [T in EffectType]: EffectHandler<EffectOf<T>> } =
   move,
   reel,
   schedule,
+  fill: fillHandler,
+  pull: pullHandler,
+  mine: mineHandler,
 };
 
 /** Runs effects in order at a detonation point. */
