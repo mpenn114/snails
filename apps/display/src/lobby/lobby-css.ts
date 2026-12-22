@@ -42,7 +42,12 @@ export const DISPLAY_MENU_CSS = `
 .lobby .snails li{font-size:.95vw;font-weight:800;padding:.05vw .7vw;border-radius:999px;background:rgba(0,0,0,.35)}
 .lobby .teams.crowded .snails{display:none}
 .lobby .teams.crowded .avatar{width:3.6vw}
-.lobby .teams.crowded{display:grid;grid-template-columns:1fr 1fr}
+.lobby .teams.crowded{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.lobby .teams.crowded .team{gap:.6vw;padding:.8vw .6vw;min-width:0}
+.lobby .teams.crowded .team-body{min-width:0;flex:1}
+.lobby .teams.crowded .team-head{font-size:1.15vw;white-space:normal;line-height:1.1}
+.lobby .teams.crowded .team-name{white-space:normal;overflow-wrap:anywhere}
+.lobby .teams.crowded .who{font-size:.8vw}
 .lobby .teams.crowded .state{position:absolute;right:.5vw;top:-.6vw}
 .lobby .hello{position:absolute;left:-1vw;top:-1.6vh;font-size:1.15vw;font-weight:900;padding:.3vw 1vw;border-radius:1vw;background:#fff6e4;color:#2b2438;box-shadow:0 .3vw .8vw rgba(0,0,0,.4);animation:lobby-hello 4s ease both}
 @keyframes lobby-hello{0%{opacity:0;transform:scale(.3)}10%,75%{opacity:1;transform:scale(1) rotate(-4deg)}100%{opacity:0;transform:scale(.9)}}

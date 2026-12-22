@@ -19,7 +19,7 @@ export const LOCAL_CSS = `
 .s-num{width:2.4vw;height:2.4vw;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--snl-accent);color:var(--snl-ink);font-weight:900;font-size:1.2vw}
 .s-name{flex:1;min-width:0;font-family:inherit;font-weight:900;font-size:1.35vw;padding:.8vh .8vw;border-radius:1vw;border:.18vw solid rgba(var(--snl-paper-rgb),.25);background:rgba(0,0,0,.3);color:var(--snl-paper)}
 .s-name:focus{outline:none;border-color:var(--snl-accent)}
-.s-hat{width:3.2vw;height:3.2vw;flex:none;padding:.2vw;line-height:0}.s-hat svg{width:100%;height:100%}
+.s-hat{width:3.6vw;flex:none;padding:.2vw;display:flex;flex-direction:column;align-items:center;font-size:.75vw;text-transform:uppercase;letter-spacing:.08em}.s-hat svg{width:2.4vw;height:2.4vw}
 .lh:has(.lh-end){z-index:22}
 .s-tip{margin:0;font-size:1vw;font-weight:700;opacity:.7}
 .s-cpu{display:flex;align-items:center;gap:.8vw;text-align:left}
@@ -81,7 +81,8 @@ export const LOCAL_CSS = `
 .lh-tech small{opacity:.75;font-weight:700}
 .lh-tech.researched{background:#2f6b45;opacity:.85}.lh-tech.active,.lh-tech.queued{border-color:#ffd166}.lh-tech.locked{opacity:.45}
 /* The control bar owns the bottom of the screen: team cards move to a column on the left. */
-body.local-play .bc .board{left:1.2vw;right:auto;top:14vh;bottom:auto;flex-direction:column;align-items:flex-start;gap:.5vw;zoom:.68}
+body.local-play .bc .board{left:1.8vw;right:auto;top:calc(20vh / .68);bottom:auto;flex-direction:column;align-items:flex-start;gap:.5vw;zoom:.68}
+body.local-play .victory .roll{bottom:14vh}
 body.local-play .bc .callout,body.local-play .bc .say{bottom:27vh}
 @media (prefers-reduced-motion:reduce){.s-card,.lh-pass,.lh-box{animation:none}.lh-w.on{transform:none}}
 `;
