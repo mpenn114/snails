@@ -2,6 +2,9 @@ import type { ClientMessage, ServerMessage } from '@snails/protocol';
 import type { MatchRenderer } from '@snails/render';
 import { bindPads } from '../local/input';
 import { moveFocus } from '../local/overlays';
+import { basePack } from '@snails/content-base';
+import { loadContentPacks } from '@snails/core';
+import { mountProfile, type ProfileScreens } from '../profile/profile';
 import { createDiorama } from './diorama';
 import type { LobbyScreen } from './lobby-view';
 import { MATCH_ACTION_EVENT, type MatchAction } from './match-actions';
@@ -50,6 +53,15 @@ function bindTitlePad(root: HTMLElement): void {
   });
 }
 
+/** Stats, achievements and credits, with their buttons on the title screen. */
+function mountProgression(root: HTMLElement, lobby: LobbyScreen): ProfileScreens {
+  const weapons = loadContentPacks([basePack]).registries.weapons;
+  const profile = mountProfile(root, (id) => weapons.get(id)?.name ?? id);
+  lobby.onTrophies(() => profile.openShell());
+  lobby.onAbout(() => profile.openAbout());
+  return profile;
+}
+
 /**
  * Everything around a match on the TV: the living title diorama, solo play on this computer and
  * the rematch hook. Wraps the connection's message handler, so mount it after the others.
@@ -69,6 +81,7 @@ export function mountFrontDoor(deps: FrontDoorDeps): void {
   window.addEventListener(MATCH_ACTION_EVENT, (e) =>
     deps.client.send(actionMessage((e as CustomEvent<MatchAction>).detail)),
   );
+  const profile = mountProgression(deps.root, deps.lobby);
   let inMatch = false;
   const previous = deps.client.onMessage;
   deps.client.onMessage = (m) => {
@@ -87,5 +100,7 @@ export function mountFrontDoor(deps: FrontDoorDeps): void {
     }
     local.handle(m);
     trials.handle(m);
+    // Last, so a trial's stars are saved before achievements look at them.
+    profile.handle(m);
   };
 }

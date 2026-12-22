@@ -1,4 +1,5 @@
 import { MatchSettings, type ServerMessage } from '@snails/protocol';
+import { hatAvailable } from '../profile/store';
 import { bindPads } from './input';
 import { injectLocalStyles } from './local-css';
 import { createMatchPlay, type MatchPlay } from './match-play';
@@ -131,7 +132,12 @@ class LocalPlayController implements LocalPlay {
     const { act, v } = t.dataset;
     if (act === 'back') return this.closeSetup();
     if (act === 'start') return void this.start();
-    this.setup = reduceSetup(this.setup, { act, value: v ?? '' } as SetupAction, Math.random);
+    this.setup = reduceSetup(
+      this.setup,
+      { act, value: v ?? '' } as SetupAction,
+      Math.random,
+      hatAvailable,
+    );
     this.status = '';
     this.render();
   }
