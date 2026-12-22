@@ -20,6 +20,7 @@ import {
   type QualityTier,
 } from '@snails/render';
 import { HARNESS_WEAPON, harnessMatchOptions } from './fake-server';
+import { installBoomHooks } from './boom-shot';
 import { reviewKind, reviewTeamCount, setupReview } from './review-scene';
 import { TERRAIN_TEXTURES } from '../terrain-textures';
 
@@ -391,6 +392,9 @@ export async function runShot(canvas: HTMLCanvasElement, params: URLSearchParams
     applyFakeResearch(renderer, sim, params.get('research') === 'shimmer');
   renderer.pushSnapshot(sim.snapshot());
   await settle();
+  let warm = false;
+  void renderer.prewarmed?.then(() => (warm = true));
+  for (let i = 0; i < 2000 && !warm; i++) await frame(FRAME_MS);
   if (cam === 'crater') {
     // One fan-out like the live path: terrain carve, effects, scorch ring and camera shake.
     renderer.handleEvents(events);
@@ -408,6 +412,7 @@ export async function runShot(canvas: HTMLCanvasElement, params: URLSearchParams
   await applyReact(renderer, params, active?.id, frame);
   await settle();
   await frame(0);
+  installBoomHooks(renderer, frame, snail, pose);
   Object.assign(window as unknown as ShotWindow, {
     __shotInfo: { cam, tier, seed, blast, snail },
     __shotReady: true,
