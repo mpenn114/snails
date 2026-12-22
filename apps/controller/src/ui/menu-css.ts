@@ -32,7 +32,7 @@ export const CONTROLLER_MENU_CSS = `
 .lobby-top .brand{width:min(52%,210px)}
 .roompill{display:flex;flex-direction:column;align-items:flex-end;font-weight:900}
 .roompill .room{font-size:var(--snl-text-xl);letter-spacing:.25em;padding:2px 10px 2px 16px;border-radius:12px;background:rgba(0,0,0,.3);border:2px dashed rgba(var(--snl-paper-rgb),.35);color:#ffd166}
-.roompill a{font-size:var(--snl-text-s);color:var(--snl-foam);font-weight:700}
+.roompill a{display:inline-flex;align-items:center;min-height:44px;font-size:var(--snl-text-s);color:var(--snl-foam);font-weight:700}
 .lobby .m-h.sub{margin-top:14px}
 .lobby .row{display:flex;gap:10px;flex-wrap:wrap}
 .lobby .team-glyph{font-weight:900;opacity:.8}
@@ -88,7 +88,9 @@ export const CONTROLLER_MENU_CSS = `
 .lobby .settings label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0;font-weight:700}
 .lobby .settings input:not([type=checkbox]){width:6em;min-height:44px;text-align:center}
 .lobby .settings select{max-width:60%}
-.lobby .dock{position:sticky;bottom:0;z-index:3;margin-top:auto;padding:8px 0 max(12px,env(safe-area-inset-bottom));background:linear-gradient(0deg,#1b2b3a 62%,transparent)}
+.lobby .dock{position:sticky;bottom:0;z-index:3;margin-top:auto;padding:8px 0 max(12px,env(safe-area-inset-bottom));background:linear-gradient(0deg,#1b2b3a 80%,transparent)}
+body:has(.join.lobby) .shell-battery{display:none!important}
+@media (max-height:480px){.lobby .dock{padding-top:4px;padding-bottom:max(6px,env(safe-area-inset-bottom))}.lobby .dock button{min-height:48px;font-size:var(--snl-text-m)}}
 .dock-row{display:flex;gap:10px}
 .dock-row button{flex:1;min-height:58px;font-size:var(--snl-text-l)}
 .join button.ready{background:linear-gradient(180deg,#b6e067,var(--snl-grass-edge));color:#14230a;box-shadow:0 4px 0 #3c5f1f,inset 0 1px 0 rgba(255,255,255,.4)}
