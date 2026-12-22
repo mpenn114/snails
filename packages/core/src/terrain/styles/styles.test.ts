@@ -3,6 +3,7 @@ import { Rng } from '../../rng.js';
 import { DEFAULT_TERRAIN_CONFIG, findSpawnPoints, generateTerrain } from '../generator.js';
 import { MAP_SIZE_CELLS } from '../../rules/match-settings.js';
 import { TERRAIN_STYLES } from './types.js';
+import { cpuMs } from '../cpu-clock.testkit.js';
 
 const hash = (d: Float32Array | Uint8Array): number => {
   let h = 2166136261;
@@ -15,9 +16,9 @@ describe.each(TERRAIN_STYLES)('terrain style %s', (style) => {
   const C = { ...DEFAULT_TERRAIN_CONFIG, style };
 
   it('is deterministic and quick to generate', () => {
-    const t0 = Date.now();
+    const t0 = cpuMs();
     const a = generateTerrain(C, new Rng(11));
-    expect(Date.now() - t0).toBeLessThan(1500);
+    expect(cpuMs() - t0).toBeLessThan(1500);
     const b = generateTerrain(C, new Rng(11));
     expect(hash(a.grid.data)).toBe(hash(b.grid.data));
     expect(hash(a.grid.materials)).toBe(hash(b.grid.materials));
@@ -46,9 +47,9 @@ describe.each(TERRAIN_STYLES)('terrain style %s on a huge map', (style) => {
   const C = { ...DEFAULT_TERRAIN_CONFIG, style, nx: n, nz: n };
 
   it('is deterministic, quick, walled by water and has room for 32 snails', () => {
-    const t0 = Date.now();
+    const t0 = cpuMs();
     const { grid, descriptor } = generateTerrain(C, new Rng(7));
-    expect(Date.now() - t0).toBeLessThan(3000);
+    expect(cpuMs() - t0).toBeLessThan(3000);
     const again = generateTerrain(C, new Rng(7));
     expect(hash(grid.data)).toBe(hash(again.grid.data));
     expect(hash(grid.materials)).toBe(hash(again.grid.materials));
