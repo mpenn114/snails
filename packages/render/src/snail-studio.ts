@@ -1,5 +1,5 @@
 /**
- * Snail studio (`?shot=1&studio=turntable|expressions|hats|actions`): close-up sheets of the
+ * Snail studio (`?shot=1&studio=turntable|expressions|actions|hats|hats2|hatsback`): close-up sheets of the
  * mascot on a plain stage, lit like the game, for art review.
  */
 import * as THREE from 'three';
@@ -82,8 +82,16 @@ const SHEETS: Record<string, Sheet> = {
     ],
   },
   hats: {
-    columns: 6,
-    slots: HAT_IDS.map((hat) => ({ yaw: -0.3, view: { hat } })),
+    columns: 4,
+    slots: HAT_IDS.slice(0, 8).map((hat) => ({ yaw: -0.35, view: { hat } })),
+  },
+  hats2: {
+    columns: 4,
+    slots: HAT_IDS.slice(8).map((hat) => ({ yaw: -0.35, view: { hat } })),
+  },
+  hatsback: {
+    columns: 4,
+    slots: HAT_IDS.slice(0, 8).map((hat) => ({ yaw: Math.PI - 0.5, view: { hat } })),
   },
 };
 
@@ -102,8 +110,8 @@ const BASE: SnailView = {
   hat: 'flower',
 };
 
-const CELL_W = 2.4;
-const CELL_H = 2.35;
+const CELL_W = 2.9;
+const CELL_H = 3;
 
 function pose(mesh: SnailMesh, slot: Slot, i: number): void {
   const view: SnailView = {

@@ -61,3 +61,61 @@ export function teamMarkerHtml(css: string | null | undefined): string {
   if (!g) return '';
   return `<span class="team-glyph" role="img" aria-label="${teamColourName(css)}">${g}</span>`;
 }
+
+/** A point of a glyph outline, x right and y up, within the unit circle or square. */
+export type GlyphPoint = [number, number];
+
+const ngon = (n: number, rot: number): GlyphPoint[] =>
+  Array.from({ length: n }, (_, i): GlyphPoint => {
+    const a = rot + (i / n) * Math.PI * 2;
+    return [Math.cos(a), Math.sin(a)];
+  });
+
+const star = (): GlyphPoint[] =>
+  Array.from({ length: 10 }, (_, i): GlyphPoint => {
+    const a = Math.PI / 2 + (i / 10) * Math.PI * 2;
+    const r = i % 2 === 0 ? 1 : 0.45;
+    return [Math.cos(a) * r, Math.sin(a) * r];
+  });
+
+const plus = (t: number): GlyphPoint[] => [
+  [-t, 1],
+  [t, 1],
+  [t, t],
+  [1, t],
+  [1, -t],
+  [t, -t],
+  [t, -1],
+  [-t, -1],
+  [-t, -t],
+  [-1, -t],
+  [-1, t],
+  [-t, t],
+];
+
+const turned = (pts: GlyphPoint[]): GlyphPoint[] =>
+  pts.map(([x, y]): GlyphPoint => [(x - y) * Math.SQRT1_2, (x + y) * Math.SQRT1_2]);
+
+/**
+ * Outline of each glyph in {@link TEAM_GLYPHS}, same order: the one shape used for 3D labels and
+ * shell decals, so they always agree with the HUD's text glyph.
+ */
+export const GLYPH_OUTLINES: readonly (readonly GlyphPoint[])[] = [
+  ngon(3, Math.PI / 2),
+  ngon(4, Math.PI / 4),
+  ngon(4, 0),
+  star(),
+  plus(0.34),
+  ngon(6, 0),
+  ngon(3, -Math.PI / 2),
+  turned(plus(0.3)),
+];
+
+/**
+ * Team slot used for glyph, pip, decal and pattern: the palette slot of the team colour, so a
+ * picked colour keeps its shape everywhere; other colours fall back to the team order.
+ */
+export function teamSlot(colour: number, teamIndex: number): number {
+  const i = teamIndexForColour(hexToCss(colour));
+  return i < 0 ? teamIndex : i;
+}

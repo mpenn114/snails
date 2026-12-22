@@ -16,7 +16,10 @@ state ([graphics.md](graphics.md)); everything here is derived from `SnailState`
   rotate to look (`snail/eyes.ts`); upper lids blink and squint, lower lids make happy eyes. Six
   mouth shapes (smile, grin, open, frown, wavy, grit) are projected onto the head
   (`snail/mouth.ts`).
-- **Hats:** 16 code-built hats (`snail/hats/`, `HAT_IDS`, `buildHat(id)`). A view may name one;
+- **Level of detail:** High uses LOD0; Medium, Low and Mobile use LOD1 (coarser body, eyes, stalks
+  and hats). The whole model is drawn at `SNAIL_SCALE` (1.25); collision is unaffected.
+- **Hats:** 16 code-built hats (`snail/hats/`, `HAT_IDS`, `buildHat(id)`), scaled about 2x and
+  seated on the crown so they read at gameplay distance. A view may name one;
   `SnailLayer.setHatOf` lets the lobby choose; otherwise it is a stable pick from the snail's seed.
 - **Shell:** a logarithmic spiral cone, 3 to 5 whorls, sitting on the back. The shell has a
   base material, a team pattern, an optional decal, attachments (spikes, plates) and a damage layer.
@@ -44,11 +47,11 @@ A team name tag floats above the active snail only; other snails rely on shells.
 
 ### Labels and health bars
 
-- **Size:** labels scale with camera distance (`labelScaleForDistance`: distance / 16 m, clamped to 0.6 to 5x) so they stay readable on a 1080p TV across a room.
+- **Size:** labels scale with camera distance (`labelScaleForDistance`: distance / 22 m, clamped to 0.45 to 3.2x). The health number is hidden when its digits would be under 11 px tall.
 - **Bar:** thick fill on a dark track inside a team-coloured frame. Fill colour steps green, amber, red at 50% and 25% health (length carries the value too).
-- **Team cue beyond hue:** a team shape pip (circle, square, triangle, diamond, star, hexagon by team slot) sits left of the bar in the team colour with a dark outline.
+- **Team cue beyond hue:** a team shape pip sits left of the bar in the team colour with a dark outline. The shapes come from `style/team-glyphs.ts` (triangle, square, diamond, star, plus, hexagon, down triangle, cross), the same list as the HUD scoreboard and the shell decal.
 - **Active snail:** a light halo behind its bar plus the name tag, a dark backing plate with a team-coloured edge and an outlined white name.
-- **Declutter:** label boxes come from `label-extent.ts` and match the rendered pip + bar + frame + halo (and the name plate when shown), padded 6%. The active snail is placed first, then nearer snails; the rest lift in whole-box steps (up to 10) and a plate with no free slot is dropped and the bar re-packed. It runs at render time (first bar billboard of a frame), because the camera moves after `SnailLayer.update`. Name plates scale sub-linearly below label scale 1 (`plateScaleFor`, exponent 1.6) so close-ups stay balanced; label scale is clamped to 0.45..4.5. A bar with no free slot at all stays unlifted (no leader lines).
+- **Declutter:** label boxes come from `label-extent.ts` and match the rendered pip + bar + frame + halo (and the name plate when shown), padded 6%. The active snail is placed first, then nearer snails; the rest lift in whole-box steps (up to 10) and a plate with no free slot is dropped and the bar re-packed. It runs at render time (first bar billboard of a frame), because the camera moves after `SnailLayer.update`. Name plates scale sub-linearly below label scale 1 (`plateScaleFor`, exponent 1.6) so close-ups stay balanced; label scale is clamped to 0.45..3.2. A bar with no free slot at all stays unlifted (no leader lines).
 
 ## Upgrade tiers
 
@@ -127,6 +130,11 @@ All cosmetic, driven by snapshots and events (`snail/performer.ts`, `snail/mood.
 
 The active snail has a spinning, pulsing team-coloured ground ring and a bouncing arrow over its
 name pill. Health bars show the number, and a pale chunk drains after a hit.
+
+## Ground contact
+
+`snail/seating.ts` samples the live terrain under the foot: the body lifts and its low vertices bend
+to the slope, and the active ring is draped over the ground.
 
 ## Procedural shell generation
 

@@ -14,6 +14,8 @@ describe('hats', () => {
     expect(pos.count / 3).toBeLessThan(3500);
     body.computeBoundingBox();
     expect(body.boundingBox!.max.y).toBeLessThan(0.55);
+    const low = buildHat(id, 1).body.getAttribute('position').count;
+    expect(low).toBeLessThanOrEqual(pos.count);
   });
   it('assigns defaults deterministically and validates ids', () => {
     expect(defaultHat('t1|s2')).toBe(defaultHat('t1|s2'));

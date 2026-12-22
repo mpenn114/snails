@@ -11,6 +11,7 @@ export function wearHat(rig: SnailRig, assets: SnailAssets, id: HatId): void {
   rig.hatId = id;
   rig.hat.clear();
   const model = assets.hat(id);
+  rig.hat.scale.setScalar(model.scale);
   const body = new THREE.Mesh(model.body, assets.hatMat);
   body.name = 'hat-body';
   body.castShadow = casting;
