@@ -2,6 +2,7 @@ import type { GameSnapshot, SimEvent } from '@snails/core';
 import type { HudModel } from '../match/hud-model';
 import { Announcer, topAnnouncement } from './announcer';
 import { computeAwards, pickMvp } from './awards';
+import type { Award } from './awards';
 import { calloutHtml, createSlot, suddenDeathHtml, turnBannerHtml } from './banners';
 import { damageSize, mountCombatText, type Projector } from './combat-text';
 import { mountFeed, type FeedName } from './feed';
@@ -56,6 +57,8 @@ export class Presentation {
   private turnKey = '';
   private model: HudModel | null = null;
   private ended = false;
+  private readonly extraAwards = new Map<string, Award>();
+  private awardList: Award[] = [];
   private timeScale = 1;
 
   constructor(
@@ -95,6 +98,8 @@ export class Presentation {
 
   /** A new match: fresh statistics and a clean screen. */
   start(facts: MatchFacts): void {
+    this.extraAwards.clear();
+    this.awardList = [];
     this.facts = facts;
     this.tracker = new MatchTracker(facts.roster);
     this.turnKey = '';
@@ -119,6 +124,14 @@ export class Presentation {
   /** Whether the end sequence is showing. */
   get celebrating(): boolean {
     return this.victory.active;
+  }
+
+  /** Adds a card from outside the match tracker (or replaces the one with the same id). */
+  addAward(award: Award): void {
+    this.extraAwards.set(award.id, award);
+    const i = this.awardList.findIndex((a) => a.id === award.id);
+    if (i >= 0) this.awardList[i] = award;
+    else if (this.ended) this.awardList.push(award);
   }
 
   /** Skips to the awards, then to the lobby. */
@@ -248,7 +261,7 @@ export class Presentation {
       winner,
       roll,
       mvp: pickMvp(stats),
-      awards: computeAwards(stats),
+      awards: (this.awardList = [...computeAwards(stats), ...this.extraAwards.values()]),
       colourOf: this.colourOf,
     });
   }

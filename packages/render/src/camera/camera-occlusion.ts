@@ -16,6 +16,11 @@ export interface OcclusionOptions {
   maxPitch?: number;
   /** Ray-march step (m). */
   step?: number;
+  /**
+   * Off by default. When the usual raise cannot keep this distance (m), also try steeper pitches
+   * and swinging round the target, so a snail against a cliff is not filmed from inside itself.
+   */
+  escapeDistance?: number;
 }
 
 /** Result of {@link resolveOcclusion}. */
@@ -25,7 +30,42 @@ export interface OcclusionResult {
   enclosed: boolean;
 }
 
-const DEFAULTS = { clearance: 0.7, minDistance: 0.9, maxRaise: 0.7, maxPitch: 1.45, step: 0.3 };
+const DEFAULTS = {
+  clearance: 0.7,
+  minDistance: 0.9,
+  maxRaise: 0.7,
+  maxPitch: 1.45,
+  step: 0.3,
+  escapeDistance: 0,
+};
+
+/** Yaw swings (radians) tried when escaping, smallest first. */
+const ESCAPE_YAWS = [0, 0.6, -0.6, 1.2, -1.2, Math.PI / 2, -Math.PI / 2, 2.2, -2.2, Math.PI];
+/** A nearly level view, the only one with room along a low tunnel. */
+const LEVEL_PITCH = 0.12;
+
+/**
+ * First view (smallest swing, then least pitch) with `escapeDistance` of room, else the roomiest.
+ * A target hugging rock gets a smaller clearance, or every direction would read as blocked.
+ */
+function escapePose(pose: CameraPose, sdf: SdfSampler, o: typeof DEFAULTS): CameraPose {
+  const t = pose.target;
+  const clearance = clamp(sdf(t.x, t.y, t.z) - 0.05, 0.1, o.clearance);
+  const want = Math.min(o.escapeDistance, pose.distance);
+  const top = Math.max(pose.pitch, o.maxPitch);
+  const pitches = [0, 1, 2, 3, 4].map((i) => pose.pitch + (top - pose.pitch) * (i / 4));
+  pitches.push(LEVEL_PITCH);
+  let best = { ...pose, distance: -1 };
+  for (const swing of ESCAPE_YAWS) {
+    for (const pitch of pitches) {
+      const yaw = pose.yaw + swing;
+      const d = freeDistance(sdf, t, offsetDir(yaw, pitch), pose.distance, clearance, o.step);
+      if (d > best.distance + 1e-6) best = { target: t, yaw, pitch, distance: d };
+      if (d >= want) return best;
+    }
+  }
+  return best;
+}
 
 /** Distance along `dir` from `from` before the SDF drops below `clearance`, or `max` if free. */
 export function freeDistance(
@@ -76,9 +116,11 @@ export function resolveOcclusion(
     }
     if (d >= full) break;
   }
-  const distance = clamp(bestDist, minD, full);
+  let found = { target: pose.target, yaw: pose.yaw, pitch: bestPitch, distance: bestDist };
+  if (bestDist < Math.min(o.escapeDistance, full)) found = escapePose(pose, sdf, o);
+  const distance = clamp(found.distance, minD, full);
   return {
-    pose: { target: { ...pose.target }, yaw: pose.yaw, pitch: bestPitch, distance },
+    pose: { target: { ...found.target }, yaw: found.yaw, pitch: found.pitch, distance },
     enclosed: distance < full * 0.75,
   };
 }

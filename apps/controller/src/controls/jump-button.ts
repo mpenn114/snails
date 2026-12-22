@@ -1,3 +1,5 @@
+import { buzz } from '../feedback/haptics';
+
 /** How long the Jump button is held before it becomes a backflip. */
 export const FLIP_HOLD_MS = 350;
 /** Thumb travel (px) from the press point that counts as a backflip swipe. */
@@ -23,6 +25,7 @@ export function wireJumpButton(button: HTMLElement, actions: JumpActions): () =>
   };
   const flip = (): void => {
     end();
+    buzz('flip');
     actions.backflip();
   };
   const down = (e: PointerEvent): void => {

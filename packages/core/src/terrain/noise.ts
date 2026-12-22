@@ -18,10 +18,16 @@ export class ValueNoise {
     for (let i = 0; i < 256; i++) this.vals[i] = rng.range(-1, 1);
   }
 
-  private lat(x: number, y: number, z: number): number {
+  /** Lattice row along x at integer (y, z), blended by `u`. */
+  private row(xi: number, y: number, z: number, u: number): number {
     const p = this.perm;
-    const h = p[(p[(p[x & 255] as number) + (y & 255)] as number) + (z & 255)] as number;
-    return this.vals[h] as number;
+    const yz = y & 255;
+    const zz = z & 255;
+    const a = this.vals[p[(p[(p[xi & 255] as number) + yz] as number) + zz] as number] as number;
+    const b = this.vals[
+      p[(p[(p[(xi + 1) & 255] as number) + yz] as number) + zz] as number
+    ] as number;
+    return a + (b - a) * u;
   }
 
   /** Smooth 3D noise at a point. */
@@ -29,19 +35,29 @@ export class ValueNoise {
     const xi = Math.floor(x);
     const yi = Math.floor(y);
     const zi = Math.floor(z);
-    const s = (t: number): number => t * t * (3 - 2 * t);
-    const u = s(x - xi);
-    const v = s(y - yi);
-    const w = s(z - zi);
-    const l = (a: number, b: number, t: number): number => a + (b - a) * t;
-    const c = (dy: number, dz: number): number =>
-      l(this.lat(xi, yi + dy, zi + dz), this.lat(xi + 1, yi + dy, zi + dz), u);
-    return l(l(c(0, 0), c(1, 0), v), l(c(0, 1), c(1, 1), v), w);
+    const tx = x - xi;
+    const ty = y - yi;
+    const tz = z - zi;
+    const u = tx * tx * (3 - 2 * tx);
+    const v = ty * ty * (3 - 2 * ty);
+    const w = tz * tz * (3 - 2 * tz);
+    const a = this.row(xi, yi, zi, u);
+    const b = this.row(xi, yi + 1, zi, u);
+    const c = this.row(xi, yi, zi + 1, u);
+    const d = this.row(xi, yi + 1, zi + 1, u);
+    const near = a + (b - a) * v;
+    return near + (c + (d - c) * v - near) * w;
   }
 
-  /** Smooth 2D noise at a point. */
+  /** Smooth 2D noise at a point: `noise3(x, 0, z)`, which only needs the y = 0 plane. */
   noise2(x: number, z: number): number {
-    return this.noise3(x, 0, z);
+    const xi = Math.floor(x);
+    const zi = Math.floor(z);
+    const tx = x - xi;
+    const tz = z - zi;
+    const u = tx * tx * (3 - 2 * tx);
+    const a = this.row(xi, 0, zi, u);
+    return a + (this.row(xi, 0, zi + 1, u) - a) * (tz * tz * (3 - 2 * tz));
   }
 
   /** 2D fractal Brownian motion, normalised to roughly [-1, 1]. */

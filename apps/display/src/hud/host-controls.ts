@@ -99,8 +99,11 @@ export function mountHostControls(deps: HostDeps): { openMenu: () => void } {
   applyReducedMotion(deps.renderer, deps.reducedMotion);
   window.addEventListener('keydown', (e) => {
     const key = e.key.toLowerCase();
-    if (key === 'escape') menu.toggle();
-    else if (key === 'm') controls.setMuted(!controls.muted());
+    // While someone plays on this computer, Esc is their pause menu; it only closes this one.
+    const playing = document.body.classList.contains('local-play');
+    if (key === 'escape') {
+      if (!playing || deps.root.querySelector('.pause:not([hidden])')) menu.toggle();
+    } else if (key === 'm') controls.setMuted(!controls.muted());
     else if (key === 'n')
       controls.setBusLevel('music', controls.busLevel('music') > 0 ? 0 : DEFAULT_LEVELS.music);
     else if (key === ']' || key === '[')
@@ -111,5 +114,6 @@ export function mountHostControls(deps: HostDeps): { openMenu: () => void } {
     } else return;
     menu.refresh();
   });
+  window.addEventListener('snails:host-menu', () => menu.toggle(true));
   return { openMenu: () => menu.toggle(true) };
 }

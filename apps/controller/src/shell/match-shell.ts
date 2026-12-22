@@ -1,6 +1,7 @@
 import type { ControlMode } from '@snails/protocol';
 import { technologies, weapons } from '@snails/content-base';
 import { createAimStore } from '../controls/aim-store';
+import { mountAimMemory } from '../controls/aim-memory';
 import { mountControls } from '../controls/mount-controls';
 import { trackScreenFacing } from '../controls/facing-tracker';
 import { mountDebugOverlay } from '../debug/debug-overlay';
@@ -22,6 +23,7 @@ import { mountLobbyView } from '../ui/lobby-view';
 import { mountResearch } from '../research/mount-research';
 import { adoptA11yButtons } from '../ui/a11y-panel';
 import { mountPhoneView } from '../view/mount-phone-view';
+import { mountRematchBar } from '../ui/rematch-bar';
 import { SHELL_CSS, SLOT_ACTIONS, SLOT_LEFT, SLOT_RIGHT, SLOT_TOP, Z } from './layers';
 import { mountSettingsMenu } from './settings-menu';
 import type { LayerName } from './layers';
@@ -107,27 +109,43 @@ function mountChrome(client: ControllerClient, banners: HTMLElement): () => void
   };
 }
 
+/**
+ * Mounts the aim memory and the controls, in that order: the memory must hear of a new turn first.
+ * Both come before `lobbyState` arrives so the controls learn our team.
+ */
+function mountInput(
+  parent: HTMLElement,
+  client: ControllerClient,
+  deps: ReturnType<typeof controlDeps>,
+  view: Pick<Parameters<typeof mountControls>[2], 'screenFacing' | 'onAimingChange'>,
+): () => void {
+  const disposeMemory = deps.aimStore ? mountAimMemory(client, deps.aimStore) : null;
+  const disposeControls = mountControls(parent, client, { ...deps, ...view });
+  return () => {
+    disposeControls();
+    disposeMemory?.();
+  };
+}
+
 /** Mounts the layers and every in-match module once; returns a disposer for all of it. */
 function mountSession(client: ControllerClient, screen: HTMLElement, playerId: string): () => void {
   const { style, hud, controls, banners, modal } = mountLayers();
   const aimStore = createAimStore();
-  const phone = mountPhoneView(client, document, aimStore);
+  const phone = mountPhoneView(client, document, aimStore, playerId);
   const disposeChrome = mountChrome(client, banners);
   const facing = trackScreenFacing(client, () => phone.handle.cameraYaw());
-  // Mounted before lobbyState arrives so the controls learn our team.
-  const disposeControls = mountControls(controls, client, {
-    ...controlDeps(playerId, aimStore),
+  const disposeControls = mountInput(controls, client, controlDeps(playerId, aimStore), {
     screenFacing: facing.screenFacing,
     onAimingChange: (a) => phone.handle.setAiming(a),
   });
-  const showLobby = (): ReturnType<typeof mountLobbyView> =>
-    mountLobbyView(screen, playerId, (m) => client.send(m));
+  const showLobby = () => mountLobbyView(screen, playerId, (m) => client.send(m));
   const disposeSpectate = mountSpectate(modal, client, playerId, () => {
     lobby = showLobby();
   });
   const disposeFeedback = mountFeedback(banners, client, playerId);
   const releaseA11y = adoptA11yButtons(document, document.getElementById(SLOT_RIGHT));
   let lobby = showLobby();
+  const disposeRematch = mountRematchBar(modal, client, playerId);
   const pass = mountPassPhone(modal);
   const tutorial = mountTutorialHelp(modal);
   const disposeResearch = mountResearch(modal, client, playerId, technologies);
@@ -157,6 +175,7 @@ function mountSession(client: ControllerClient, screen: HTMLElement, playerId: s
   return () => {
     offs.forEach((off) => off());
     pass.destroy();
+    disposeRematch();
     tutorial.destroy();
     disposeResearch();
     disposeFeedback();

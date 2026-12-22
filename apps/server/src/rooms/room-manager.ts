@@ -99,6 +99,9 @@ export class RoomManager {
     room.onMatchStart = (settings, members) => {
       room.match = new MatchRunner(room, settings, members, this.runnerOptions);
     };
+    room.onTrialStart = (trial, settings, members) => {
+      room.match = new MatchRunner(room, settings, members, { ...this.runnerOptions, trial });
+    };
     this.rooms.set(code, room);
     return room;
   }

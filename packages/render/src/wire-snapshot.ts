@@ -48,7 +48,11 @@ export class WireSnapshotMapper {
       name: t.name,
       colour: t.colour,
       researched: [],
-      nextSnailIndex: 0,
+      // Points the team's cursor at the server's announced next snail, when it is one of ours.
+      nextSnailIndex: Math.max(
+        0,
+        t.snails.filter((r) => byId.has(r.id)).findIndex((r) => r.id === s.nextSnailId),
+      ),
       snails: t.snails.flatMap((r) => {
         const n = byId.get(r.id);
         return n ? [this.snail(t, r.name, n, s.statuses)] : [];

@@ -66,18 +66,40 @@ export function selectNextActive(state: GameState): { teamId: string; snailId: s
   return null;
 }
 
-/** Returns the next living snail of `team` from its cursor, advancing the cursor past it. */
-function takeNextLivingSnail(team: Team): Snail | undefined {
+/**
+ * Who {@link selectNextActive} would pick after the current turn, without advancing any cursor.
+ * For displays ("next up"); a death in the meantime can still change the answer.
+ */
+export function peekNextActive(state: {
+  teams: readonly Team[];
+  turn: { activeTeamId: string | null };
+}): { teamId: string; snailId: string } | null {
+  const teams = state.teams;
+  const cur = teams.findIndex((t) => t.id === state.turn.activeTeamId);
+  for (let i = 1; i <= teams.length; i++) {
+    const team = teams[(cur + i + teams.length) % teams.length];
+    const idx = team ? nextLivingIndex(team) : -1;
+    if (team && idx >= 0) return { teamId: team.id, snailId: (team.snails[idx] as Snail).id };
+  }
+  return null;
+}
+
+/** Index of the next living snail from the team's cursor, or -1. */
+function nextLivingIndex(team: Team): number {
   const n = team.snails.length;
   for (let j = 0; j < n; j++) {
     const idx = (team.nextSnailIndex + j) % n;
-    const snail = team.snails[idx];
-    if (snail?.alive) {
-      team.nextSnailIndex = (idx + 1) % n;
-      return snail;
-    }
+    if (team.snails[idx]?.alive) return idx;
   }
-  return undefined;
+  return -1;
+}
+
+/** Returns the next living snail of `team` from its cursor, advancing the cursor past it. */
+function takeNextLivingSnail(team: Team): Snail | undefined {
+  const idx = nextLivingIndex(team);
+  if (idx < 0) return undefined;
+  team.nextSnailIndex = (idx + 1) % team.snails.length;
+  return team.snails[idx];
 }
 
 /** Changes phase, resetting the phase timer, and emits `phaseChanged`. */

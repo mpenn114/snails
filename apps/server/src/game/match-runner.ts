@@ -1,18 +1,22 @@
+import { TrialRun } from './trial-run.js';
+import type { TrialDefinition } from '@snails/core';
 import {
   isTerrainEvent,
   type MatchSettings,
   type ServerMessage,
   type WireEvent,
 } from '@snails/protocol';
-import type { IntentMessage } from '../net/connection.js';
+import type { IntentMessage, SocialMessage } from '../net/connection.js';
 import { sanitiseName } from '@snails/protocol';
 import { createCpuPlayer, type CpuPlayer } from '@snails/ai';
 import type { CpuTeam } from '../rooms/cpu-teams.js';
+import { CPU_HATS } from '../rooms/cpu-teams.js';
 import type { ActiveMatch, Member, Room } from '../rooms/room.js';
 import { GameSession, type SessionClock, type SessionTeam } from './game-session.js';
 import { clamp, HALF_PI } from './intent.js';
 import { TEAM_COLOUR_PALETTE } from './palette.js';
 import { filterMessage } from './privacy.js';
+import { Social } from './social.js';
 
 export { TEAM_COLOUR_PALETTE } from './palette.js';
 
@@ -32,8 +36,10 @@ export interface MatchRunnerOptions {
   absentTurnGraceMs?: number;
   /** Think time before a CPU's first command each turn in ms. Default 1000; tests use 0. */
   cpuThinkMs?: number;
-  /** How long the final state stays up (winner screen) before the room returns to the lobby. Default 8000. */
+  /** How long the final state stays up (winner screen) before the room returns to the lobby. Default 30000 (rematch buttons end it sooner). */
   endHoldMs?: number;
+  /** Play this solo trial instead of a versus match. */
+  trial?: TrialDefinition;
 }
 
 /**
@@ -76,6 +82,7 @@ export function buildTeams(
           name: own ? label : sanitiseName(`${label} ${teamId}`),
           colour,
           playerIds: [],
+          ...(own && m.hat ? { hat: m.hat } : {}),
           ...(own && m.snailNames && m.snailNames.length > 0
             ? { snailNames: [...m.snailNames] }
             : {}),
@@ -86,7 +93,13 @@ export function buildTeams(
     }
   }
   for (const c of cpus)
-    teams.set(c.id, { id: c.id, name: c.name, colour: c.colour, playerIds: [] });
+    teams.set(c.id, {
+      id: c.id,
+      name: c.name,
+      colour: c.colour,
+      hat: CPU_HATS[c.personality],
+      playerIds: [],
+    });
   return [...teams.values()];
 }
 
@@ -142,6 +155,8 @@ export class MatchRunner implements ActiveMatch {
   private endTimer: unknown = null;
   private readonly teamPlayers = new Map<string, string[]>();
   private readonly now: () => number;
+  private readonly fans: Social;
+  private readonly trial: TrialRun | null;
 
   constructor(
     private readonly room: Room,
@@ -150,12 +165,22 @@ export class MatchRunner implements ActiveMatch {
     private readonly opts: MatchRunnerOptions = {},
   ) {
     this.now = opts.now ?? Date.now;
-    const cpus = room.cpuTeams;
-    const teams = buildTeams(members, cpus);
+    this.fans = new Social(
+      () => this.session.turnView(),
+      (msg) => this.broadcast(msg),
+      this.now,
+    );
+    const def = opts.trial;
+    this.trial = def ? new TrialRun(def, (s) => this.broadcast(s)) : null;
+    const cpus = def ? [] : room.cpuTeams;
+    const teams = this.trial
+      ? this.trial.teams(members.filter((m) => m.role === 'controller').map((m) => m.id))
+      : buildTeams(members, cpus);
     for (const t of teams) this.teamPlayers.set(t.id, t.playerIds);
     this.session = new GameSession({
       settings,
       teams,
+      ...(this.trial ? { trial: this.trial } : {}),
       ...(opts.clock ? { clock: opts.clock } : {}),
       cpuPlayers: buildCpuPlayers(teams, cpus, settings.seed),
       ...(opts.cpuThinkMs !== undefined ? { cpuThinkMs: opts.cpuThinkMs } : {}),
@@ -168,13 +193,18 @@ export class MatchRunner implements ActiveMatch {
       onEvents: (b) => {
         for (const e of b.events) if (isTerrainEvent(e)) this.terrainLog.push(e);
         this.broadcast(b);
+        this.fans.observe(b.events);
       },
       onTurnStart: (i) => {
+        this.fans.turnStarted();
         this.broadcast({ type: 'turnStart', ...i });
         this.membersChanged();
       },
       onTurnTimer: (remainingMs) => this.broadcast({ type: 'turnTimer', remainingMs }),
-      onMatchEnd: () => this.scheduleEnd(),
+      onMatchEnd: () => {
+        this.fans.settle();
+        this.scheduleEnd();
+      },
     });
     this.latest = this.session.snapshot();
     this.broadcast(this.session.matchStartedMessage());
@@ -194,6 +224,7 @@ export class MatchRunner implements ActiveMatch {
       });
     member.send(filterMessage(this.session.snapshot(), viewerTeams(member)));
     member.send(this.session.inventoryMessage());
+    if (this.trial?.latest) member.send(this.trial.latest);
     const turn = this.session.currentTurn();
     if (!turn) return;
     member.send({ type: 'turnStart', ...turn.info });
@@ -236,6 +267,13 @@ export class MatchRunner implements ActiveMatch {
     this.skipTimer = null;
   }
 
+  /** Takes an emote or prediction from a playing phone. */
+  social(member: Member, msg: SocialMessage): void {
+    if (this.stopped) return;
+    if (msg.type === 'emote') this.fans.emote(member, msg.emote);
+    else this.fans.predict(member, msg.call);
+  }
+
   /** Authorises and applies an intent; relays aim previews. */
   intent(member: Member, intent: IntentMessage): void {
     if (this.stopped) return;
@@ -264,7 +302,7 @@ export class MatchRunner implements ActiveMatch {
     this.endTimer = (this.opts.setTimeout ?? setTimeout)(() => {
       this.endTimer = null;
       this.room.endMatch();
-    }, this.opts.endHoldMs ?? 8000);
+    }, this.opts.endHoldMs ?? 30_000);
   }
 
   /** Stops the session and pending timers. */

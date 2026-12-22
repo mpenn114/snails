@@ -77,23 +77,34 @@ export function nodeNear(map: ReachabilityMap, x: number, z: number, y: number):
 
 /** Surface normal.y at cell (x, y, z) from central differences of the stored field. */
 function cellNormalY(grid: SdfGrid, x: number, y: number, z: number): number {
-  const d = grid.data;
-  const i = grid.index(x, y, z);
-  const inside = x > 0 && z > 0 && x < grid.nx - 1 && z < grid.nz - 1;
-  const at = (dx: number, dy: number, dz: number): number =>
-    inside
-      ? (d[i + dx + grid.nx * (dy + grid.ny * dz)] as number)
-      : grid.get(x + dx, y + dy, z + dz);
-  const gx = at(1, 0, 0) - at(-1, 0, 0);
-  const gy = at(0, 1, 0) - at(0, -1, 0);
-  const gz = at(0, 0, 1) - at(0, 0, -1);
+  let gx: number;
+  let gy: number;
+  let gz: number;
+  if (x > 0 && y > 0 && z > 0 && x < grid.nx - 1 && y < grid.ny - 1 && z < grid.nz - 1) {
+    const d = grid.data;
+    const i = grid.index(x, y, z);
+    const up = grid.nx;
+    const deep = grid.nx * grid.ny;
+    gx = (d[i + 1] as number) - (d[i - 1] as number);
+    gy = (d[i + up] as number) - (d[i - up] as number);
+    gz = (d[i + deep] as number) - (d[i - deep] as number);
+  } else {
+    gx = grid.get(x + 1, y, z) - grid.get(x - 1, y, z);
+    gy = grid.get(x, y + 1, z) - grid.get(x, y - 1, z);
+    gz = grid.get(x, y, z + 1) - grid.get(x, y, z - 1);
+  }
   const len = Math.hypot(gx, gy, gz);
   return len < 1e-9 ? 0 : gy / len;
 }
 
 /** Standable floor heights (m) of one column: solid-to-air crossings with headroom and a gentle slope. */
-function columnFloors(grid: SdfGrid, x: number, z: number, o: ReachabilityOptions): number[] {
-  const out: number[] = [];
+function columnFloors(
+  grid: SdfGrid,
+  x: number,
+  z: number,
+  o: ReachabilityOptions,
+  out: number[] = [],
+): number[] {
   const { cellSize: cs, nx, ny } = grid;
   const d = grid.data;
   const base = x + nx * ny * z;
@@ -125,6 +136,10 @@ class UnionFind {
     this.parent = new Int32Array(n);
     for (let i = 0; i < n; i++) this.parent[i] = i;
   }
+  /** Same set, with a fast path for the common case of a shared parent. */
+  same(a: number, b: number): boolean {
+    return this.parent[a] === this.parent[b] || this.find(a) === this.find(b);
+  }
   find(i: number): number {
     let r = i;
     while (this.parent[r] !== r) r = this.parent[r] as number;
@@ -143,21 +158,33 @@ class UnionFind {
   }
 }
 
+/** Floors of an earlier analysis, still valid in every column not flagged in `dirty`. */
+export interface KnownFloors {
+  colStart: Int32Array;
+  nodeY: Float32Array;
+  dirty: Uint8Array;
+}
+
 /** Collects the standable nodes of every column into CSR arrays. */
 function collectNodes(
   grid: SdfGrid,
   o: ReachabilityOptions,
+  known?: KnownFloors,
 ): { colStart: Int32Array; nodeY: Float32Array } {
   const { nx, nz } = grid;
   const colStart = new Int32Array(nx * nz + 1);
   const ys: number[] = [];
   for (let z = 0; z < nz; z++) {
     for (let x = 0; x < nx; x++) {
-      for (const h of columnFloors(grid, x, z, o)) ys.push(h);
-      colStart[x + nx * z + 1] = ys.length;
+      const c = x + nx * z;
+      if (known && known.dirty[c] === 0) {
+        const end = known.colStart[c + 1] as number;
+        for (let i = known.colStart[c] as number; i < end; i++) ys.push(known.nodeY[i] as number);
+      } else columnFloors(grid, x, z, o, ys);
+      colStart[c + 1] = ys.length;
     }
   }
-  return { colStart, nodeY: Float32Array.from(ys) };
+  return { colStart, nodeY: new Float32Array(ys) };
 }
 
 /** True if a jump arc from a to b (world metres) stays clear of terrain. */
@@ -181,6 +208,79 @@ function jumpRiseAt(d: number, o: ReachabilityOptions): number {
   return o.jumpRise * (1 - (d - 1) / Math.max(1e-6, o.jumpGap - 1));
 }
 
+/** A neighbour column offset (cells), its distance (m) and the largest rise it can be linked over. */
+interface Offset {
+  dx: number;
+  dz: number;
+  maxRise: number;
+}
+
+/** Forward half of the neighbourhood out to `maxD` metres (each pair of columns visited once). */
+function offsets(reach: number, maxD: number, cs: number, rise: (d: number) => number): Offset[] {
+  const out: Offset[] = [];
+  for (let dz = 0; dz <= reach; dz++) {
+    for (let dx = dz === 0 ? 1 : -reach; dx <= reach; dx++) {
+      const d = Math.hypot(dx, dz) * cs;
+      if (d <= maxD) out.push({ dx, dz, maxRise: rise(d) });
+    }
+  }
+  return out;
+}
+
+/** What linking the columns needs. */
+interface Linker {
+  grid: SdfGrid;
+  colStart: Int32Array;
+  nodeY: Float32Array;
+  uf: UnionFind;
+  /** Jump edges must also have a clear arc. */
+  jumping: boolean;
+}
+
+/** World position of the node of height `y` in column `c`. */
+function columnPoint(grid: SdfGrid, c: number, y: number): Vec3 {
+  return { x: (c % grid.nx) * grid.cellSize, y, z: Math.floor(c / grid.nx) * grid.cellSize };
+}
+
+/** Joins the not yet joined node pairs of two columns that are low enough apart. */
+function linkColumns(l: Linker, c: number, c2: number, maxRise: number): void {
+  const { colStart, nodeY, uf } = l;
+  const end = colStart[c + 1] as number;
+  const from = colStart[c2] as number;
+  const to = colStart[c2 + 1] as number;
+  for (let i = colStart[c] as number; i < end; i++) {
+    for (let j = from; j < to; j++) {
+      const a = nodeY[i] as number;
+      const b = nodeY[j] as number;
+      // The cheap rise test goes first: it rejects most pairs without touching the union-find.
+      if (Math.abs(a - b) > maxRise || uf.same(i, j)) continue;
+      if (l.jumping && !arcClear(l.grid, columnPoint(l.grid, c, a), columnPoint(l.grid, c2, b))) {
+        continue;
+      }
+      uf.union(i, j);
+    }
+  }
+}
+
+/** Links every column with its neighbours at the given offsets. */
+function linkAll(l: Linker, list: readonly Offset[]): void {
+  const { nx, nz } = l.grid;
+  const { colStart } = l;
+  for (let z = 0; z < nz; z++) {
+    for (let x = 0; x < nx; x++) {
+      const c = x + nx * z;
+      if (colStart[c] === colStart[c + 1]) continue;
+      for (const o of list) {
+        const x2 = x + o.dx;
+        const z2 = z + o.dz;
+        if (x2 < 0 || z2 >= nz || x2 >= nx) continue;
+        const c2 = x2 + nx * z2;
+        if (colStart[c2] !== colStart[c2 + 1]) linkColumns(l, c, c2, o.maxRise);
+      }
+    }
+  }
+}
+
 /**
  * Analyses which standable surface is mutually reachable by crawling, stepping and jumping.
  * Edges are symmetric on purpose: anything a snail can climb it can also come back down, so a
@@ -190,61 +290,22 @@ export function analyzeReachability(
   grid: SdfGrid,
   waterLevel: number,
   options: Partial<ReachabilityOptions> = {},
+  known?: KnownFloors,
 ): ReachabilityMap {
   const o = { ...defaultReachabilityOptions(waterLevel), ...options };
   const { nx, nz, cellSize: cs } = grid;
-  const { colStart, nodeY } = collectNodes(grid, o);
+  const { colStart, nodeY } = collectNodes(grid, o, known);
   const count = nodeY.length;
   const uf = new UnionFind(count);
-  const at = (x: number, z: number): Vec3 => ({ x: x * cs, y: 0, z: z * cs });
-  const edges = (
-    reach: number,
-    maxD: number,
-    link: (i: number, j: number, d: number) => boolean,
-  ): void => {
-    for (let z = 0; z < nz; z++) {
-      for (let x = 0; x < nx; x++) {
-        const c = x + nx * z;
-        if (colStart[c] === colStart[c + 1]) continue;
-        for (let dz = 0; dz <= reach; dz++) {
-          for (let dx = dz === 0 ? 1 : -reach; dx <= reach; dx++) {
-            const x2 = x + dx;
-            const z2 = z + dz;
-            if (x2 < 0 || z2 >= nz || x2 >= nx) continue;
-            const d = Math.hypot(dx, dz) * cs;
-            if (d > maxD) continue;
-            const c2 = x2 + nx * z2;
-            if (colStart[c2] === colStart[c2 + 1]) continue;
-            for (let i = colStart[c] as number; i < (colStart[c + 1] as number); i++) {
-              for (let j = colStart[c2] as number; j < (colStart[c2 + 1] as number); j++) {
-                if (uf.find(i) !== uf.find(j) && link(i, j, d)) uf.union(i, j);
-              }
-            }
-          }
-        }
-      }
-    }
-  };
-  edges(
-    1,
-    2 * cs,
-    (i, j, d) => Math.abs((nodeY[i] as number) - (nodeY[j] as number)) <= o.crawlGrade * d,
+  const link = { grid, colStart, nodeY, uf };
+  linkAll(
+    { ...link, jumping: false },
+    offsets(1, 2 * cs, cs, (d) => o.crawlGrade * d),
   );
-  // Jump edges need the column coordinates of a node: rebuild them from the CSR index.
-  const colOf = new Int32Array(count);
-  for (let c = 0; c < nx * nz; c++) {
-    colOf.fill(c, colStart[c] as number, colStart[c + 1] as number);
-  }
-  const reach = Math.ceil(o.jumpGap / cs);
-  edges(reach, o.jumpGap, (i, j, d) => {
-    const rise = Math.abs((nodeY[i] as number) - (nodeY[j] as number));
-    if (rise > jumpRiseAt(d, o)) return false;
-    const ci = colOf[i] as number;
-    const cj = colOf[j] as number;
-    const a = at(ci % nx, Math.floor(ci / nx));
-    const b = at(cj % nx, Math.floor(cj / nx));
-    return arcClear(grid, { ...a, y: nodeY[i] as number }, { ...b, y: nodeY[j] as number });
-  });
+  linkAll(
+    { ...link, jumping: true },
+    offsets(Math.ceil(o.jumpGap / cs), o.jumpGap, cs, (d) => jumpRiseAt(d, o)),
+  );
   return labelComponents(uf, count, nx, nz, cs, colStart, nodeY);
 }
 
@@ -259,20 +320,20 @@ function labelComponents(
   nodeY: Float32Array,
 ): ReachabilityMap {
   const comp = new Int32Array(count);
-  const ids = new Map<number, number>();
+  const ids = new Int32Array(count).fill(-1);
   const area: number[] = [];
   for (let i = 0; i < count; i++) {
     const r = uf.find(i);
-    let id = ids.get(r);
-    if (id === undefined) {
-      id = ids.size;
-      ids.set(r, id);
+    let id = ids[r] as number;
+    if (id < 0) {
+      id = area.length;
+      ids[r] = id;
       area.push(0);
     }
     comp[i] = id;
     area[id] = (area[id] as number) + cellSize * cellSize;
   }
-  return { nx, nz, cellSize, count, colStart, nodeY, comp, compArea: Float64Array.from(area) };
+  return { nx, nz, cellSize, count, colStart, nodeY, comp, compArea: new Float64Array(area) };
 }
 
 /** Result of {@link reachableFraction}. */
