@@ -32,7 +32,7 @@ export interface MatchRunnerOptions {
   absentTurnGraceMs?: number;
   /** Think time before a CPU's first command each turn in ms. Default 1000; tests use 0. */
   cpuThinkMs?: number;
-  /** How long the final state stays up (winner screen) before the room returns to the lobby. Default 8000. */
+  /** How long the final state stays up (winner screen) before the room returns to the lobby. Default 30000 (rematch buttons end it sooner). */
   endHoldMs?: number;
 }
 
@@ -264,7 +264,7 @@ export class MatchRunner implements ActiveMatch {
     this.endTimer = (this.opts.setTimeout ?? setTimeout)(() => {
       this.endTimer = null;
       this.room.endMatch();
-    }, this.opts.endHoldMs ?? 8000);
+    }, this.opts.endHoldMs ?? 30_000);
   }
 
   /** Stops the session and pending timers. */

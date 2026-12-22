@@ -16,17 +16,20 @@ export function freeTeamSlot(taken: ReadonlySet<string>): string | undefined {
 export interface CpuTeam extends CpuInfo {
   /** Team id (also the lobby entry id). */
   id: string;
-  /** Display name, e.g. "CPU Rookie". */
+  /** Display name, e.g. "Blaze (CPU)". */
   name: string;
   /** Team colour (CSS hex), unique within the room. */
   colour: string;
 }
 
-/** "CPU Rookie" style name; repeated difficulties get a numeric suffix. */
+/** Character names of the CPU play styles (the lobby shows their portraits). */
+const CPU_NAMES = { aggressive: 'Blaze', cautious: 'Mabel', opportunist: 'Slick' } as const;
+
+/** "Blaze (CPU)" style name; repeated personalities get a numeric suffix. */
 export function cpuName(info: CpuInfo, existing: readonly CpuTeam[]): string {
-  const base = `CPU ${info.difficulty.charAt(0).toUpperCase()}${info.difficulty.slice(1)}`;
-  const same = existing.filter((c) => c.difficulty === info.difficulty).length;
-  return same === 0 ? base : `${base} ${same + 1}`;
+  const base = `${CPU_NAMES[info.personality]} (CPU)`;
+  const same = existing.filter((c) => c.personality === info.personality).length;
+  return same === 0 ? base : `${CPU_NAMES[info.personality]} ${same + 1} (CPU)`;
 }
 
 /** First `cpu-N` id not used by a human team or another CPU. */

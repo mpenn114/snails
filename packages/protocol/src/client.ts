@@ -44,6 +44,16 @@ export const RemoveCpu = z.object({ type: z.literal('removeCpu'), teamId: TeamId
 export const StartMatch = z.object({ type: z.literal('startMatch'), settings: MatchSettings });
 
 /**
+ * After a match (or to abandon one): start again with the same settings. `newMap` picks a fresh
+ * seed. Sent by the host phone or the TV.
+ */
+export const Rematch = z.object({ type: z.literal('rematch'), newMap: z.boolean() });
+/** Ends the running match and returns everyone to the lobby (host phone or TV). */
+export const ToLobby = z.object({ type: z.literal('toLobby') });
+/** Leaves the room for good, freeing the team slot at once (no reconnect grace). */
+export const LeaveRoom = z.object({ type: z.literal('leaveRoom') });
+
+/**
  * Optional client sequence number on every intent (latency instrumentation, M3-30). When present the
  * server answers with `ack {seq, serverTick}` after applying the intent. Absent = no ack.
  */
@@ -107,6 +117,9 @@ export const ClientMessage = z.discriminatedUnion('type', [
   AddCpu,
   RemoveCpu,
   StartMatch,
+  Rematch,
+  ToLobby,
+  LeaveRoom,
   Move,
   Jump,
   Aim,

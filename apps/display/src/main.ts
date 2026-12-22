@@ -22,6 +22,7 @@ import { DisplayClient, relativeWsUrl } from './net/client';
 import { fetchInfo, buildJoinUrl } from './lobby/lobby-logic';
 import { mountHelpPanel } from './lobby/help-panel';
 import { mountLobbyScreen } from './lobby/lobby-view';
+import { mountFrontDoor } from './lobby/front-door';
 import type { LobbyModel } from './lobby/lobby-view';
 import { MatchAdapter } from './match/match-adapter';
 import { mountHud } from './match/hud-view';
@@ -109,6 +110,15 @@ client.onMessage = (m) => {
     help.hide();
   }
 };
+// Front door: title diorama, solo play on this computer and the rematch hook. Wraps onMessage.
+mountFrontDoor({
+  root: document.getElementById('lobby-root') as HTMLElement,
+  renderer,
+  client,
+  lobby,
+  wsUrl: relativeWsUrl(location),
+  still: motion.shakeScale === 0,
+});
 client.connect();
 
 // Audio: synthesised SFX and music bed; `?mute=1` silences it. Unlocks on the first gesture.

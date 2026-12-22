@@ -42,7 +42,10 @@ export type LobbyAction =
   | { type: 'setSettings'; settings: MatchSettingsInput }
   | { type: 'addCpu'; difficulty: CpuDifficulty; personality: CpuPersonality }
   | { type: 'removeCpu'; teamId: string }
-  | { type: 'startMatch'; settings: MatchSettingsInput };
+  | { type: 'startMatch'; settings: MatchSettingsInput }
+  | { type: 'rematch'; newMap: boolean }
+  | { type: 'toLobby' }
+  | { type: 'leaveRoom' };
 
 /** One connected participant, stored by session token. */
 export interface Member {
@@ -206,9 +209,44 @@ export class Room {
 
   /** Applies a lobby action from `member`; errors go back to that member only. */
   handleLobbyAction(member: Member, action: LobbyAction): void {
+    if (action.type === 'leaveRoom') return this.remove(member.token);
+    if (action.type === 'rematch' || action.type === 'toLobby') {
+      const failed = this.afterMatch(member, action);
+      if (failed) member.send({ type: 'error', code: failed[0], message: failed[1] });
+      return;
+    }
     const err = this.apply(member, action);
     if (err) member.send({ type: 'error', code: err[0], message: err[1] });
     else this.broadcastLobby();
+  }
+
+  /**
+   * Rematch and back-to-lobby: allowed for the host phone and for the TV (a display), so a
+   * one-tap rematch works on the big screen. Broadcasts on success.
+   */
+  private afterMatch(
+    member: Member,
+    action: { type: 'rematch'; newMap: boolean } | { type: 'toLobby' },
+  ): Failure {
+    if (member.role !== 'display' && member.id !== this.hostId)
+      return ['not_host', 'Only the host can do that'];
+    if (this.phase !== 'playing') return ['bad_message', 'No match to leave'];
+    if (action.type === 'toLobby') {
+      this.endMatch();
+      return undefined;
+    }
+    this.match?.stop();
+    this.match = null;
+    this.onMatchEnd?.();
+    if (action.newMap) this.settings = { ...this.settings, seed: this.freshSeed() };
+    this.onSettingsChange(this.settings);
+    this.broadcastLobby();
+    this.onMatchStart(this.settings, [...this.members.values()]);
+    return undefined;
+  }
+
+  private freshSeed(): number {
+    return Math.floor(this.random() * 0x100000000) >>> 0;
   }
 
   private apply(member: Member, action: LobbyAction): Failure {
@@ -216,6 +254,10 @@ export class Room {
     if (action.type === 'startMatch') return this.start(member, action.settings);
     if (this.phase !== 'lobby') return ['not_in_lobby', 'Match already started'];
     switch (action.type) {
+      case 'rematch':
+      case 'toLobby':
+      case 'leaveRoom':
+        return undefined;
       case 'setTeam':
         member.teamIds = [action.teamId];
         member.teamId = action.teamId;

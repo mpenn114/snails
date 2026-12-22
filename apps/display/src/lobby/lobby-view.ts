@@ -1,10 +1,11 @@
 import type { LobbyPlayer, MatchSettings } from '@snails/protocol';
-import { readyCount, settingsChips } from './lobby-logic';
-import { logoHtml, teamMarkerHtml } from '@snails/render';
+import { matchingPreset } from '@snails/protocol';
+import { cpuCharacter, logoHtml, mapArtSvg, MAP_CARDS, teamMarkerHtml } from '@snails/render';
+import { readyCount } from './lobby-logic';
 import { injectDisplayMenuStyles } from './lobby-css';
 import { encodeQr, qrToSvg } from './qr';
 
-/** Data the lobby screen renders. */
+/** Data the title screen renders. */
 export interface LobbyModel {
   roomCode: string;
   joinUrl: string | undefined;
@@ -14,6 +15,18 @@ export interface LobbyModel {
 
 const esc = (s: string): string =>
   s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+/** Things a snail shouts when it joins. */
+const GREETINGS = [
+  'Slime time!',
+  'Reporting in!',
+  'Watch my shell!',
+  'Salt me not!',
+  'Fear the foot!',
+  'Slow but deadly!',
+];
+/** Card slots kept visible so the column never looks empty. */
+const MIN_SLOTS = 4;
 
 function qrSvg(url: string | undefined): string {
   if (!url) return '';
@@ -28,63 +41,139 @@ function safeColour(c: string | null): string {
   return c && /^#[0-9a-f]{3,8}$/i.test(c) ? c : '#555';
 }
 
-function stateBadge(p: LobbyPlayer): string {
-  const state = p.connected ? (p.ready ? 'ready' : 'waiting') : 'offline';
-  return `<span class="state ${state}">${p.cpu ? 'CPU' : state}</span>`;
+/** A shell-coloured snail avatar (CPU teams show their character instead). */
+function avatar(p: LobbyPlayer, colour: string): string {
+  if (p.cpu) return cpuCharacter(p.cpu.personality).art;
+  return (
+    '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false">' +
+    '<path d="M4 58c2-10 10-8 26-8 6 0 8-10 9-18 1-9 6-13 13-13s10 5 10 12c0 14-6 27-20 27z" fill="#b6e067" stroke="#1b1230" stroke-width="3"/>' +
+    '<circle cx="45" cy="14" r="7" fill="#fff" stroke="#1b1230" stroke-width="2.5"/><circle cx="58" cy="17" r="6" fill="#fff" stroke="#1b1230" stroke-width="2.5"/>' +
+    '<circle cx="46" cy="15" r="3" fill="#1b1230"/><circle cx="58" cy="18" r="2.6" fill="#1b1230"/>' +
+    `<circle cx="24" cy="34" r="21" fill="${colour}" stroke="#1b1230" stroke-width="3"/>` +
+    '<path d="M24 34a4 4 0 1 1 4 4a8 8 0 1 1-8-8a12 12 0 1 1 12 12a17 17 0 0 1-24-2" fill="none" stroke="#1b1230" stroke-width="2.5" opacity=".55"/></svg>'
+  );
 }
 
-/** One team card: slot chip, team name, player, state and the snail names that will play. */
-function teamCard(p: LobbyPlayer, snails: number): string {
+function stateBadge(p: LobbyPlayer): string {
+  const state = p.connected ? (p.ready ? 'ready' : 'waiting') : 'offline';
+  const label = p.cpu ? 'CPU' : state === 'waiting' ? 'getting ready' : state;
+  return `<span class="state ${state}">${label}</span>`;
+}
+
+/** One player card: avatar, team name, player, state and the snail names that will play. */
+function teamCard(p: LobbyPlayer, snails: number, index: number, fresh: boolean): string {
   const colour = safeColour(p.colour);
-  const label = p.teamName || p.name;
   const names = (p.snailNames ?? []).slice(0, snails);
   const roll = names.length
     ? `<ul class="snails">${names.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`
     : '';
-  const who = p.cpu ? '' : `<div class="who">${esc(p.name)}</div>`;
-  return `<section class="team m-card" style="--tc:${colour}"><div class="team-head">
-    <span class="m-dot" style="background:${colour}">${esc(p.teamId ?? '?')}</span>${teamMarkerHtml(p.colour)}
-    <span class="team-name">${esc(label)}</span>${stateBadge(p)}</div>${who}${roll}</section>`;
+  const who = p.cpu
+    ? `<div class="who">${esc(cpuCharacter(p.cpu.personality).title)} &middot; ${esc(p.cpu.difficulty)}</div>`
+    : `<div class="who">${esc(p.name)}</div>`;
+  const hello = fresh ? `<span class="hello">${GREETINGS[index % GREETINGS.length]}</span>` : '';
+  return `<section class="team${fresh ? ' fresh' : ''}" style="--tc:${colour};--n:${index}">
+    <div class="avatar">${avatar(p, colour)}</div><div class="team-body">
+    <div class="team-head">${teamMarkerHtml(p.colour)}<span class="team-name">${esc(p.teamName || p.name)}</span></div>
+    ${who}${roll}</div>${stateBadge(p)}${hello}</section>`;
 }
 
-function chipsHtml(s: MatchSettings): string {
-  const chips = settingsChips(s)
-    .map(([k, v]) => `<li><span>${esc(k)}</span> <b>${esc(v)}</b></li>`)
-    .join('');
-  return `<ul class="chips" aria-label="Match settings">${chips}</ul>`;
-}
-
-/** The lobby markup for a model. */
-export function lobbyHtml(m: LobbyModel): string {
+/** The player column: cards for everyone plus placeholders for free seats. */
+export function playersHtml(m: LobbyModel, fresh: ReadonlySet<string> = new Set()): string {
   const ctl = m.players.filter((p) => p.role === 'controller');
-  const cards = ctl.map((p) => teamCard(p, m.settings.snailsPerTeam)).join('');
+  const cards = ctl
+    .map((p, i) => teamCard(p, m.settings.snailsPerTeam, i, fresh.has(p.id)))
+    .join('');
+  const ghosts = Array.from(
+    { length: Math.max(0, MIN_SLOTS - ctl.length) },
+    () => '<section class="team ghost"><span>Waiting for a snail&hellip;</span></section>',
+  ).join('');
   const { ready, total } = readyCount(m.players);
-  const join = m.joinUrl ? `<p class="url">${esc(m.joinUrl)}</p>` : '';
-  return `<div class="lobby-card"><div class="join-side">${logoHtml('Slow, slimy, explosive')}
-    <p class="label">Room code</p><div class="code">${esc(m.roomCode)}</div>
-    ${m.joinUrl ? `<div class="qr">${qrSvg(m.joinUrl)}</div>` : ''}${join}</div>
-    <div class="roster-side"><h2>Teams <span class="count">${ready}/${total} ready</span></h2>
-    <div class="teams">${cards || '<p class="empty">Scan the code with your phone to join.</p>'}</div>
-    ${chipsHtml(m.settings)}
-    <p class="howto"><strong>How to play:</strong> take turns to aim and fire from your phone; last team standing wins.</p></div></div>`;
+  return `<h2>Players ${total ? `<span class="count">${ready}/${total} ready</span>` : ''}</h2>
+    <div class="teams${ctl.length > 4 ? ' crowded' : ''}">${cards}${ghosts}</div>`;
 }
 
-/** Thin DOM lobby screen on the TV; re-renders from a model. */
-export function mountLobbyScreen(root: HTMLElement): {
-  update: (m: LobbyModel) => void;
-  hide: () => void;
-} {
+/** The join panel: QR code, room code and address. */
+export function joinHtml(m: LobbyModel): string {
+  const url = m.joinUrl ? `<p class="url">${esc(m.joinUrl.replace(/^https?:\/\//, ''))}</p>` : '';
+  return `${m.joinUrl ? `<div class="qr">${qrSvg(m.joinUrl)}</div>` : ''}
+    <div class="join-text"><p class="label">Join on your phone</p>
+    <p class="step">Scan, or open the address and enter</p>
+    <div class="code">${esc(m.roomCode)}</div>${url}</div>`;
+}
+
+/** The chosen rules: preset, map and the two numbers people care about. */
+export function rulesHtml(s: MatchSettings): string {
+  const preset = matchingPreset(s)?.name ?? 'Custom';
+  const map = MAP_CARDS.find((c) => c.id === s.mapStyle)?.name ?? s.mapStyle;
+  return `<div class="thumb">${mapArtSvg(s.demo ? 'random' : s.mapStyle)}</div>
+    <div><b>${esc(preset)} &middot; ${esc(s.demo ? 'Weapons demo' : map)}</b>
+    <span>${s.snailsPerTeam} snails a team &middot; ${s.turnTimeSeconds} s turns</span></div>`;
+}
+
+const SOLO_BUTTON = `<button type="button" class="solo-btn"><span class="big">Play on this computer</span>
+  <span class="small">Mouse, keyboard or gamepad &middot; versus CPUs or pass-the-controls</span></button>`;
+
+/** The title screen markup for a model. */
+export function lobbyHtml(m: LobbyModel, fresh: ReadonlySet<string> = new Set()): string {
+  return `<header class="title-logo">${logoHtml('Slow. Slimy. Explosive.')}</header>
+    <section class="players">${playersHtml(m, fresh)}</section>
+    <section class="join-panel">${joinHtml(m)}</section>
+    <footer class="title-bar">${SOLO_BUTTON}<div class="rules">${rulesHtml(m.settings)}</div></footer>`;
+}
+
+/** The title screen handle. */
+export interface LobbyScreen {
+  update(m: LobbyModel): void;
+  hide(): void;
+  /** Sets what the "Play on this computer" button does. */
+  onSolo(fn: () => void): void;
+}
+
+/** Updates only the regions that changed, so animations do not restart on every roster message. */
+function patch(el: HTMLElement, sel: string, html: string, last: Map<string, string>): void {
+  if (last.get(sel) === html) return;
+  last.set(sel, html);
+  const region = el.querySelector(sel);
+  if (region) region.innerHTML = html;
+}
+
+/** Thin DOM title screen on the TV; re-renders from a model. */
+export function mountLobbyScreen(root: HTMLElement): LobbyScreen {
   injectDisplayMenuStyles(document);
   const el = document.createElement('div');
-  el.className = 'lobby m-bg';
+  el.className = 'lobby';
+  el.hidden = true;
   root.appendChild(el);
+  const last = new Map<string, string>();
+  let seen = new Set<string>();
+  let built = false;
+  let solo = (): void => {};
+  el.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('.solo-btn')) solo();
+  });
   return {
     update: (m) => {
       el.hidden = false;
-      el.innerHTML = lobbyHtml(m);
+      const ids = m.players.filter((p) => p.role === 'controller').map((p) => p.id);
+      const fresh = new Set(ids.filter((id) => !seen.has(id)));
+      seen = new Set(ids);
+      if (!built) {
+        built = true;
+        el.innerHTML = lobbyHtml(m, fresh);
+        return;
+      }
+      patch(el, '.players', playersHtml(m, fresh), last);
+      patch(el, '.join-panel', joinHtml(m), last);
+      patch(el, '.rules', rulesHtml(m.settings), last);
     },
     hide: () => {
       el.hidden = true;
+      seen = new Set();
+      built = false;
+      last.clear();
+    },
+    onSolo: (fn) => {
+      solo = fn;
     },
   };
 }

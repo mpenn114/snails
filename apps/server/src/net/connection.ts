@@ -79,6 +79,9 @@ const LOBBY_TYPES = new Set([
   'addCpu',
   'removeCpu',
   'startMatch',
+  'rematch',
+  'toLobby',
+  'leaveRoom',
 ]);
 const INTENT_TYPES = new Set([
   'move',

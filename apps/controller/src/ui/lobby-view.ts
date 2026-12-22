@@ -1,11 +1,12 @@
 import { MatchSettings } from '@snails/protocol';
 import type { ClientMessage, ControlMode, MatchSettingsInput } from '@snails/protocol';
 import { NAME_MAX } from '@snails/protocol';
-import { LOGO_SVG, teamGlyphForColour } from '@snails/render';
+import { logoSvg, teamGlyphForColour } from '@snails/render';
 import { injectControllerMenuStyles } from './menu-css';
 import { CPU_PANEL_HTML, createCpuPicker } from './cpu-controls';
 import { choiceHtml, rosterHtml, safeColour } from './lobby-html';
 import type { LobbyStateMsg } from './lobby-html';
+import { QUICK_PICKS_HTML, paintQuickPicks, quickPick } from './lobby-presets';
 import { paintSettingFields, readSettingFields, settingsFieldsHtml } from './settings-form';
 import {
   PALETTE,
@@ -30,22 +31,22 @@ export interface LobbyView {
   destroy(): void;
 }
 
-const SKELETON = `<div class="lobby-top"><div class="m-logo">${LOGO_SVG}<span class="m-word">Snails</span></div>
+const SKELETON = `<div class="lobby-top"><div class="brand">${logoSvg()}</div>
     <div class="roompill"><span class="room"></span><a class="tv" target="_blank" rel="noopener">Open TV view</a></div></div>
-  <section class="m-card"><h2>Your team</h2>
+  <section class="m-card mine"><h2>Your team</h2>
     <div class="team-line"><span class="m-dot slot">?</span>
       <input class="teamname" maxlength="${NAME_MAX}" aria-label="Team name" autocomplete="off" />
       <button class="reroll-team" type="button" aria-label="Random team name">&#127922;</button></div>
-    <p class="m-h" style="margin-top:14px">Shell colour</p>
+    <p class="m-h sub">Shell colour</p>
     <div class="row colours"></div>
-    <div class="extra" hidden><p class="m-h" style="margin-top:14px">Also playing (hot-seat)</p>
+    <div class="extra" hidden><p class="m-h sub">Also playing (hot-seat)</p>
       <div class="row teams"></div></div></section>
-  <section class="m-card"><h2>Your snails</h2><div class="snailnames"></div>
+  <section class="m-card squad"><h2>Your snails</h2><div class="snailnames"></div>
     <div class="card-actions"><button class="reroll-snails" type="button">&#127922; Shuffle names</button></div></section>
-  <section class="m-card"><h2>Players</h2><ul class="roster"></ul></section>
-  <button class="ready" type="button"></button>
+  <section class="m-card players"><h2>Players</h2><ul class="roster"></ul></section>
+  ${QUICK_PICKS_HTML}
   ${CPU_PANEL_HTML}
-  <fieldset class="settings m-card"><legend>Match settings</legend>
+  <details class="settings m-card" hidden><summary>Advanced settings</summary>
     <label>Turn time (s) <input class="turn" inputmode="numeric" /></label>
     <label>Snails per team <input class="snails" inputmode="numeric" /></label>
     <label>Seed <input class="seed" inputmode="numeric" /></label>
@@ -53,9 +54,10 @@ const SKELETON = `<div class="lobby-top"><div class="m-logo">${LOGO_SVG}<span cl
       <option value="perPlayer">One phone per player</option>
       <option value="hotSeat">Hot-seat (shared phone)</option></select></label>
     <button class="random" type="button">Random seed</button>
-    <div class="more"></div></fieldset>
-  <button class="start primary" type="button">Start match</button>
-  <p class="status" role="status"></p>`;
+    <div class="more"></div></details>
+  <div class="dock"><p class="status" role="status"></p><div class="dock-row">
+    <button class="ready" type="button"></button>
+    <button class="start primary" type="button" hidden>Start match</button></div></div>`;
 
 /**
  * Reads host settings: the form's fields on top of the last settings the server sent (so values
@@ -141,7 +143,7 @@ function paintLobby(q: Query, s: LobbyStateMsg, meId: string): void {
   paintMine(q, s, me);
   const taken = takenColours(s.players, meId);
   q('.colours').innerHTML = choiceHtml(PALETTE, me?.colour ?? null, taken, 'colour');
-  q('button.ready').textContent = me?.ready ? 'Not ready' : 'Ready!';
+  q('button.ready').textContent = me?.ready ? 'Ready \u2713 (tap to undo)' : 'Ready!';
   q('button.ready').classList.toggle('on', !!me?.ready);
   q<HTMLButtonElement>('button.ready').disabled = !me?.teamId && !me?.ready;
 }
@@ -150,6 +152,9 @@ function paintLobby(q: Query, s: LobbyStateMsg, meId: string): void {
 function paintStart(q: Query, s: LobbyStateMsg, meId: string, settings: MatchSettingsInput): void {
   const isHost = s.hostId === meId;
   q('.settings').toggleAttribute('hidden', !isHost);
+  q('.quick').toggleAttribute('hidden', !isHost);
+  const shown = MatchSettings.safeParse(settings);
+  if (isHost && shown.success) paintQuickPicks(q('.quick'), shown.data);
   q('.start').toggleAttribute('hidden', !isHost);
   q<HTMLButtonElement>('.start').disabled = !canStart(s.players, s.hostId, meId, settings);
   if (isHost)
@@ -177,13 +182,17 @@ interface ClickCtx {
   seedInput: HTMLInputElement;
   random: () => number;
   refreshStart: () => void;
+  apply: (next: MatchSettings) => void;
 }
 
 /** Routes a click on one of the lobby's buttons. */
 function onClick(t: HTMLButtonElement, c: ClickCtx): void {
   const { last, meId, send } = c;
   const [v, kind] = [t.dataset['v'], t.parentElement?.className.replace('row ', '')];
-  if (kind === 'teams' && v) send({ type: 'toggleTeam', teamId: v });
+  const current = MatchSettings.safeParse(c.settings());
+  const picked = current.success ? quickPick(t, current.data) : undefined;
+  if (picked) c.apply(picked);
+  else if (kind === 'teams' && v) send({ type: 'toggleTeam', teamId: v });
   else if (c.cpuPicker.click(t, last.hostId === meId, send)) return;
   else if (kind === 'colours' && v) send({ type: 'setColour', colour: v });
   else if (t.classList.contains('reroll-team')) send({ type: 'setTeamName', name: '' });
@@ -259,6 +268,11 @@ export function mountLobbyView(
         seedInput: inputs[2]!,
         random,
         refreshStart,
+        apply: (next) => {
+          seeded = seedInputs(el, inputs, modeSel, next);
+          refreshStart();
+          pushSettings(settings(), last?.hostId === meId, send);
+        },
       });
   });
   for (const input of inputs) input.addEventListener('input', refreshStart);
