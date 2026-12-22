@@ -5,6 +5,12 @@ export const CHARGE_MIN_HOLD_MS = 160;
 /** How often the gauge refreshes and the live power is sent (ms). */
 export const CHARGE_TICK_MS = 50;
 
+/**
+ * Longest gap between two gauge refreshes that still counts as charging (ms). When the page
+ * freezes the player cannot see the gauge, so the rest of the freeze must not add power.
+ */
+export const CHARGE_MAX_GAP_MS = 250;
+
 /** Power (0..1) after holding Fire for `heldMs`: a linear fill that stops at full. */
 export function chargePower(heldMs: number): number {
   if (!Number.isFinite(heldMs) || heldMs <= 0) return 0;
@@ -55,7 +61,14 @@ export interface FireCharge {
 export function createFireCharge(deps: FireChargeDeps): FireCharge {
   let start: number | null = null;
   let stop: (() => void) | null = null;
-  const power = (): number => chargePower(deps.now() - (start ?? deps.now()));
+  let charged = 0; // ms of visible charging
+  let last = 0;
+  const power = (): number => {
+    const now = deps.now();
+    charged += Math.min(CHARGE_MAX_GAP_MS, Math.max(0, now - last));
+    last = now;
+    return chargePower(charged);
+  };
   const finish = (fired: boolean): void => {
     stop?.();
     stop = null;
@@ -68,7 +81,8 @@ export function createFireCharge(deps: FireChargeDeps): FireCharge {
     },
     press() {
       if (start !== null) return;
-      start = deps.now();
+      start = last = deps.now();
+      charged = 0;
       if (!deps.needsCharge()) return;
       deps.onCharge(deps.angle(), 0);
       stop = deps.every(() => {

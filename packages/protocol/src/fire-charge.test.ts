@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CHARGE_FULL_MS,
+  CHARGE_MAX_GAP_MS,
   CHARGE_MIN_HOLD_MS,
   CHARGE_TICK_MS,
   chargePower,
@@ -37,6 +38,13 @@ function rig(needs = true) {
     wait(ms: number) {
       t += ms;
     },
+    /** Holds for `ms` with the gauge refreshing as usual. */
+    hold(ms: number) {
+      for (let left = ms; left > 0; left -= CHARGE_TICK_MS) {
+        t += Math.min(left, CHARGE_TICK_MS);
+        tick?.();
+      }
+    },
     get ticking() {
       return tick !== null;
     },
@@ -64,7 +72,7 @@ describe('createFireCharge', () => {
     expect(r.c.charging).toBe(true);
     r.advance(CHARGE_TICK_MS);
     expect(r.sent[0]).toMatchObject({ type: 'aim' });
-    r.wait(CHARGE_FULL_MS / 2 - CHARGE_TICK_MS);
+    r.hold(CHARGE_FULL_MS / 2 - CHARGE_TICK_MS);
     r.c.release();
     const types = r.sent.map((m) => m.type);
     expect(types.at(-2)).toBe('aim');
@@ -79,9 +87,18 @@ describe('createFireCharge', () => {
   it('caps at full power when held long', () => {
     const r = rig();
     r.c.press();
-    r.wait(10_000);
+    r.hold(10_000);
     r.c.release();
     expect((r.sent.at(-2) as { power: number }).power).toBe(1);
+  });
+  it('a frozen page does not overcharge the shot', () => {
+    const r = rig();
+    r.c.press();
+    r.hold(500);
+    r.wait(5500);
+    r.c.release();
+    const { power } = r.sent.at(-2) as { power: number };
+    expect(power).toBeCloseTo((500 + CHARGE_MAX_GAP_MS) / CHARGE_FULL_MS);
   });
   it('a short tap does not fire', () => {
     const r = rig();
