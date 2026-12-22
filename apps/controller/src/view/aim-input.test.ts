@@ -22,7 +22,7 @@ describe('aimHintInput', () => {
     const aim = { angle: 0.5, power: 0.8 };
     for (const w of weapons) {
       const input = aimHintInput('s1', w, aim);
-      if (w.category === 'utility') {
+      if (w.category === 'utility' && w.launch.maxSpeed <= w.launch.minSpeed) {
         expect(input).toBeNull();
         continue;
       }

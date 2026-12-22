@@ -87,10 +87,31 @@ const plain = [
     impactSpeed: z.number(),
     fallDistance: z.number(),
   }),
-  z.object({ type: z.literal('snailJumped'), snailId: z.string(), air: z.boolean() }),
+  z.object({
+    type: z.literal('snailJumped'),
+    snailId: z.string(),
+    air: z.boolean(),
+    flip: z.boolean().optional(),
+  }),
+  z.object({ type: z.literal('snailShelled'), snailId: z.string() }),
+  z.object({
+    type: z.literal('snailRespawned'),
+    snailId: z.string(),
+    teamId: z.string(),
+    position: V,
+  }),
   z.object({
     type: z.literal('commandRejected'),
-    command: z.enum(['move', 'aim', 'steer', 'fire', 'endTurn', 'queueResearch', 'cancelResearch']),
+    command: z.enum([
+      'move',
+      'shell',
+      'aim',
+      'steer',
+      'fire',
+      'endTurn',
+      'queueResearch',
+      'cancelResearch',
+    ]),
     reason: z.string(),
   }),
   z.object({

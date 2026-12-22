@@ -81,7 +81,7 @@ export function snailViewsFromSnapshot(snapshot: GameSnapshot): SnailView[] {
         aiming: active && s.alive && phase === 'action' && !snapshot.turn.fired,
         aimAngle: s.aim?.angle ?? 0,
         aimPower: s.aim?.power ?? 0,
-        retreating: active && s.alive && phase === 'retreat',
+        retreating: s.alive && (s.shelled === true || (active && phase === 'retreat')),
       });
     }
   });

@@ -15,7 +15,6 @@ import type { WindParticles } from './environment/wind-particles.js';
 import {
   cloneGrid,
   makeExplosions,
-  makeItemLayers,
   makeProjectiles,
   makeProps,
   makeSplashes,
@@ -29,6 +28,7 @@ import type { HillLayer } from './effects/hill-layer.js';
 import type { StrandEffects } from './effects/strand-effects.js';
 import type { CrateLayer } from './effects/crate-layer.js';
 import type { ProjectileLayer } from './effects/projectile-layer.js';
+import { makeItemLayers } from './effects/item-layers.js';
 import { SnapshotBuffer } from './interpolation.js';
 import { createGltfModelLoader, type ModelLoader } from './props/model-loader.js';
 import type { PropLayer } from './props/prop-layer.js';

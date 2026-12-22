@@ -10,7 +10,7 @@ import { winds } from './winds.js';
 
 const technologies = [...baseTechs, ...mobilityUtilityTechnologies];
 
-export { areas, crates, shellUpgrades, statuses, technologies, weapons, winds };
+export { areas, crates, shellUpgrades, statuses, subMunitions, technologies, weapons, winds };
 
 /** The base content pack: load it with `loadContentPacks([basePack])`. */
 export const basePack: ContentPack = {

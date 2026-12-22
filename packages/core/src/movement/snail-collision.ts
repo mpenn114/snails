@@ -21,12 +21,32 @@ export function snailPenetration(a: Vec3, b: Vec3, r: number): number {
  * does now. Crawling away from (or sliding along) a neighbour is allowed, so snails never get stuck.
  */
 export function crawlBlockedBySnail(state: GameState, snail: Snail, to: Vec3, r: number): boolean {
+  for (const barrel of barrels(state)) {
+    const after = snailPenetration(to, barrel, r);
+    if (after > 0 && after > snailPenetration(snail.position, barrel, r)) return true;
+  }
   for (const other of livingSnails(state)) {
     if (other === snail) continue;
     const after = snailPenetration(to, other.position, r);
     if (after > 0 && after > snailPenetration(snail.position, other.position, r)) return true;
   }
   return false;
+}
+
+/** Positions of the barrels, which are as solid to a snail as another snail. */
+function barrels(state: GameState): Vec3[] {
+  return (state.objects ?? []).filter((o) => o.kind === 'barrel').map((o) => o.position);
+}
+
+/** Pushes a snail that landed or was knocked into a barrel back out of it. */
+function separateFromBarrel(ctx: SimContext, s: Snail, barrel: Vec3, cfg: MovementConfig): void {
+  const pen = snailPenetration(s.position, barrel, cfg.radius);
+  if (pen <= EPS) return;
+  const dx = s.position.x - barrel.x;
+  const dz = s.position.z - barrel.z;
+  const h = Math.hypot(dx, dz);
+  const d = h > EPS ? { x: dx / h, z: dz / h } : { x: 1, z: 0 };
+  tryShift(ctx, s, d.x * pen, d.z * pen, cfg);
 }
 
 /** Horizontal unit direction from b to a; ties (same column) break by id order, deterministic. */
@@ -85,6 +105,9 @@ function separatePair(ctx: SimContext, a: Snail, b: Snail, cfg: MovementConfig):
 export function snailSeparationSystem(config: MovementConfig = DEFAULT_MOVEMENT_CONFIG): SystemFn {
   return (ctx) => {
     const snails = livingSnails(ctx.state);
+    for (const snail of snails) {
+      for (const barrel of barrels(ctx.state)) separateFromBarrel(ctx, snail, barrel, config);
+    }
     for (let i = 0; i < snails.length; i++) {
       for (let j = i + 1; j < snails.length; j++) {
         separatePair(ctx, snails[i] as Snail, snails[j] as Snail, config);

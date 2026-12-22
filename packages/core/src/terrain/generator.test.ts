@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../rng.js';
 import { DEFAULT_TERRAIN_CONFIG as C, findSpawnPoints, generateTerrain } from './generator.js';
+import { cpuMs } from './cpu-clock.testkit.js';
 
 const sum = (d: Float32Array): number => {
   let h = 2166136261;
@@ -11,9 +12,9 @@ const sum = (d: Float32Array): number => {
 
 describe('generateTerrain', () => {
   it('is deterministic and seed-sensitive, fast', () => {
-    const t0 = Date.now();
+    const t0 = cpuMs();
     const a = generateTerrain(C, new Rng(1));
-    expect(Date.now() - t0).toBeLessThan(1000);
+    expect(cpuMs() - t0).toBeLessThan(1000);
     expect(sum(a.grid.data)).toBe(sum(generateTerrain(C, new Rng(1)).grid.data));
     expect(sum(a.grid.data)).not.toBe(sum(generateTerrain(C, new Rng(2)).grid.data));
     expect(a.descriptor.waterLevel).toBe(C.waterLevel);

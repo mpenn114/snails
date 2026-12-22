@@ -4,7 +4,7 @@ import type { Rng } from '../rng.js';
 import type { Simulation } from '../sim/simulation.js';
 import type { SimEvent } from '../sim/events.js';
 import type { SimContext } from '../sim/types.js';
-import type { GameState, HillState, MatchStatus, Vec3 } from '../state/types.js';
+import type { GameState, HillState, MatchStatus, Snail, Vec3 } from '../state/types.js';
 import { rayCast } from '../terrain/collision.js';
 import { groundIsOpen } from '../terrain/reachability.js';
 import type { SdfGrid } from '../terrain/sdf-grid.js';
@@ -19,6 +19,10 @@ export const HILL_TARGET = 30;
 export const HILL_RELOCATE_ROUNDS = 3;
 /** Extra points for a team that holds the zone alone. */
 export const HILL_SOLO_BONUS = 2;
+/** Rounds a wiped-out team waits before its hatchling appears. */
+export const HATCHLING_DELAY_ROUNDS = 2;
+/** Health of a respawned hatchling. */
+export const HATCHLING_HEALTH = 20;
 
 const EDGE_MARGIN = 6;
 const ATTEMPTS = 40;
@@ -110,6 +114,65 @@ export function evaluateHill(state: GameState): MatchStatus {
   return { status: 'won', winnerTeamId: winner.id, reason: 'hill' };
 }
 
+/**
+ * Books a hatchling for every wiped-out team (end of turn). No new bookings once sudden death
+ * has begun, so a match always ends. No-op outside King of the Hill.
+ */
+export function scheduleRespawns(state: GameState): void {
+  const hill = state.hill;
+  if (!hill || state.suddenDeath) return;
+  for (const team of state.teams) {
+    if (livingSnailsOfTeam(state, team.id).length > 0) continue;
+    if (hill.respawns?.[team.id] !== undefined) continue;
+    hill.respawns = { ...hill.respawns, [team.id]: roundOf(state) + HATCHLING_DELAY_ROUNDS };
+  }
+}
+
+/** Turns a dead snail back into a shell-less hatchling standing at `position`. */
+function hatch(snail: Snail, position: Vec3): void {
+  snail.alive = true;
+  snail.health = HATCHLING_HEALTH;
+  snail.hatchling = true;
+  snail.position = { ...position, y: position.y + 0.5 };
+  snail.velocity = { x: 0, y: 0, z: 0 };
+  snail.shell = { upgradeId: null, colour: snail.shell.colour };
+  snail.moveIntent = { direction: 0, jumpRequested: false };
+  snail.grounded = true;
+  delete snail.statuses;
+  delete snail.shelled;
+  delete snail.rope;
+  delete snail.airborneFromY;
+  delete snail.pendingLanding;
+  delete snail.lastHitByTeam;
+}
+
+/** Turn-start hook body: hatches the first snail of every team whose wait is over. */
+export function respawnHatchlings(ctx: SimContext): void {
+  const hill = ctx.state.hill;
+  if (!hill?.respawns) return;
+  const round = roundOf(ctx.state);
+  for (const team of ctx.state.teams) {
+    const due = hill.respawns[team.id];
+    const snail = team.snails[0];
+    if (due === undefined || round < due || !snail) continue;
+    const site = pickSite(
+      ctx.terrain,
+      ctx.state.terrain.waterLevel,
+      ctx.rng.terrain,
+      hill.position,
+    );
+    if (!site) continue;
+    hatch(snail, site);
+    delete hill.respawns[team.id];
+    ctx.emit({
+      type: 'snailRespawned',
+      snailId: snail.id,
+      teamId: team.id,
+      position: { ...snail.position },
+    });
+  }
+}
+
 /** Turn-start hook body: relocates the zone on the first turn of every third round (after 1). */
 export function relocateHill(ctx: SimContext, turnNumber: number): void {
   const hill = ctx.state.hill;
@@ -123,7 +186,10 @@ export function relocateHill(ctx: SimContext, turnNumber: number): void {
   ctx.emit({ type: 'hillMoved', position: { ...site }, radius: hill.radius });
 }
 
-/** Registers the zone relocation turn-start hook. */
+/** Registers the zone relocation and hatchling turn-start hooks. */
 export function registerHill(sim: Simulation): void {
-  sim.registerTurnStartHook('hill', (ctx, info) => relocateHill(ctx, info.turnNumber));
+  sim.registerTurnStartHook('hill', (ctx, info) => {
+    relocateHill(ctx, info.turnNumber);
+    respawnHatchlings(ctx);
+  });
 }
