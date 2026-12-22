@@ -46,6 +46,11 @@ export const WireScheduled = z.tuple([z.string(), z.string(), int, int, int, int
 /** Wire crate: `[id, defId, px,py,pz (mm), grounded (0 or 1)]`. */
 export const WireCrate = z.tuple([z.string(), z.string(), int, int, int, int]);
 
+/** Map object kinds in wire index order. */
+export const OBJECT_KINDS = ['barrel', 'mushroom', 'mine'] as const;
+/** Wire map object: `[id, kind, px,py,pz (mm), lit (0 or 1), armed (0 or 1)]`. */
+export const WireObject = z.tuple([z.string(), int, int, int, int, int, int]);
+
 /** Research presets (mirrors core's `ResearchSetting`). */
 export const WireResearchSetting = z.enum(['off', 'on', 'fast']);
 
@@ -97,6 +102,8 @@ export const Snapshot = z.object({
   scheduled: z.array(WireScheduled).optional(),
   /** Crates on the map (absent from older servers = none). */
   crates: z.array(WireCrate).optional(),
+  /** Barrels, mushrooms and mines (absent = none). */
+  objects: z.array(WireObject).optional(),
   /** Water surface height in mm; absent = the level announced in `matchStarted` (sudden death raises it). */
   water: int.optional(),
   /** King of the Hill zone `[x, y, z, radius]` (mm) then each team's score in roster order. */
@@ -171,6 +178,17 @@ export interface CrateState {
   grounded: boolean;
 }
 
+/** Decoded map object. */
+export interface ObjectState {
+  id: string;
+  kind: (typeof OBJECT_KINDS)[number];
+  position: Vec3;
+  /** Counting down to detonation. */
+  lit: boolean;
+  /** Armed (mines start unarmed; barrels and mushrooms are always armed). */
+  armed: boolean;
+}
+
 /** Decoded snapshot (metres, seconds, radians). */
 export interface DecodedSnapshot {
   tick: number;
@@ -190,6 +208,8 @@ export interface DecodedSnapshot {
   areas: AreaState[];
   scheduled: ScheduledState[];
   crates: CrateState[];
+  /** Map objects; absent = none. */
+  objects?: ObjectState[];
   /** Water surface height in metres; absent = unchanged from the terrain parameters. */
   waterLevel?: number;
   /** King of the Hill zone centre, radius and per-team scores (roster order); absent = other mode. */
@@ -256,6 +276,7 @@ export function encodeSnapshot(s: DecodedSnapshot): Snapshot {
     ]),
     scheduled: s.scheduled.map(encodeScheduled),
     crates: s.crates.map(encodeCrate),
+    ...(s.objects?.length ? { objects: s.objects.map(encodeObject) } : {}),
     ...(s.waterLevel === undefined ? {} : { water: q(s.waterLevel) }),
     ...(s.hill === undefined ? {} : { hill: encodeHill(s.hill) }),
     ...(s.research === undefined ? {} : { research: s.research }),
@@ -298,6 +319,31 @@ function encodeScheduled(e: ScheduledState): z.infer<typeof WireScheduled> {
 
 function encodeCrate(c: CrateState): z.infer<typeof WireCrate> {
   return [c.id, c.defId, q(c.position.x), q(c.position.y), q(c.position.z), c.grounded ? 1 : 0];
+}
+
+function encodeObject(o: ObjectState): z.infer<typeof WireObject> {
+  return [
+    o.id,
+    OBJECT_KINDS.indexOf(o.kind),
+    q(o.position.x),
+    q(o.position.y),
+    q(o.position.z),
+    o.lit ? 1 : 0,
+    o.armed ? 1 : 0,
+  ];
+}
+
+function decodeObjects(list: Snapshot['objects']): { objects?: ObjectState[] } {
+  if (!list) return {};
+  return {
+    objects: list.map(([id, kind, px, py, pz, lit, armed]) => ({
+      id,
+      kind: OBJECT_KINDS[kind] ?? 'barrel',
+      position: dv(px, py, pz),
+      lit: lit === 1,
+      armed: armed === 1,
+    })),
+  };
 }
 
 function decodeNextWind(m: Snapshot): Pick<DecodedSnapshot, 'nextWind'> {
@@ -356,6 +402,7 @@ export function decodeSnapshot(m: Snapshot): DecodedSnapshot {
       grounded: grounded === 1,
     })),
     ...(m.water === undefined ? {} : { waterLevel: dq(m.water) }),
+    ...decodeObjects(m.objects),
     ...decodeHill(m.hill),
     ...(m.research === undefined ? {} : { research: m.research }),
     ...(m.teams === undefined ? {} : { teams: m.teams }),

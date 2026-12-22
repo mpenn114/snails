@@ -3,9 +3,8 @@ import {
   WireSnapshotMapper,
   createCappedScheduler,
   createGameView,
-  qualitySettings,
 } from '@snails/render';
-import type { GameView, QualityTier, ViewEnvironment } from '@snails/render';
+import type { GameView, ViewEnvironment } from '@snails/render';
 import { decodeEventBatch, decodeSnapshot, decodeTerrainHistory } from '@snails/protocol';
 import type { ServerMessage } from '@snails/protocol';
 import type { SimEvent } from '@snails/core';
@@ -24,6 +23,7 @@ import { MatchOverlay } from './match-overlay';
 import { createPerfProbe, perfProbeRequested } from './perf-probe';
 import type { PerfSample, RendererInfoLike } from './perf-probe';
 import { guardContextLoss } from './context-guard';
+import { phonePixelRatio } from './pixel-ratio';
 import { capPixelRatio, isIos } from '../platform/ios';
 import type { PlatformNavigator } from '../platform/ios';
 import { TERRAIN_TEXTURES } from '../terrain-textures';
@@ -163,6 +163,8 @@ export class PhoneView {
         initialMaxHealth: msg.settings.startingHealth,
       });
       r.init(buildTerrainInit(msg.seed, msg.terrain, msg.settings.demo));
+      // Building the view applies the tier's own resolution; put the phone's back.
+      this.scalePixelRatio(this.governor.settings.pixelRatioScale);
       this.startOverlay(r, msg.teams);
     } else if (msg.type === 'snapshot' && this.mapper) {
       const decoded = decodeSnapshot(msg);
@@ -291,7 +293,7 @@ export class PhoneView {
       if (this.hidden || dt <= 0) return;
       this.applyChange(this.governor.pushFrame(dt * 1000, this.deps.now()));
     });
-    this.scalePixelRatio(level.tier, level.pixelRatioScale);
+    this.scalePixelRatio(level.pixelRatioScale);
     if (this.hidden) view.loop.stop();
     return view;
   }
@@ -299,12 +301,11 @@ export class PhoneView {
   private applyChange(change: { settings: QualityLevel } | null): void {
     if (!change || !this.renderer) return;
     this.renderer.setTier(change.settings.tier);
-    this.scalePixelRatio(change.settings.tier, change.settings.pixelRatioScale);
+    this.scalePixelRatio(change.settings.pixelRatioScale);
   }
 
-  private scalePixelRatio(tier: QualityTier, scale: number): void {
-    const ratio = qualitySettings(tier, this.deps.devicePixelRatio()).pixelRatio * scale;
-    this.glRenderer?.setPixelRatio(ratio);
+  private scalePixelRatio(scale: number): void {
+    this.glRenderer?.setPixelRatio(phonePixelRatio(this.deps.devicePixelRatio(), scale));
   }
 
   private resize(): void {

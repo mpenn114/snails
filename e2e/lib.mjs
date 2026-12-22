@@ -60,6 +60,18 @@ export function watch(page, label, errors) {
   return frames;
 }
 
+/** Presses the Fire button for `ms` (it shoots on release; a plain click does nothing). */
+export async function holdFire(page, ms = 600) {
+  await page.evaluate(async (hold) => {
+    const button = [...document.querySelectorAll('.ctl-fire')].at(-1);
+    const send = (type) =>
+      button.dispatchEvent(new PointerEvent(type, { pointerId: 9, bubbles: true }));
+    send('pointerdown');
+    await new Promise((res) => setTimeout(res, hold));
+    send('pointerup');
+  }, ms);
+}
+
 export async function until(label, fn, ms = 20000) {
   const end = Date.now() + ms;
   for (;;) {

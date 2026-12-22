@@ -1,3 +1,4 @@
+import { iconSvg } from '@snails/render';
 import type { AimStore } from '../controls/aim-store';
 import type { ControllerClient } from '../net/client';
 import { attachPhoneView } from './phone-view-loader';
@@ -20,13 +21,17 @@ export function mountPhoneView(
 
   const toggle = doc.createElement('button');
   toggle.type = 'button';
-  toggle.textContent = 'Saver: off';
+  const paint = (on: boolean): void => {
+    toggle.innerHTML = `${iconSvg('ui:battery')}<span>Battery saver: ${on ? 'on' : 'off'}</span>`;
+    toggle.setAttribute('aria-pressed', String(on));
+  };
+  paint(false);
   toggle.className = BTN_CLASS;
   let on = false;
   const handle: PhoneViewHandle = attachPhoneView(client, container, undefined, aimStore);
   toggle.addEventListener('click', () => {
     on = !on;
-    toggle.textContent = `Saver: ${on ? 'on' : 'off'}`;
+    paint(on);
     handle.setBatterySaver(on);
   });
   (doc.getElementById(SLOT_RIGHT) ?? doc.body).appendChild(toggle);

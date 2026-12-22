@@ -14,6 +14,9 @@ import { ShellDebris, crossingFragmentCount, hitFragmentCount } from './snail/sh
 import { crackStateFor } from './snail/crack-damage.js';
 import { groundNormalAt } from './snail/terrain-tilt.js';
 import { snailViewsFromSnapshot, type SnailView } from './snail-view.js';
+import type { HatId } from './snail/hats/index.js';
+import { ShotTracker } from './snail/shot-tracker.js';
+import type { Reaction } from './snail/snail-expression.js';
 
 /** Camera distance (m) at which labels have their base size. */
 export const LABEL_REF_DISTANCE = 16;
@@ -41,7 +44,17 @@ export interface SnailLayerOptions {
   shadows?: boolean;
   /** Research feedback source: shell looks and shimmer flags per team. */
   research?: ResearchVisuals;
+  /** Hat chosen for a snail id (null/undefined = default hat). */
+  hatOf?: HatLookup;
+  /** Reduced motion: no idle fidgets or bouncing markers. Defaults to the OS preference. */
+  reducedMotion?: boolean;
 }
+
+/** Looks up the hat a player picked for a snail. */
+export type HatLookup = (snailId: string) => HatId | null | undefined;
+
+const prefersReducedMotion = (): boolean =>
+  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Owns all snail meshes; keeps them in sync with a list of snail views by id. */
 export class SnailLayer {
@@ -66,12 +79,17 @@ export class SnailLayer {
 
   /** Creates an empty layer. */
   private shadows: boolean;
+  private hatLookup: HatLookup | null;
+  private readonly calm: boolean;
+  private readonly shots = new ShotTracker();
 
   constructor(opts: SnailLayerOptions = {}) {
     this.assets = new SnailAssets(opts.tier ? { tier: opts.tier } : {});
     this.labelFactory = opts.labelFactory ?? canvasLabelFactory;
     this.camera = opts.camera ?? null;
     this.shadows = opts.shadows ?? false;
+    this.hatLookup = opts.hatOf ?? null;
+    this.calm = opts.reducedMotion ?? prefersReducedMotion();
     this.group.name = 'snails';
     this.debris = new ShellDebris(opts.tier ?? 'high');
     this.debrisGroup = this.debris.group;
@@ -80,6 +98,7 @@ export class SnailLayer {
     this.updater = (dt, state) => {
       if (!state) return;
       const views = select(state);
+      this.threats = state.snapshot.projectiles ?? [];
       if (research) for (const v of views) v.research = research.get(v.teamId);
       this.sync(views, dt);
     };
@@ -130,6 +149,13 @@ export class SnailLayer {
       this.flowers.delete(teamId);
     }
   }
+
+  /** Sets how hats are chosen per snail (lobby selection); null restores the defaults. */
+  setHatOf(lookup: HatLookup | null): void {
+    this.hatLookup = lookup;
+  }
+
+  private threats: NonNullable<RenderState['snapshot']>['projectiles'] = [];
 
   /** Sets the camera that health bars billboard towards. */
   setCamera(camera: THREE.Camera | null): void {
@@ -182,6 +208,9 @@ export class SnailLayer {
         this.meshes.set(v.id, mesh);
         this.group.add(mesh.group);
       }
+      mesh.hatOverride = this.hatLookup?.(v.id) ?? null;
+      mesh.calm = this.calm;
+      mesh.threats = this.threats;
       mesh.apply(v);
       const g = this.terrain;
       mesh.groundNormal =
@@ -219,17 +248,20 @@ export class SnailLayer {
       }
       if (e.type === 'snailDrowned') this.meshes.get(e.snailId)?.markDrowned();
       if (e.type === 'snailDamaged') this.shedOnHit(e.snailId, e.amount);
-      for (const r of reactionsForEvent(e)) {
-        if (r.snailId) this.meshes.get(r.snailId)?.react(r.kind, r.strength);
-        for (const mesh of this.meshes.values()) {
-          if (r.teamId !== undefined && mesh.teamId === r.teamId) mesh.react(r.kind, r.strength);
-          if (!r.near) continue;
-          const p = mesh.group.position;
-          const d = Math.hypot(p.x - r.near.x, p.y + 0.4 - r.near.y, p.z - r.near.z);
-          const k = scareStrength(d, r.near.radius);
-          if (k > 0.05) mesh.react(r.kind, k);
-        }
-      }
+      for (const r of [...reactionsForEvent(e), ...this.shots.feed(e)]) this.react(r);
+    }
+  }
+
+  /** Applies one reaction to the snail, team or neighbourhood it targets. */
+  private react(r: Reaction): void {
+    if (r.snailId) this.meshes.get(r.snailId)?.react(r.kind, r.strength);
+    for (const mesh of this.meshes.values()) {
+      if (r.teamId !== undefined && mesh.teamId === r.teamId) mesh.react(r.kind, r.strength);
+      if (!r.near) continue;
+      const p = mesh.group.position;
+      const d = Math.hypot(p.x - r.near.x, p.y + 0.4 - r.near.y, p.z - r.near.z);
+      const k = scareStrength(d, r.near.radius);
+      if (k > 0.05) mesh.react(r.kind, k);
     }
   }
 

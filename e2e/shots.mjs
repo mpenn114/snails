@@ -33,6 +33,12 @@ const DISPLAY_SHOTS = [
     'Display, High: close-up from the landward side so the contact shadow and slope grounding read',
     '&az=2.4&dist=2.8',
   ],
+  ...['turntable', 'expressions', 'actions', 'hats'].map((sheet) => [
+    `snail-${sheet}`,
+    'close',
+    `Snail studio: ${sheet} sheet`,
+    `&studio=${sheet}`,
+  ]),
   ['display-wide', 'wide', 'Display 1920x1080, High: wide overview of the island'],
   ['display-crater', 'crater', 'Display 1920x1080, High: fresh explosion crater'],
   [
@@ -168,7 +174,7 @@ async function hudShots(browser, base, errors) {
 
 /** Opens the research screen on the phone and saves its screenshot. */
 async function researchShot(active) {
-  await active.locator('button.shell-btn', { hasText: 'Research' }).click();
+  await active.locator('button.rs-open').click();
   await active.waitForSelector('.rs.open .rs-card', { timeout: 30000 });
   await active.screenshot({ path: join(out, 'phone-research.png'), timeout: SHOT_TIMEOUT });
   captions.push({

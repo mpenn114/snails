@@ -140,6 +140,7 @@ export class Director {
     let blast: { at: Point3; radius: number } | null = null;
     for (const e of events) {
       if (e.type === 'explosion') blast = { at: { ...e.position }, radius: e.radius };
+      else if (e.type === 'terrainFilled') blast ??= { at: { ...e.centre }, radius: e.width / 2 };
       else if (e.type === 'snailDrowned') drowned = e.snailId;
       else if (e.type === 'suddenDeathStarted') this.interrupt('sudden', {});
     }

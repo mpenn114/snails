@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { SdfGrid } from '@snails/core';
 import type { TerrainStyle } from '@snails/core';
+import { AreaLayer } from './effects/area-layer.js';
+import { CrateLayer } from './effects/crate-layer.js';
+import { HillLayer } from './effects/hill-layer.js';
+import { ObjectLayer } from './effects/object-layer.js';
+import { ScheduledLayer } from './effects/scheduled-layer.js';
 import { ExplosionEffects } from './effects/explosion-effects.js';
 import { ProjectileLayer } from './effects/projectile-layer.js';
 import { SplashEffects } from './effects/splash-effects.js';
@@ -23,6 +28,17 @@ export function cloneGrid(g: SdfGrid): SdfGrid {
   c.data.set(g.data);
   c.takeDirtyChunks();
   return c;
+}
+
+/** The layers that draw the items lying in the world. */
+export function makeItemLayers() {
+  return {
+    areas: new AreaLayer(),
+    scheduled: new ScheduledLayer(),
+    crates: new CrateLayer(),
+    objects: new ObjectLayer(),
+    hill: new HillLayer(),
+  };
 }
 
 /** Strand effects (ropes and slime). */

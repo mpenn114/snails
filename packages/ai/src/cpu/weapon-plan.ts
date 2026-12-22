@@ -182,6 +182,22 @@ export function budgetShape(samples: number): { weapons: number; targets: number
 }
 
 /**
+ * The weapons to evaluate this turn: the best `n - 1` plus one rotating through the rest, so a
+ * large arsenal still gets used without spending samples on everything.
+ */
+export function chooseArsenal(
+  usable: readonly WeaponDefinition[],
+  n: number,
+  turnNumber: number,
+): WeaponDefinition[] {
+  if (usable.length <= n) return [...usable];
+  const best = usable.slice(0, n - 1);
+  const rest = usable.slice(n - 1);
+  const extra = rest[turnNumber % rest.length];
+  return extra ? [...best, extra] : best;
+}
+
+/**
  * Evaluates every usable weapon against the best targets from the active snail's current spot and
  * returns the acceptable shots, best first. Ranged weapons (in stock, not locked, solver-modelled)
  * share the `samples` budget; each target shot is solved with `solveAim` and scored with
@@ -203,7 +219,7 @@ export function planWeaponShots(
   if (!shooter || shooter.teamId !== teamId) return [];
   const out = meleeCandidates(match, shooter, opts);
   const shape = budgetShape(opts.samples);
-  const weapons = usableRanged(match, teamId).slice(0, shape.weapons);
+  const weapons = chooseArsenal(usableRanged(match, teamId), shape.weapons, state.turn.turnNumber);
   const targets = rankTargets(state, teamId, opts.weights).slice(0, shape.targets);
   const per = Math.max(10, Math.floor(opts.samples / Math.max(1, weapons.length * targets.length)));
   for (const w of weapons) {

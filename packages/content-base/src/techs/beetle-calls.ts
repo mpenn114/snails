@@ -9,6 +9,9 @@ export const beetleCalls = {
   cost: 55,
   researchTurns: 2,
   prerequisites: ['heavy-pebbles'],
-  description: 'Unlocks the Beetle Barrage (1 stock, +1 every 4 rounds).',
-  effects: [{ type: 'grantStock', weaponId: 'base:beetle-barrage', amount: 1, everyRounds: 4 }],
+  description: 'Unlocks the Beetle Barrage (1 stock, +1 every 4 rounds). Unlocks Acid Rain.',
+  effects: [
+    { type: 'unlockWeapon', weaponId: 'base:acid-rain' },
+    { type: 'grantStock', weaponId: 'base:beetle-barrage', amount: 1, everyRounds: 4 },
+  ],
 } satisfies TechnologyDefinition;

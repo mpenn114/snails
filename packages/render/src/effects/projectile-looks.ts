@@ -1,13 +1,37 @@
 import * as THREE from 'three';
 import { PALETTE } from '../style/palette.js';
 import { buildMissileGeometry } from './missile-geometry.js';
+import {
+  buildAcidGeometry,
+  buildConkerGeometry,
+  buildEggGeometry,
+  buildLampGeometry,
+  buildLettuceGeometry,
+  buildPodGeometry,
+  buildSlugGeometry,
+  buildWhirlGeometry,
+} from './gadget-geometry.js';
 import { buildPebbleGeometry, pebbleJitter, TRAIL_COLOUR } from './pebble-geometry.js';
 
 /** Slime green of the rope's leading blob and its trail (matches the goo and the strand). */
 const SLIME_COLOUR = 0x9bdc3c;
 
 /** Visual family of a projectile; chosen from the weapon id, the sim knows nothing of it. */
-export type ProjectileLook = 'pebble' | 'roller' | 'drill' | 'missile' | 'strand';
+export type ProjectileLook =
+  | 'pebble'
+  | 'roller'
+  | 'drill'
+  | 'missile'
+  | 'strand'
+  | 'conker'
+  | 'egg'
+  | 'lettuce'
+  | 'frost'
+  | 'pod'
+  | 'acid'
+  | 'whirl'
+  | 'lamp'
+  | 'slug';
 
 /** Weapons with their own look; every other weapon uses the pebble. */
 const LOOKS: Readonly<Record<string, ProjectileLook>> = {
@@ -15,6 +39,16 @@ const LOOKS: Readonly<Record<string, ProjectileLook>> = {
   'base:shell-drill': 'drill',
   'base:radula-missile': 'missile',
   'base:slime-rope': 'strand',
+  'base:conker-splitter': 'conker',
+  'base:conker': 'conker',
+  'base:egg-timer': 'egg',
+  'base:lettuce-wall': 'lettuce',
+  'base:frost-lettuce': 'frost',
+  'base:seed-pod-mine': 'pod',
+  'base:acid-rain': 'acid',
+  'base:dew-whirl': 'whirl',
+  'base:salt-lamp': 'lamp',
+  'base:swap-slug': 'slug',
 };
 
 /** Look for a weapon id (the plain pebble when it has none of its own). */
@@ -29,6 +63,15 @@ export const LOOK_SCALE: Readonly<Record<ProjectileLook, number>> = {
   drill: 2.6,
   missile: 1.9,
   strand: 1.6,
+  conker: 2.2,
+  egg: 2.6,
+  lettuce: 2.6,
+  frost: 2.6,
+  pod: 2.4,
+  acid: 2.2,
+  whirl: 2.4,
+  lamp: 2.4,
+  slug: 2.4,
 };
 
 /** Spin rate in rad/s about the flight axis (the drill bit turns fast, the stone tumbles). */
@@ -38,6 +81,15 @@ export const LOOK_SPIN: Readonly<Record<ProjectileLook, number>> = {
   drill: 28,
   missile: 0,
   strand: 0,
+  conker: 9,
+  egg: 6,
+  lettuce: 4,
+  frost: 5,
+  pod: 6,
+  acid: 5,
+  whirl: 22,
+  lamp: 4,
+  slug: 0,
 };
 
 /** Trail colour of a look: paper smoke for stones, soil dust for the drill. */
@@ -47,6 +99,31 @@ export const LOOK_TRAIL: Readonly<Record<ProjectileLook, number>> = {
   drill: PALETTE.soil,
   missile: TRAIL_COLOUR,
   strand: SLIME_COLOUR,
+  conker: 0x8a5a2b,
+  egg: PALETTE.uiPaper,
+  lettuce: 0x7fd04a,
+  frost: 0xbfeaff,
+  pod: 0x9a7a3c,
+  acid: 0xa6e53a,
+  whirl: 0x9fe0ff,
+  lamp: 0xffb3a0,
+  slug: SLIME_COLOUR,
+};
+
+const BUILDERS: Partial<Record<ProjectileLook, () => THREE.BufferGeometry>> = {
+  roller: buildRollerGeometry,
+  drill: buildDrillGeometry,
+  missile: buildMissileGeometry,
+  strand: buildStrandGeometry,
+  conker: buildConkerGeometry,
+  egg: buildEggGeometry,
+  lettuce: () => buildLettuceGeometry(0x6cc23a, 0xb8f07a),
+  frost: () => buildLettuceGeometry(0x8fd4f0, 0xeafcff),
+  pod: buildPodGeometry,
+  acid: buildAcidGeometry,
+  whirl: buildWhirlGeometry,
+  lamp: buildLampGeometry,
+  slug: buildSlugGeometry,
 };
 
 function paint(geo: THREE.BufferGeometry, pick: (face: number, ny: number) => THREE.Color): void {
@@ -118,9 +195,5 @@ export function buildStrandGeometry(): THREE.BufferGeometry {
 
 /** Builds the geometry of one look. */
 export function buildLookGeometry(look: ProjectileLook): THREE.BufferGeometry {
-  if (look === 'roller') return buildRollerGeometry();
-  if (look === 'drill') return buildDrillGeometry();
-  if (look === 'missile') return buildMissileGeometry();
-  if (look === 'strand') return buildStrandGeometry();
-  return buildPebbleGeometry();
+  return (BUILDERS[look] ?? buildPebbleGeometry)();
 }

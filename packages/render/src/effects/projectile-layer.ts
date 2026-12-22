@@ -53,7 +53,7 @@ const FORWARD = new THREE.Vector3(0, 0, 1);
 const tmpDir = new THREE.Vector3();
 const tmpSpin = new THREE.Quaternion();
 
-const LOOKS: readonly ProjectileLook[] = ['pebble', 'roller', 'drill', 'missile'];
+const LOOKS = Object.keys(LOOK_SCALE) as ProjectileLook[];
 
 /** One in-flight projectile: a spinning pebble, stone or drill bit plus its trail emission state. */
 export class ProjectileMesh {

@@ -78,11 +78,13 @@ export class Cinema {
   before(events: readonly SimEvent[]): void {
     const movedOn =
       ReplayRecorder.isShot(events) ||
-      events.some((e) => e.type === 'matchEnded' || e.type === 'terrainCarved');
-    if (movedOn) {
-      this.stop();
-      this.pending = null;
-    }
+      events.some(
+        (e) =>
+          e.type === 'matchEnded' || e.type === 'terrainCarved' || e.type === 'terrainFilled',
+      );
+    if (movedOn) this.pending = null;
+    // A late collapse must land on the present ground, but does not cancel a queued replay.
+    if (movedOn || events.some((e) => e.type === 'terrainCollapsed')) this.stop();
     if (ReplayRecorder.isShot(events)) this.rewind.capture();
   }
 

@@ -22,7 +22,8 @@ import { mountLobbyView } from '../ui/lobby-view';
 import { mountResearch } from '../research/mount-research';
 import { adoptA11yButtons } from '../ui/a11y-panel';
 import { mountPhoneView } from '../view/mount-phone-view';
-import { SHELL_CSS, SLOT_LEFT, SLOT_RIGHT, SLOT_TOP, Z } from './layers';
+import { SHELL_CSS, SLOT_ACTIONS, SLOT_LEFT, SLOT_RIGHT, SLOT_TOP, Z } from './layers';
+import { mountSettingsMenu } from './settings-menu';
 import type { LayerName } from './layers';
 import { createSessionGate } from './session-gate';
 
@@ -50,6 +51,7 @@ function mountLayers(): Record<'style' | 'hud' | 'controls' | 'banners' | 'modal
   ) as [HTMLElement, HTMLElement, HTMLElement, HTMLElement];
   slot(SLOT_LEFT, hud);
   slot(SLOT_TOP, banners);
+  slot(SLOT_ACTIONS, banners);
   slot(SLOT_RIGHT, banners);
   document.body.append(style, hud, controls, banners, modal);
   return { style, hud, controls, banners, modal };
@@ -95,12 +97,22 @@ function controlDeps(playerId: string, aimStore: ReturnType<typeof createAimStor
   };
 }
 
+/** The settings menu and the debug overlay. */
+function mountChrome(client: ControllerClient, banners: HTMLElement): () => void {
+  const menu = mountSettingsMenu(document.getElementById(SLOT_ACTIONS) ?? banners);
+  const debug = mountDebugOverlay(client);
+  return () => {
+    menu();
+    debug();
+  };
+}
+
 /** Mounts the layers and every in-match module once; returns a disposer for all of it. */
 function mountSession(client: ControllerClient, screen: HTMLElement, playerId: string): () => void {
   const { style, hud, controls, banners, modal } = mountLayers();
   const aimStore = createAimStore();
   const phone = mountPhoneView(client, document, aimStore);
-  const disposeDebug = mountDebugOverlay(client);
+  const disposeChrome = mountChrome(client, banners);
   const facing = trackScreenFacing(client, () => phone.handle.cameraYaw());
   // Mounted before lobbyState arrives so the controls learn our team.
   const disposeControls = mountControls(controls, client, {
@@ -152,7 +164,7 @@ function mountSession(client: ControllerClient, screen: HTMLElement, playerId: s
     disposeSpectate();
     disposeControls();
     facing.dispose();
-    disposeDebug();
+    disposeChrome();
     phone();
     lobby.destroy();
     for (const el of [style, hud, controls, banners, modal]) el.remove();

@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   SdfGrid,
   carveSphere,
+  fillSolid,
   resolveCollapse,
   type FallenCluster,
   type SimEvent,
@@ -132,6 +134,26 @@ describe('TerrainReplica', () => {
     ];
     new TerrainReplica({ grid: local }).applyEvents(events);
     expect(Array.from(local.data)).toEqual(Array.from(core.data));
+  });
+
+  it('replays a grown wall (terrainFilled) identically, hashing both grids', () => {
+    const core = makeGrid();
+    const local = copy(core);
+    const shape = {
+      centre: { x: 12, y: 10, z: 12 },
+      axis: { x: 0.6, z: 0.8 },
+      width: 5,
+      height: 2,
+      thickness: 0.9,
+      keepOut: [{ x: 13, y: 11, z: 12 }],
+      keepOutRadius: 1.1,
+    };
+    const chunks = fillSolid(core, shape);
+    expect(chunks.length).toBeGreaterThan(0);
+    new TerrainReplica({ grid: local }).applyEvents([{ type: 'terrainFilled', ...shape, chunks }]);
+    const hash = (g: SdfGrid): string =>
+      createHash('sha256').update(new Uint8Array(g.data.buffer)).update(g.materials).digest('hex');
+    expect(hash(local)).toBe(hash(core));
   });
 
   it('applyHistory equals applying the live events, without debris callbacks', () => {

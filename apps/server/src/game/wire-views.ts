@@ -1,5 +1,5 @@
 import type { GameState, Snail } from '@snails/core';
-import type { CrateState, DecodedSnapshot, ScheduledState } from '@snails/protocol';
+import type { CrateState, ObjectState, DecodedSnapshot, ScheduledState } from '@snails/protocol';
 
 /** Wire view of the telegraphed scheduled effects. */
 export function wireScheduled(list: GameState['scheduled']): ScheduledState[] {
@@ -20,6 +20,17 @@ export function wireCrates(list: GameState['crates']): CrateState[] {
     defId: c.defId,
     position: c.position,
     grounded: c.grounded,
+  }));
+}
+
+/** Barrels, mushrooms and mines as wire states. */
+export function wireObjects(list: GameState['objects']): ObjectState[] {
+  return (list ?? []).map((o) => ({
+    id: o.id,
+    kind: o.kind,
+    position: o.position,
+    lit: o.fuse !== undefined,
+    armed: (o.armIn ?? 0) === 0,
   }));
 }
 
