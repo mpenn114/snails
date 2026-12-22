@@ -70,6 +70,10 @@ export interface GameView {
   readonly postReady: Promise<boolean>;
   /** The water surface (feed it the terrain via `setTerrain` for depth tint and foam). */
   readonly water: Water;
+  /** Stops drawing (updaters keep running) until released; absent in test doubles. */
+  holdRendering?(held: boolean): void;
+  /** Links every program of the scene and of `extra` (not added) without blocking the thread. */
+  compile?(extra: THREE.Object3D): Promise<void>;
   /** Switches the cosmetic time-of-day look. */
   setMood(mood: MoodName): void;
   /** Switches tier at runtime (pixel ratio, shadow flag, draw distance); see applyQuality. */
@@ -114,6 +118,38 @@ function makeEnvironment(root: THREE.Group, deps: GameViewDeps): Environment {
   });
 }
 
+/** Longest the first frame waits for shaders, ms. */
+const COMPILE_TIMEOUT = 15000;
+
+/**
+ * Compiles for the path frames actually take: with a post chain the scene is drawn into a float
+ * target (linear, no tone mapping), which needs different programs than the canvas.
+ */
+async function compileFor(
+  renderer: RendererLike,
+  offscreen: boolean,
+  scene: THREE.Scene,
+  camera: THREE.Camera,
+  extra: THREE.Object3D,
+): Promise<void> {
+  if (!renderer.compileAsync) return;
+  const target = offscreen
+    ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })
+    : null;
+  renderer.setRenderTarget?.(target);
+  // Both calls gather materials synchronously, so the target can be restored straight after.
+  const all = Promise.all([
+    renderer.compileAsync(scene, camera),
+    renderer.compileAsync(extra, camera, scene),
+  ]);
+  renderer.setRenderTarget?.(null);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise((resolve) => (timer = setTimeout(resolve, COMPILE_TIMEOUT)));
+  await Promise.race([all, limit]);
+  clearTimeout(timer);
+  target?.dispose();
+}
+
 /** Builds scene, camera, lights and a started render loop from injected deps. */
 export function createGameViewWith(deps: GameViewDeps): GameView {
   const q = qualitySettings(deps.tier, deps.devicePixelRatio);
@@ -147,6 +183,11 @@ export function createGameViewWith(deps: GameViewDeps): GameView {
       return state.quality;
     },
     setMood: (mood) => env.setMood(mood),
+    holdRendering: (held) => loop.hold(held && deps.renderer.compileAsync !== undefined),
+    compile: async (extra) => {
+      const offscreen = await post.ready();
+      await compileFor(deps.renderer, offscreen, scene, camera, extra);
+    },
     setTier: (tier) => {
       state.tier = tier;
       state.quality = applyQuality(deps.renderer, tier, deps.devicePixelRatio);

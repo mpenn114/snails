@@ -183,7 +183,7 @@ export class ExplosionEffects {
     let light: THREE.PointLight | null = null;
     if (withLight) {
       light = new THREE.PointLight(PALETTE.sunLight, 0, 1, 2);
-      light.visible = false;
+      // Always visible (at zero intensity): a change in light count recompiles every lit material.
       this.group.add(light);
     }
     return { light, flash, wave, age: 0, radius: 1, active: false };
@@ -197,7 +197,6 @@ export class ExplosionEffects {
       s.light.position.set(b.x, b.y + b.radius * 0.7, b.z);
       s.light.distance = b.radius * 7;
       s.light.color.set(prof.flashColour);
-      s.light.visible = true;
     }
     const hot = prof.style === 'fire' ? 0xffb818 : prof.flashColour;
     s.flash.start(b.x, b.y + b.radius * 0.25, b.z, hot, this.random());
@@ -214,6 +213,6 @@ export class ExplosionEffects {
     if (s.age < SLOT_LIFE) return;
     s.active = false;
     s.flash.set(1, 0);
-    if (s.light) s.light.visible = false;
+    if (s.light) s.light.intensity = 0;
   }
 }

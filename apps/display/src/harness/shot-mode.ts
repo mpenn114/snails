@@ -392,6 +392,9 @@ export async function runShot(canvas: HTMLCanvasElement, params: URLSearchParams
     applyFakeResearch(renderer, sim, params.get('research') === 'shimmer');
   renderer.pushSnapshot(sim.snapshot());
   await settle();
+  let warm = false;
+  void renderer.prewarmed?.then(() => (warm = true));
+  for (let i = 0; i < 2000 && !warm; i++) await frame(FRAME_MS);
   if (cam === 'crater') {
     // One fan-out like the live path: terrain carve, effects, scorch ring and camera shake.
     renderer.handleEvents(events);

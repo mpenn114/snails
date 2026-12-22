@@ -24,6 +24,13 @@ export interface RendererLike {
   setSize(width: number, height: number, updateStyle?: boolean): void;
   setPixelRatio(ratio: number): void;
   dispose(): void;
+  /** Compiles the programs of `scene` ahead of use (WebGLRenderer has these two). */
+  compileAsync?(
+    scene: THREE.Object3D,
+    camera: THREE.Camera,
+    target?: THREE.Scene,
+  ): Promise<unknown>;
+  setRenderTarget?(target: THREE.WebGLRenderTarget | null): void;
 }
 
 /** Frame scheduler (requestAnimationFrame-like). Returns a cancel handle. */
@@ -69,6 +76,8 @@ export interface RenderLoop {
    * direct rendering). The loop disposes the chain on `dispose` and when it is replaced.
    */
   setPost(post: FrameRenderer | null): void;
+  /** While held, updaters run but nothing is drawn (used while shaders compile). */
+  hold(held: boolean): void;
   /** Starts pulling frames (no-op if running or disposed). */
   start(): void;
   /** Halts frame scheduling. */
@@ -132,6 +141,7 @@ export function createRenderLoop(deps: RenderLoopDeps): RenderLoop {
   let handle: number | null = null;
   let last = 0;
   let disposed = false;
+  let held = false;
   const post = new PostSlot();
   const timings: LoopTimings = { updateMs: 0, renderMs: 0, avgUpdateMs: 0, avgRenderMs: 0 };
   renderer.setPixelRatio(deps.pixelRatio);
@@ -143,8 +153,10 @@ export function createRenderLoop(deps: RenderLoopDeps): RenderLoop {
     const state = source?.getState() ?? null;
     for (const u of updaters) u(dt, state);
     const t1 = now();
-    if (post.chain) post.chain.render(dt);
-    else renderer.render(scene, camera);
+    if (!held) {
+      if (post.chain) post.chain.render(dt);
+      else renderer.render(scene, camera);
+    }
     const t2 = now();
     recordTimings(timings, t1 - t, t2 - t1);
   };
@@ -166,6 +178,7 @@ export function createRenderLoop(deps: RenderLoopDeps): RenderLoop {
     },
     stop,
     setPost: (next) => post.set(next),
+    hold: (v) => void (held = v),
     get running() {
       return handle !== null;
     },

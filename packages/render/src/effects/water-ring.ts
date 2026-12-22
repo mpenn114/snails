@@ -20,8 +20,8 @@ void main() {
   float band = smoothstep(front - width, front - width * 0.3, r) * (1.0 - smoothstep(front - 0.02, front, r));
   // A churned foam patch in the middle that breaks into blotches as it fades.
   float blot = sin(vUv.x * 17.0 + uSeed * 9.0) * sin(vUv.y * 15.0 - uSeed * 7.0) + sin((vUv.x + vUv.y) * 29.0);
-  float patch = (1.0 - smoothstep(0.2, 0.45, r)) * step(uAge * 2.6 - 1.2, blot * 0.5) * (1.0 - smoothstep(0.3, 0.75, uAge));
-  float alpha = max(band * (1.0 - uAge), patch * 0.8) * uStrength;
+  float foam = (1.0 - smoothstep(0.2, 0.45, r)) * step(uAge * 2.6 - 1.2, blot * 0.5) * (1.0 - smoothstep(0.3, 0.75, uAge));
+  float alpha = max(band * (1.0 - uAge), foam * 0.8) * uStrength;
   if (alpha < 0.01) discard;
   gl_FragColor = vec4(vec3(0.93, 0.98, 1.0), alpha);
   #include <tonemapping_fragment>

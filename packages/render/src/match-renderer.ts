@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { SdfGrid } from '@snails/core';
 import type { GameSnapshot, SimEvent, TerrainStyle } from '@snails/core';
-import { CameraRig, type CameraMode, type CameraRigOptions } from './camera/camera-rig.js';
+import type { CameraRig, CameraMode, CameraRigOptions } from './camera/camera-rig.js';
+import { cloneGrid, createRig } from './match-setup.js';
+import { createPrewarm, type Prewarm } from './prewarm.js';
 import { ExplosionEffects } from './effects/explosion-effects.js';
 import { TechUnlockBurst } from './effects/tech-unlock-burst.js';
 import { ResearchVisuals, type TeamResearchInput } from './research/research-visuals.js';
@@ -93,13 +95,6 @@ export interface ExtraLayer {
 /** Wind mote count at particleScale 1. */
 const WIND_PARTICLE_BASE_COUNT = 600;
 
-function cloneGrid(g: SdfGrid): SdfGrid {
-  const c = new SdfGrid(g.nx, g.ny, g.nz, g.cellSize, 1, g.chunkSize);
-  c.data.set(g.data);
-  c.takeDirtyChunks();
-  return c;
-}
-
 /** Layers and managers that exist only between `init` and teardown. */
 interface Built {
   view: GameView;
@@ -120,6 +115,7 @@ interface Built {
   rig: CameraRig;
   wind: WindParticles;
   material: TerrainMaterial;
+  prewarm: Prewarm;
   removers: (() => void)[];
 }
 
@@ -176,6 +172,10 @@ export class MatchRenderer {
   /** Resolves true once terrain textures loaded (false if none or failed); null before `init`. */
   get terrainTexturesReady(): Promise<boolean> | null {
     return this.built?.material.texturesReady ?? null;
+  }
+  /** Resolves once shaders are compiled and frames are being drawn (null before `init`). */
+  get prewarmed(): Promise<void> | null {
+    return this.built?.prewarm.ready ?? null;
   }
   /** Camera rig, follow mode by default (null before `init`). */
   get cameraRig(): CameraRig | null {
@@ -246,6 +246,7 @@ export class MatchRenderer {
       rig,
       wind,
       material,
+      prewarm: createPrewarm(view, material, () => terrain.idle && (props?.settled ?? true)),
       removers: [],
     };
     this.registerUpdaters(built);
@@ -345,6 +346,7 @@ export class MatchRenderer {
     add(b.splashes.updater);
     add((dt) => b.material.scorch.advance(dt));
     add(b.wind.updater);
+    add(b.prewarm.updater);
     for (const e of this.extras) this.attachExtra(b, e);
   }
 
@@ -447,6 +449,7 @@ export class MatchRenderer {
     this.buffer.reset();
     if (!b) return;
     for (const r of b.removers) r();
+    b.prewarm.dispose();
     b.terrain.dispose();
     b.snails.dispose();
     b.props?.dispose();
@@ -480,20 +483,4 @@ export class MatchRenderer {
     this.ownedLoader?.dispose();
     this.ownedLoader = null;
   }
-}
-
-/** Camera rig framing the island (overview extent 0.8 x map span) with terrain-aware clamping. */
-function createRig(
-  camera: THREE.PerspectiveCamera,
-  grid: SdfGrid,
-  extra: Partial<CameraRigOptions> = {},
-): CameraRig {
-  const ws = grid.worldSize();
-  return new CameraRig(camera, {
-    mode: 'follow',
-    shot: { kind: 'overview', rate: 0.05, extent: Math.max(ws.x, ws.z) * 0.8 },
-    bounds: { min: { x: -20, y: 0, z: -20 }, max: { x: ws.x + 20, y: ws.y + 40, z: ws.z + 20 } },
-    sdf: (x, y, z) => grid.sampleLinear({ x, y, z }),
-    ...extra,
-  });
 }
