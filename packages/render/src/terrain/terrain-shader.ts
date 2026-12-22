@@ -1,9 +1,10 @@
 /**
  * GLSL chunks injected into MeshToonMaterial for textured, palette-tinted terrain.
  *
- * Layers (grass, dirt, rock) are sampled in world space (triplanar on full tiers, one projected
- * sample per layer when `TERRAIN_SINGLE_SAMPLE` is defined). The source textures are neutralised
- * offline (mean 0.5), so `palette * texture * 2` keeps the palette hue and only adds detail.
+ * The look is painted procedurally: clean turf fields, a dripping grass lip over cliff tops
+ * (found with the original height map), layered cliff strata and a soil profile inside craters.
+ * The neutralised layer textures (mean 0.5) only add a very faint grain, sampled triplanar on
+ * full tiers and with one projected sample when `TERRAIN_SINGLE_SAMPLE` is defined.
  */
 
 /** Declarations added to the vertex shader. */
@@ -35,10 +36,12 @@ uniform vec3 uTerrainGrass;
 uniform vec3 uTerrainGrassEdge;
 uniform vec3 uTerrainSoil;
 uniform vec3 uTerrainRock;
+uniform vec3 uTerrainRockAlt;
 uniform vec3 uTerrainDeep;
 uniform vec3 uTerrainScorch;
 uniform float uTerrainDeepHeight;
 uniform float uTerrainDeepBand;
+uniform float uTerrainBare;
 uniform vec3 uTerrainTexScale;
 uniform vec3 uTerrainTexContrast;
 uniform float uTerrainNormalStrength;
@@ -76,18 +79,19 @@ float terrainNoise(vec3 x) {
         mix(terrainHash(i + vec3(0,1,1)), terrainHash(i + vec3(1,1,1)), f.x), f.y),
     f.z);
 }
-// Crater exposure (x: grass removed) and scorch strength (y) from recent explosions.
-vec2 terrainBlasts(vec3 p, float wob) {
-  float expose = 0.0;
-  float burn = 0.0;
+// Crater effects near recent explosions: x grass removed, y scorched rim, z inner soot.
+vec3 terrainBlasts(vec3 p, float wob) {
+  vec3 r = vec3(0.0);
   for (int i = 0; i < TERRAIN_BLASTS; i++) {
     vec4 b = uTerrainBlast[i];
     if (b.w <= 0.0) continue;
-    float d = distance(p, b.xyz) + wob * 0.5;
-    expose = max(expose, 1.0 - smoothstep(b.w + 0.15, b.w + 0.5, d));
-    burn = max(burn, uTerrainBlastK[i] * (1.0 - smoothstep(b.w + 0.05, b.w + 1.0, d)));
+    float d = distance(p, b.xyz) + wob * 0.6;
+    r.x = max(r.x, 1.0 - smoothstep(b.w + 0.15, b.w + 0.45, d));
+    float rim = smoothstep(b.w - 0.35, b.w + 0.1, d) * (1.0 - smoothstep(b.w + 0.3, b.w + 0.9, d));
+    r.y = max(r.y, uTerrainBlastK[i] * rim);
+    r.z = max(r.z, uTerrainBlastK[i] * (1.0 - smoothstep(b.w * 0.35, b.w + 0.2, d)));
   }
-  return vec2(expose, burn);
+  return r;
 }
 // World-space texture lookup: triplanar (3 samples) or one projected sample on cheap tiers.
 vec3 terrainSample(sampler2D t, vec3 p, float s) {
@@ -100,6 +104,19 @@ vec3 terrainSample(sampler2D t, vec3 p, float s) {
       + texture2D(t, p.xz * s).rgb * gTerrainTriW.y
       + texture2D(t, p.xy * s).rgb * gTerrainTriW.z;
   #endif
+}
+// Soft-edged painted patches: two noise octaves pushed through a narrow threshold.
+float terrainPatch(vec3 p, float lo) {
+  return smoothstep(lo, lo + 0.09, terrainNoise(p) * 0.72 + terrainNoise(p * 2.7 + 11.0) * 0.28);
+}
+// Sparse rounded pebbles / flecks: one jittered disc per cell (returns coverage).
+float terrainDots(vec3 p, float chance, float radius) {
+  vec3 c = floor(p);
+  vec3 f = fract(p) - 0.5;
+  float h = terrainHash(c);
+  vec3 o = vec3(terrainHash(c + 1.3), terrainHash(c + 2.6), terrainHash(c + 5.9)) - 0.5;
+  float r = radius * (0.6 + 0.8 * terrainHash(c + 9.1));
+  return step(1.0 - chance, h) * (1.0 - smoothstep(r - 0.05, r + 0.02, length(f - o * 0.35)));
 }
 `;
 
@@ -118,8 +135,10 @@ export const TERRAIN_FRAGMENT_COLOR = /* glsl */ `
 
   float wob = terrainNoise(wp * 0.45) - 0.5;
   float wob2 = terrainNoise(wp * 0.3 + vec3(0.0, 4.0, 9.0)) - 0.5;
-  vec2 bl = terrainBlasts(wp, wob);
+  float fine = terrainNoise(wp * 1.9) - 0.5;
+  vec3 bl = terrainBlasts(wp, wob + fine * 0.5);
 
+  // Very faint grain from the neutral texture maps; the look itself is painted procedurally.
   vec3 dGrass = mix(vec3(1.0), terrainSample(uTerrainTexGrass, wp, uTerrainTexScale.x) * 2.0, uTerrainTexContrast.x);
   vec3 dDirt = mix(vec3(1.0), terrainSample(uTerrainTexDirt, wp, uTerrainTexScale.y) * 2.0, uTerrainTexContrast.y);
   vec3 dRock = mix(vec3(1.0), terrainSample(uTerrainTexRock, wp, uTerrainTexScale.z) * 2.0, uTerrainTexContrast.z);
@@ -133,90 +152,121 @@ export const TERRAIN_FRAGMENT_COLOR = /* glsl */ `
   float wR = vMatW.z;
   float ao = vMatW.w;
   float solidMat = clamp(wS + wC + wR, 0.0, 1.0);
-  float rockPatch = smoothstep(0.66, 0.8, terrainNoise(wp * vec3(0.22, 0.5, 0.22) + 9.0) + wob * 0.2 + depth * 0.25);
-  float rockW = clamp((1.0 - smoothstep(0.42, 0.72, up + wob * 0.1)) + depth * 0.8 + rockPatch * 0.7, 0.0, 1.0);
-  // Strata: noise-warped layers of uneven thickness, each with its own tint, so cliffs read as
-  // geology rather than a regular stripe. The warp tilts and bends the layers across the map.
+
+  float carved = 0.0;
+  float cave = 0.0;
+  float lip = 0.0;
+  float lipShade = 0.0;
+  float below = 0.0; // depth under the original surface of this column (m)
+  #ifdef TERRAIN_ORIGINAL_HEIGHT
+  float colH = texture2D(uTerrainOrigH, wp.xz * uTerrainOrigScale).r;
+  float outH = texture2D(uTerrainOrigH, (wp.xz + tn.xz * 1.4) * uTerrainOrigScale).r;
+  float inH = texture2D(uTerrainOrigH, (wp.xz - tn.xz * 1.1) * uTerrainOrigScale).r;
+  // Carved: below the original surface here AND in front of the face (natural cliffs are not).
+  carved = smoothstep(0.3, 0.6, min(colH, outH) - wp.y + fine * 0.2);
+  below = max(colH - wp.y, 0.0);
+  // Grass lip: a scalloped, dripping collar of turf hanging over every original cliff top.
+  float drip = terrainNoise(vec3(wp.x * 2.1, 3.0, wp.z * 2.1));
+  float lipH = 0.22 + 0.45 * terrainNoise(vec3(wp.x * 0.9, 9.0, wp.z * 0.9)) + smoothstep(0.55, 0.85, drip) * 0.55;
+  float fromTop = max(inH, colH) - wp.y;
+  float steep = 1.0 - smoothstep(0.62, 0.72, up);
+  lip = steep * (1.0 - smoothstep(lipH - 0.03, lipH + 0.03, fromTop)) * (1.0 - carved);
+  lipShade = steep * (1.0 - smoothstep(lipH, lipH + 0.6, fromTop)) * (1.0 - lip) * (1.0 - carved);
+  float roofH = texture2D(uTerrainOrigH, (wp.xz + tn.xz * 2.0) * uTerrainOrigScale).r;
+  cave = smoothstep(3.5, 8.0, roofH - wp.y) * (1.0 - carved);
+  #endif
+
+  // ---- Grass: clean colour fields, soft large patches, a few painted flecks.
+  float macroA = terrainNoise(vec3(wp.x, wp.y * 0.3, wp.z) * 0.032 + 5.0);
+  float macroB = terrainNoise(vec3(wp.x, wp.y * 0.3, wp.z) * 0.058 + 23.0);
+  float dryness = smoothstep(0.42, 0.66, macroA + (wp.y - uTerrainWater) * 0.008);
+  float bareDirt = smoothstep(0.72, 0.75, macroB + uTerrainBare + fine * 0.14) * smoothstep(0.62, 0.85, up);
+  vec3 grass = mix(uTerrainGrass, uTerrainGrass * vec3(1.28, 1.06, 0.62), dryness * 0.75);
+  grass = mix(grass, uTerrainGrassEdge * 1.12, terrainPatch(wp * vec3(0.24, 0.1, 0.24) + 31.0, 0.56) * 0.8);
+  grass = mix(grass, grass * 1.17 + vec3(0.012, 0.02, 0.0), terrainPatch(wp * vec3(0.55, 0.2, 0.55) + 7.0, 0.66) * 0.75);
+  #ifdef TERRAIN_FULL
+  grass = mix(grass, grass * 0.86, terrainDots(wp * 2.3, 0.24, 0.2) * 0.7);
+  grass = mix(grass, grass * 1.25, terrainDots(wp * 3.1 + 4.0, 0.18, 0.16) * 0.7);
+  #endif
+  grass *= dGrass;
+
+  // ---- Strata: noise-warped layers of uneven thickness with a lit ledge and dark seam.
   float sWarp = terrainNoise(vec3(wp.x * 0.07, wp.y * 0.12, wp.z * 0.07) + 17.0);
-  float sT = wp.y * 0.42 + (sWarp - 0.5) * 3.2 + wob * 0.9 + (wp.x * 0.012 - wp.z * 0.009);
-  sT += 0.55 * sin(sT * 0.9 + wob2 * 3.0);
+  float sT = wp.y * 0.8 + (sWarp - 0.5) * 2.6 + wob * 0.55 + (wp.x * 0.02 - wp.z * 0.014);
+  sT += 0.55 * sin(sT * 1.7 + wob2 * 2.0);
   float sCell = floor(sT);
   float sFr = fract(sT);
   float sRnd = terrainHash(vec3(sCell, 3.1, 7.7));
   float sRnd2 = terrainHash(vec3(sCell, 11.3, 1.9));
-  // Thin dark seams on some layer joints; thick layers have a soft lighter core.
-  float seam = smoothstep(0.0, 0.06 + 0.1 * sRnd2, sFr) * smoothstep(1.0, 0.94 - 0.08 * sRnd2, sFr);
-  float strata = clamp(0.25 + 0.75 * sRnd, 0.0, 1.0) * (0.7 + 0.3 * seam);
-  float strataFine = 0.5 + 0.5 * sin(wp.y * 7.0 + wob * 6.0 + sRnd * 6.0);
-  // Layer tint: cool to warm, so neighbouring bands differ in hue as well as value.
-  vec3 strataTint = mix(vec3(0.94, 0.97, 1.04), vec3(1.07, 1.0, 0.92), sRnd2);
-  // Soft noisy grass edge: the grass texture's own lightness roughens the boundary.
-  float edge = up + wob * 0.18 + (dGrass.g - 1.0) * 0.12;
-  // Macro variation: low-frequency fields that read at wide-shot scale (tens of metres).
-  float macroA = terrainNoise(vec3(wp.x, wp.y * 0.3, wp.z) * 0.032 + 5.0);
-  float macroB = terrainNoise(vec3(wp.x, wp.y * 0.3, wp.z) * 0.058 + 23.0);
-  #ifdef TERRAIN_FULL
-  macroA = macroA * 0.7 + 0.3 * terrainNoise(vec3(wp.x, wp.y * 0.3, wp.z) * 0.11 + 41.0);
-  #endif
-  float dryness = smoothstep(0.36, 0.64, macroA + (wp.y - uTerrainWater) * 0.012);
-  float bareDirt = smoothstep(0.58, 0.72, macroB) * smoothstep(0.5, 0.85, up);
-  float grassW = smoothstep(0.62, 0.8, edge) * (1.0 - bl.x) * (1.0 - solidMat) * (1.0 - bareDirt * 0.75);
-  float carved = 0.0;
-  float cave = 0.0;
-  #ifdef TERRAIN_ORIGINAL_HEIGHT
-  // Carved ground (below the originally generated surface) is bare earth, never grass.
-  float origH = texture2D(uTerrainOrigH, wp.xz * uTerrainOrigScale).r;
-  carved = smoothstep(0.2, 0.45, origH - wp.y + wob * 0.15);
-  grassW *= 1.0 - carved;
-  // Cave interior: the open side of this face is still under the original surface (a roof).
-  float roofH = texture2D(uTerrainOrigH, (wp.xz + tn.xz * 2.0) * uTerrainOrigScale).r;
-  cave = smoothstep(3.5, 8.0, roofH - wp.y);
-  #endif
-  // Pale beach on gentle ground just above the waterline (not on rock).
-  float gentle = smoothstep(0.55, 0.8, up + wob * 0.1);
-  float beachTop = uTerrainWater + 1.1 + 1.6 * smoothstep(0.4, 0.75, macroB);
-  float beach = (1.0 - smoothstep(beachTop - 0.3, beachTop + 0.9, wp.y + wob2 * 0.4)) * gentle * (1.0 - wR);
-  grassW *= 1.0 - beach;
+  float ledge = smoothstep(0.78, 0.84, sFr);
+  float seam = 1.0 - smoothstep(0.05, 0.11, sFr);
+  float crack = smoothstep(0.7, 0.74, terrainNoise(vec3(wp.x * 1.5, wp.y * 0.22 + sCell * 5.0, wp.z * 1.5)));
+  float shade = (0.86 + 0.28 * sRnd2) * (1.0 + 0.2 * ledge) * (1.0 - 0.26 * seam) * (1.0 - 0.2 * crack);
+  vec3 cliff = mix(uTerrainRock, uTerrainRockAlt, smoothstep(0.42, 0.5, sRnd)) * shade * dRock;
+  cliff = mix(cliff, uTerrainDeep, depth * 0.45 * (1.0 - ledge));
+  vec3 clayC = mix(uTerrainClay, uTerrainClay * vec3(1.18, 1.12, 0.9), smoothstep(0.5, 0.6, sRnd)) * shade * dDirt;
+  vec3 stone = mix(uTerrainRock * 0.92, uTerrainRockAlt * 0.95, smoothstep(0.55, 0.62, sRnd)) * shade * dRock;
 
-  vec3 dirt = mix(uTerrainSoil, uTerrainDeep, depth * 0.9) * dDirt;
-  vec3 rock = mix(uTerrainRock, uTerrainDeep, depth * 0.35) * dRock * (0.8 + 0.34 * strata) * strataTint;
-  vec3 grass = mix(uTerrainGrassEdge, uTerrainGrass, smoothstep(0.7, 0.92, edge)) * dGrass;
-  // Lush patches are deeper and cooler, dry patches golden-olive.
-  grass *= mix(vec3(0.82, 1.1, 0.86), vec3(1.26, 1.0, 0.55), dryness);
-  dirt *= 1.0 + 0.16 * (macroB - 0.5);
-  vec3 sandC = uTerrainSand * mix(vec3(1.0), dDirt, 0.5) * (0.96 + 0.08 * strataFine);
-  vec3 clayC = uTerrainClay * dDirt * (0.74 + 0.46 * strata) * strataTint;
-  vec3 stone = mix(uTerrainRock, uTerrainDeep, depth * 0.3) * dRock * (0.72 + 0.46 * strata) * (0.94 + 0.1 * strataFine) * strataTint;
-  // Soil steepens into rock; explicit materials colour the ground directly.
-  vec3 col = mix(dirt, rock, rockW * (1.0 - carved * 0.85));
+  // ---- Soil profile, seen where ground has been blasted or dug away.
+  float bw = below + wob * 0.7 + fine * 0.25;
+  vec3 dirt = uTerrainSoil * 0.55;
+  dirt = mix(dirt, uTerrainSoil, smoothstep(0.32, 0.38, bw));
+  dirt = mix(dirt, uTerrainClay * 1.08, smoothstep(1.3, 1.36, bw));
+  dirt = mix(dirt, uTerrainSand * 0.8, smoothstep(2.05, 2.11, bw));
+  dirt = mix(dirt, uTerrainSoil * 0.78, smoothstep(2.4, 2.46, bw));
+  dirt = mix(dirt, uTerrainDeep, smoothstep(3.6, 3.7, bw));
+  dirt = mix(dirt, uTerrainRockAlt * 1.05, terrainDots(wp * 1.5, 0.22, 0.24));
+  dirt = mix(dirt, uTerrainSand * 0.9, terrainDots(wp * 3.3 + 8.0, 0.2, 0.2) * 0.8);
+  dirt *= dDirt;
+
+  // ---- Sand with soft wind ripples.
+  float ripple = sin((wp.x + wp.z * 0.6) * 4.2 + terrainNoise(wp * 0.5) * 9.0);
+  vec3 sandC = uTerrainSand * (0.97 + 0.05 * smoothstep(0.55, 0.95, ripple) + 0.06 * wob2);
+  sandC = mix(sandC, sandC * 0.82, terrainDots(wp * 2.6 + 2.0, 0.12, 0.14));
+
+  // Compose: cliffs steeper than ~50 degrees, soil profile inside craters, turf elsewhere.
+  float flatW = smoothstep(0.6, 0.66, up + wob * 0.06 + fine * 0.04);
+  float beachTop = uTerrainWater + 1.0 + 1.5 * smoothstep(0.4, 0.75, macroB);
+  float beach = (1.0 - smoothstep(beachTop - 0.12, beachTop + 0.12, wp.y + wob2 * 0.6 + fine * 0.15)) * flatW * (1.0 - wR);
+  float grassW = max(flatW * (1.0 - bareDirt), lip) * (1.0 - bl.x) * (1.0 - solidMat) * (1.0 - carved) * (1.0 - beach);
+  vec3 bare = mix(uTerrainSoil, uTerrainSand, 0.68) * (0.97 + 0.12 * fine);
+  bare = mix(bare, bare * 0.82, terrainDots(wp * 2.2 + 3.0, 0.16, 0.18));
+  vec3 col = mix(cliff, bare, flatW);
+  col = mix(col, dirt, max(carved, bl.x * flatW));
   col = mix(col, sandC, max(wS, beach));
-  col = mix(col, clayC, wC);
+  col = mix(col, clayC, wC * (1.0 - carved * 0.5));
   col = mix(col, stone, wR);
-  col = mix(col, grass, grassW);
-  gTerrainLayerW = vec3(grassW, (1.0 - grassW) * (1.0 - rockW - wR * 0.5), (1.0 - grassW) * clamp(rockW + wR * 0.5, 0.0, 1.0));
+  col *= 1.0 - 0.34 * lipShade * (1.0 - solidMat * 0.5);
+  // Turf hanging over the edge: lighter rounded rim, darker ragged underside.
+  vec3 lipCol = grass * (0.82 + 0.45 * smoothstep(0.45, 0.62, up + fine * 0.3));
+  col = mix(col, mix(grass, lipCol, lip * (1.0 - flatW)), grassW);
+  gTerrainLayerW = vec3(grassW, (1.0 - grassW) * flatW, (1.0 - grassW) * (1.0 - flatW));
 
   // Wet band at the waterline.
-  float wet = 1.0 - smoothstep(0.0, 0.9, wp.y - uTerrainWater - 0.1 + wob2 * 0.3);
-  col *= 1.0 - 0.28 * wet;
+  float wet = 1.0 - smoothstep(0.0, 0.55, wp.y - uTerrainWater - 0.1 + wob2 * 0.3);
+  col *= 1.0 - 0.24 * wet;
 
   // Snow caps: only real peaks, gentle upward faces, never carved ground.
-  float snow = smoothstep(uTerrainSnowStart, uTerrainSnowStart + 1.0, wp.y + wob2 * 1.2)
-    * smoothstep(0.66, 0.86, up + wob * 0.12) * (1.0 - carved) * (1.0 - bl.x);
-  col = mix(col, uTerrainSnow * (0.95 + 0.1 * terrainNoise(wp * 0.7)), snow);
+  float snow = smoothstep(uTerrainSnowStart, uTerrainSnowStart + 0.35, wp.y + wob2 * 1.4 + fine * 0.5)
+    * smoothstep(0.58, 0.7, up + wob * 0.12) * (1.0 - carved) * (1.0 - bl.x);
+  col = mix(col, uTerrainSnow * mix(vec3(0.86, 0.92, 1.06), vec3(1.02), terrainPatch(wp * 0.5, 0.42)), snow);
   gTerrainLayerW *= 1.0 - snow * 0.6;
 
-  // Cave interiors and undersides are dark.
-  col *= 1.0 - 0.55 * cave;
-  col *= 1.0 - 0.35 * smoothstep(0.1, -0.5, up);
+  // Cave interiors and undersides are dark, with a cool tint.
+  col *= mix(vec3(1.0), vec3(0.42, 0.4, 0.55), cave);
+  col *= 1.0 - 0.3 * smoothstep(0.1, -0.5, up);
 
-  // Large soft blotches break up texture repetition.
-  col *= 0.94 + 0.12 * terrainNoise(wp * 0.11 + 3.0);
+  // Large soft value drift.
+  col *= 0.95 + 0.1 * terrainNoise(wp * 0.11 + 3.0);
 
-  // Baked crevice occlusion: craters, ravines and overhang roots sink into shadow.
-  col *= 1.0 - 0.62 * ao * (0.6 + 0.4 * ao);
+  // Baked crevice occlusion, tinted cool so shadows stay colourful.
+  col *= 1.0 - 0.5 * ao * (0.55 + 0.45 * ao);
+  col *= mix(vec3(1.0), vec3(0.92, 0.9, 1.06), ao);
 
-  // Scorch around fresh craters.
-  col = mix(col, uTerrainScorch * mix(vec3(1.0), dRock, 0.5), bl.y * 0.8);
+  // Scorch: a charred ring round fresh craters, light soot inside, embers that fade.
+  col = mix(col, uTerrainScorch, min(1.0, bl.y * 1.15) * 0.82);
+  col = mix(col, uTerrainScorch, bl.z * 0.28);
+  col += vec3(0.5, 0.13, 0.0) * smoothstep(0.72, 1.0, bl.y) * terrainDots(wp * 4.0, 0.25, 0.22);
   diffuseColor.rgb *= col;
 }
 `;

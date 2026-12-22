@@ -343,7 +343,11 @@ export async function runShot(canvas: HTMLCanvasElement, params: URLSearchParams
   const review = reviewKind(params);
   const options = shotMatchOptions(params, seed, review);
   const sim = createMatch(options).sim;
-  renderer.init({ grid: sim.terrain, waterLevel: sim.state.terrain.waterLevel });
+  renderer.init({
+    grid: sim.terrain,
+    waterLevel: sim.state.terrain.waterLevel,
+    ...(options.terrain?.style ? { mapStyle: options.terrain.style } : {}),
+  });
   await Promise.all([renderer.terrainTexturesReady, renderer.view?.postReady]);
   const bots = options.teams.map((t) => createScriptedBot(t.id, HARNESS_WEAPON));
   const fl = cam === 'flight' ? stepFlight(sim, bots) : null;
