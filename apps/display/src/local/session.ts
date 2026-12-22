@@ -83,3 +83,33 @@ export async function startSolo(
     throw e;
   }
 }
+
+/**
+ * Joins the room as the one player of a solo trial and starts it.
+ * @param url websocket URL
+ * @param roomCode the TV's room
+ * @param trialId trial id, or `daily`
+ * @throws Error when phones already host the room or the server refuses
+ */
+export async function startTrialSession(
+  url: string,
+  roomCode: string,
+  trialId: string,
+): Promise<SoloSession> {
+  const host = await joinLocalPlayer(url, roomCode, 'You');
+  const quit = (): void => {
+    host.send({ type: 'toLobby' });
+    host.leave();
+  };
+  try {
+    const state = await host.next('lobbyState');
+    if (state.hostId !== host.id)
+      throw new Error('A phone is already hosting this room. Close it to play trials here.');
+    const started = host.next('matchStarted');
+    host.send({ type: 'startTrial', trialId });
+    return { players: [host], match: await started, teams: new Map([[host.id, 'you']]), quit };
+  } catch (e) {
+    quit();
+    throw e;
+  }
+}

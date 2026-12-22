@@ -57,3 +57,11 @@ and wind from the date, fires a random shot, puts the target where that shot lan
 it, so every day is clearable with three stars. It costs a few simulations (tens of
 milliseconds). The server should call it with its own UTC date; the same content version gives
 the same challenge, so store the content version alongside leaderboard scores.
+
+## On the wire and on the TV
+
+The TV's local player (the room host) sends `startTrial {trialId}` (`daily` or `daily-<today>` for
+the daily). `matchStarted` then carries `trial {id, arena}`, and `trialState` reports status, stars,
+shots, turns, targets and health whenever they change. A running trial never times out to the lobby:
+the host restarts it (`rematch` or `startTrial`), moves on, or sends `toLobby`. Progress (stars and
+best score per trial id) is kept in the browser's localStorage.

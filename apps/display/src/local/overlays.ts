@@ -10,6 +10,7 @@ export interface OverlayDeps {
   researcher(): LocalPlayer | undefined;
   research(playerId: string): { setting: 'on' | 'fast'; entry: WireTeamEntry | undefined };
   quit(): void;
+  trial?: boolean;
 }
 
 /** Pause menu, research panel and end-of-match bar. */
@@ -27,8 +28,11 @@ export interface Overlays {
 const button = (act: string, label: string, primary = false): string =>
   `<button type="button" class="s-btn${primary ? ' primary' : ''}" data-act="${act}">${label}</button>`;
 
-const MENU = `<div class="lh-box"><h2>Paused</h2><p>The turn clock keeps running.</p>${button('close', 'Resume', true)}
-  ${button('rematch', 'Restart this map')}${button('newMap', 'New map')}${button('settings', 'Sound &amp; graphics')}${button('quit', 'Quit to title')}</div>`;
+const menuHtml = (trial: boolean): string =>
+  `<div class="lh-box"><h2>Paused</h2><p>The turn clock keeps running.</p>${button('close', 'Resume', true)}` +
+  button('rematch', trial ? 'Restart trial' : 'Restart this map') +
+  (trial ? '' : button('newMap', 'New map')) +
+  `${button('settings', 'Sound &amp; graphics')}${button('quit', 'Quit to title')}</div>`;
 
 const endBar = (winner: string | null): string =>
   `<div class="lh-end" aria-label="${winner === null ? 'Draw' : 'Match over'}">${button('rematch', 'Rematch', true)}${button('newMap', 'New map')}${button('quit', 'Title screen')}</div>`;
@@ -61,7 +65,7 @@ export function createOverlays(parent: HTMLElement, deps: OverlayDeps): Overlays
   };
   const research = (): void => {
     const who = deps.researcher();
-    if (!who) return;
+    if (deps.trial || !who) return;
     const data = deps.research(who.id);
     show('research', `<div class="lh-box">${researchHtml(data.setting, data.entry)}</div>`);
   };
@@ -99,7 +103,7 @@ export function createOverlays(parent: HTMLElement, deps: OverlayDeps): Overlays
       else if (a === 'cancel' && kind !== 'end') close();
       return true;
     },
-    toggleMenu: () => (kind === 'menu' ? close() : show('menu', MENU)),
+    toggleMenu: () => (kind === 'menu' ? close() : show('menu', menuHtml(deps.trial === true))),
     toggleResearch: () => (kind === 'research' ? close() : research()),
     showEnd: (winner) => show('end', endBar(winner)),
     close,
