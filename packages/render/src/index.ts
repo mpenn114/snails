@@ -53,3 +53,5 @@ export * from './audio/index.js';
 export * from './snail/hats/index.js';
 export * from './snail/snail-expression.js';
 export { runStudio } from './snail-studio.js';
+export * from './effects/emote-bubbles.js';
+export * from './effects/ghost-shot.js';

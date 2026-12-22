@@ -30,7 +30,17 @@ export const SPECTATE_CSS = `
   font-weight:900;background:radial-gradient(rgba(var(--snl-accent-rgb),.55),rgba(var(--snl-accent-rgb),0) 70%);text-shadow:0 3px 0 rgba(var(--snl-ink-rgb),.9),0 2px 16px rgba(var(--snl-ink-rgb),.9)}
 .spec-flash.on{display:flex;animation:spec-fade 1.2s ease-out forwards}
 @keyframes spec-fade{0%{opacity:0;transform:scale(.8)}20%{opacity:1;transform:scale(1.1)}100%{opacity:0;transform:scale(1)}}
-@media (max-height:480px){.spec-wait{left:auto;right:calc(12px + env(safe-area-inset-right));transform:none;width:300px}}
+.rx{pointer-events:auto;margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.rx button{min-height:48px;padding:0;border-radius:14px;border:2.5px solid var(--snl-ink);color:var(--snl-paper);font:900 var(--snl-text-s) var(--snl-font);cursor:pointer;background:linear-gradient(180deg,#54486f,#2f2842);box-shadow:0 4px 0 #171322}
+.rx button:active{transform:translateY(3px);box-shadow:0 1px 0 #171322}
+.rx button:focus-visible{outline:3px solid var(--snl-foam);outline-offset:2px}
+.rx button:disabled{opacity:.45;cursor:default}
+.rx button[aria-pressed=true]{opacity:1;background:linear-gradient(180deg,#ffd666,#f2a93b);color:var(--snl-ink)}
+.rx-predict{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.rx-score{margin:0!important}
+.rx-emotes{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.rx-emotes .snl-icon{width:34px;height:34px;pointer-events:none}
+@media (max-height:480px){.spec-wait{left:auto;right:calc(12px + env(safe-area-inset-right));transform:none;width:300px;padding:8px 10px 10px}.spec-wait>p,.spec-wait .spec-order{display:none}.rx{margin-top:6px;gap:6px}}
 @media (prefers-reduced-motion:reduce){.spec-flash.on{animation:none;opacity:1}.spec-order li.active i{animation:none}}
 .spec-end{position:absolute;inset:0;display:none;flex-direction:column;gap:12px;align-items:center;justify-content:center;
   background:radial-gradient(circle at 50% 35%,rgba(90,70,130,.97),rgba(var(--snl-ink-rgb),.98));pointer-events:auto;font-size:var(--snl-text-xl);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-weight:800;text-align:center}

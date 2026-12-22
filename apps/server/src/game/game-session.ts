@@ -36,6 +36,8 @@ import {
   type TeamControlState,
   type TurnIntent,
 } from './intent.js';
+import { turnFacts } from './social.js';
+import type { TurnFacts } from './social.js';
 
 import { loadServerContent } from './server-content.js';
 import { wireCrates, wireHill, wireObjects, wireScheduled, wireSnails } from './wire-views.js';
@@ -257,6 +259,11 @@ export class GameSession {
   /** Id of the team whose turn it is, or null. */
   get activeTeamId(): string | null {
     return this.match.sim.state.turn.activeTeamId ?? null;
+  }
+
+  /** What the waiting-player features need to know about the turn. */
+  turnView(): TurnFacts {
+    return turnFacts(this.match.sim.state);
   }
 
   /**

@@ -11,6 +11,7 @@ import {
 import { EventBatch, TerrainHistory } from './events.js';
 import { Snapshot } from './snapshot.js';
 import { PROTOCOL_VERSION } from './version.js';
+import { EmoteShown, PredictionResult } from './social.js';
 
 /** Sent after a successful hello. */
 export const Welcome = z.object({
@@ -178,6 +179,8 @@ export const ServerMessage = z.discriminatedUnion('type', [
   Snapshot,
   EventBatch,
   TerrainHistory,
+  EmoteShown,
+  PredictionResult,
   ErrorMessage,
 ]);
 

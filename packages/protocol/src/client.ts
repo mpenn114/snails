@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { MAX_SNAIL_NAMES } from './names.js';
 import { Colour, CpuDifficulty, CpuPersonality, MatchSettings, Role, TeamId } from './common.js';
+import { Emote, Predict } from './social.js';
 
 /**
  * First message after connecting. `protocolVersion` accepts any number so a mismatch is
@@ -123,6 +124,8 @@ export const ClientMessage = z.discriminatedUnion('type', [
   EndTurn,
   QueueResearch,
   CancelResearch,
+  Emote,
+  Predict,
   Ping,
 ]);
 

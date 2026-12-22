@@ -7,3 +7,4 @@ export * from './events.js';
 export * from './handshake.js';
 export * from './metrics.js';
 export * from './names.js';
+export * from './social.js';
