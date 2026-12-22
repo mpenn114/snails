@@ -3,6 +3,7 @@ import type { MatchRenderer } from '@snails/render';
 import { createDiorama } from './diorama';
 import type { LobbyScreen } from './lobby-view';
 import { MATCH_ACTION_EVENT, type MatchAction } from './match-actions';
+import { mountTrials } from '../trials/trials';
 import { mountLocalPlay } from '../local/local-play';
 
 /** The TV connection as the front door uses it. */
@@ -38,6 +39,13 @@ export function mountFrontDoor(deps: FrontDoorDeps): void {
   const diorama = createDiorama({ renderer: deps.renderer, still: deps.still });
   const local = mountLocalPlay({ root: deps.root, wsUrl: deps.wsUrl });
   deps.lobby.onSolo(() => local.openSetup());
+  const trials = mountTrials({
+    root: deps.root,
+    wsUrl: deps.wsUrl,
+    local,
+    renderer: deps.renderer,
+  });
+  deps.lobby.onTrials(() => trials.open());
   window.addEventListener(MATCH_ACTION_EVENT, (e) =>
     deps.client.send(actionMessage((e as CustomEvent<MatchAction>).detail)),
   );
@@ -58,5 +66,6 @@ export function mountFrontDoor(deps: FrontDoorDeps): void {
       diorama.stop();
     }
     local.handle(m);
+    trials.handle(m);
   };
 }

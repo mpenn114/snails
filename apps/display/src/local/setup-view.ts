@@ -17,7 +17,13 @@ const btn = (act: string, value: string, body: string, cls = '', label = ''): st
 
 function hatButton(hat: string | null, i: number): string {
   const name = HAT_CHOICES.find((c) => c.id === hat)?.name ?? '';
-  return btn('hat', String(i), hatArtSvg(hat), 's-hat', `Player ${i + 1} hat: ${name}`);
+  return btn(
+    'hat',
+    String(i),
+    `${hatArtSvg(hat)}<small>Hat</small>`,
+    's-hat',
+    `Player ${i + 1} hat: ${name}`,
+  );
 }
 
 function playersColumn(s: SetupState): string {

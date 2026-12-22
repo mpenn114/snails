@@ -3,7 +3,7 @@ import { bindPads } from './input';
 import { injectLocalStyles } from './local-css';
 import { createMatchPlay, type MatchPlay } from './match-play';
 import { moveFocus } from './overlays';
-import { startSolo, type SoloSession } from './session';
+import { startSolo, startTrialSession, type SoloSession } from './session';
 import {
   initialSetup,
   reduceSetup,
@@ -22,6 +22,13 @@ export interface LocalPlayDeps {
 /** Solo and pass-and-play on the TV's own computer. */
 export interface LocalPlay {
   openSetup(): void;
+  /**
+   * Starts a solo trial with the on-screen controls; resolves to its session.
+   * @throws Error when the server refuses
+   */
+  playTrial(trialId: string): Promise<SoloSession>;
+  /** Leaves the running match or trial for the title screen. */
+  quit(): void;
   /** Feeds the TV's messages (room code and lobby settings). */
   handle(m: ServerMessage): void;
 }
@@ -76,6 +83,25 @@ class LocalPlayController implements LocalPlay {
     });
   }
 
+  async playTrial(trialId: string): Promise<SoloSession> {
+    if (this.session) throw new Error('Already playing');
+    const session = await startTrialSession(this.deps.wsUrl, this.room, trialId);
+    this.play(session, true);
+    return session;
+  }
+
+  private play(session: SoloSession, trial: boolean): void {
+    this.session = session;
+    document.body.classList.add('local-play');
+    (document.activeElement as HTMLElement | null)?.blur();
+    this.match = createMatchPlay({
+      root: this.deps.root,
+      session,
+      trial,
+      onQuit: () => this.quit(),
+    });
+  }
+
   private closeSetup(): void {
     this.setup = null;
     this.screen.hidden = true;
@@ -116,15 +142,9 @@ class LocalPlayController implements LocalPlay {
     this.status = '';
     this.render();
     try {
-      this.session = await startSolo(this.deps.wsUrl, this.room, toConfig(this.setup));
+      const session = await startSolo(this.deps.wsUrl, this.room, toConfig(this.setup));
       this.closeSetup();
-      document.body.classList.add('local-play');
-      (document.activeElement as HTMLElement | null)?.blur();
-      this.match = createMatchPlay({
-        root: this.deps.root,
-        session: this.session,
-        onQuit: () => this.quit(),
-      });
+      this.play(session, false);
     } catch (err) {
       this.status = err instanceof Error ? err.message : 'Could not start';
     }
@@ -132,7 +152,7 @@ class LocalPlayController implements LocalPlay {
     this.render();
   }
 
-  private quit(): void {
+  quit(): void {
     document.body.classList.remove('local-play');
     this.match?.destroy();
     this.match = null;

@@ -1,3 +1,4 @@
+import { StartTrial } from './trial.js';
 import { z } from 'zod';
 import { MAX_SNAIL_NAMES } from './names.js';
 import { Colour, CpuDifficulty, CpuPersonality, MatchSettings, Role, TeamId } from './common.js';
@@ -135,6 +136,7 @@ export const ClientMessage = z.discriminatedUnion('type', [
   Rematch,
   ToLobby,
   LeaveRoom,
+  StartTrial,
   Move,
   Jump,
   Backflip,

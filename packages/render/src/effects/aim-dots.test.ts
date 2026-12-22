@@ -38,8 +38,8 @@ describe('layoutDots', () => {
     expect(layoutDots([], 1, 0, 0, 4, new Float32Array(16)).count).toBe(0);
     expect(layoutDots([{ x: 0, y: 0, z: 0 }], 1, 0, 0, 4, new Float32Array(16)).count).toBe(0);
   });
-  it('dots grow towards the target', () => {
-    expect(dotRadius(1)).toBeGreaterThan(dotRadius(0));
+  it('dots taper towards the target', () => {
+    expect(dotRadius(1)).toBeLessThan(dotRadius(0));
   });
 });
 
