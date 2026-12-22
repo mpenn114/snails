@@ -96,14 +96,8 @@ function director(sim: Simulation, teams: readonly string[]) {
   };
 }
 
-/** Runs the reel on the page. */
-export async function runReel(root: HTMLElement, params: URLSearchParams): Promise<void> {
-  const canvas = document.getElementById('view') as HTMLCanvasElement;
-  const seed = Number(params.get('seed') ?? 7);
-  const options = harnessMatchOptions({ seed, teams: 2, snailsPerTeam: 2 });
-  const sim = createMatch(options).sim;
-  const { renderer, frame, replaying } = setup(canvas, root, params);
-  renderer.init({ grid: sim.terrain, waterLevel: sim.state.terrain.waterLevel });
+/** Mounts the broadcast HUD for the reel's match. */
+function startHud(renderer: MatchRenderer, root: HTMLElement, sim: Simulation) {
   const broadcast = createBroadcast(renderer, root);
   const teams = sim.state.teams;
   broadcast.start({
@@ -114,6 +108,19 @@ export async function runReel(root: HTMLElement, params: URLSearchParams): Promi
     },
   });
   broadcast.setVisible(true);
+  return broadcast;
+}
+
+/** Runs the reel on the page. */
+export async function runReel(root: HTMLElement, params: URLSearchParams): Promise<void> {
+  const canvas = document.getElementById('view') as HTMLCanvasElement;
+  const seed = Number(params.get('seed') ?? 7);
+  const options = harnessMatchOptions({ seed, teams: 2, snailsPerTeam: 2 });
+  const sim = createMatch(options).sim;
+  const { renderer, frame, replaying } = setup(canvas, root, params);
+  renderer.init({ grid: sim.terrain, waterLevel: sim.state.terrain.waterLevel });
+  const broadcast = startHud(renderer, root, sim);
+  const teams = sim.state.teams;
   const hp = Number(params.get('hp') ?? 40);
   for (const s of teams.flatMap((t) => t.snails)) s.health = hp;
   const aim = aimWithCamera({ set: () => undefined }, renderer, () => sim.snapshot());

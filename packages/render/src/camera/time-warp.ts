@@ -45,7 +45,7 @@ export class TimeWarp {
   }
 
   /** Advances by `dt` real seconds and returns the seconds of render time that passed. */
-  step(dt: number): number {
+  advance(dt: number): number {
     const speed = this.scale;
     if (this.stopLeft > 0) this.stopLeft = Math.max(0, this.stopLeft - dt);
     else if (this.slowLeft > 0) this.slowLeft = Math.max(0, this.slowLeft - dt);

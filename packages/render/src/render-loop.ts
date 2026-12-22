@@ -117,6 +117,12 @@ class PostSlot {
     if (next && this.size) next.setSize(this.size[0], this.size[1]);
   }
 
+  /** Draws a frame through the chain, or directly without one. */
+  draw(to: Pick<RenderLoopDeps, 'renderer' | 'scene' | 'camera'>, dt: number): void {
+    if (this.chain) this.chain.render(dt);
+    else to.renderer.render(to.scene, to.camera);
+  }
+
   resize(width: number, height: number): void {
     this.size = [width, height];
     this.chain?.setSize(width, height);
@@ -129,9 +135,28 @@ class PostSlot {
   }
 }
 
+function resizeFrame(deps: RenderLoopDeps, post: PostSlot, width: number, height: number): void {
+  deps.renderer.setSize(width, height, false);
+  post.resize(width, height);
+  fitCamera(deps.camera, width, height);
+}
+
+/** Runs every updater; the true frame time is passed only when the clock is warped. */
+function runUpdaters(
+  updaters: ReadonlySet<FrameUpdater>,
+  dt: number,
+  state: RenderState | null,
+  realDt: number | null,
+): void {
+  for (const u of updaters) {
+    if (realDt === null) u(dt, state);
+    else u(dt, state, realDt);
+  }
+}
+
 /** Creates a render loop; call start() to begin pulling frames. */
 export function createRenderLoop(deps: RenderLoopDeps): RenderLoop {
-  const { renderer, scene, camera, scheduler, now } = deps;
+  const { renderer, scheduler, now } = deps;
   const updaters = new Set<FrameUpdater>();
   let source: RenderStateSource | null = deps.source ?? null;
   let handle: number | null = null;
@@ -148,13 +173,9 @@ export function createRenderLoop(deps: RenderLoopDeps): RenderLoop {
     last = t;
     const dt = warp ? warp(realDt) : realDt;
     const state = source?.getState() ?? null;
-    for (const u of updaters) {
-      if (warp) u(dt, state, realDt);
-      else u(dt, state);
-    }
+    runUpdaters(updaters, dt, state, warp ? realDt : null);
     const t1 = now();
-    if (post.chain) post.chain.render(dt);
-    else renderer.render(scene, camera);
+    post.draw(deps, dt);
     const t2 = now();
     recordTimings(timings, t1 - t, t2 - t1);
   };
@@ -180,11 +201,7 @@ export function createRenderLoop(deps: RenderLoopDeps): RenderLoop {
     get running() {
       return handle !== null;
     },
-    resize(width, height) {
-      renderer.setSize(width, height, false);
-      post.resize(width, height);
-      fitCamera(camera, width, height);
-    },
+    resize: (width, height) => resizeFrame(deps, post, width, height),
     dispose() {
       if (disposed) return;
       disposed = true;

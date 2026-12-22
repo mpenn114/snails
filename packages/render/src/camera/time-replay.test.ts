@@ -9,10 +9,10 @@ describe('TimeWarp', () => {
   it('freezes, then pays the lost time back', () => {
     const w = new TimeWarp();
     w.freeze(0.1);
-    expect(w.step(0.05)).toBe(0);
-    expect(w.step(0.05)).toBe(0);
+    expect(w.advance(0.05)).toBe(0);
+    expect(w.advance(0.05)).toBe(0);
     let played = 0;
-    for (let i = 0; i < 40; i++) played += w.step(0.05);
+    for (let i = 0; i < 40; i++) played += w.advance(0.05);
     expect(played).toBeCloseTo(2.1);
     expect(w.lag).toBeCloseTo(0);
   });
@@ -20,7 +20,7 @@ describe('TimeWarp', () => {
   it('never falls further behind than the limit', () => {
     const w = new TimeWarp();
     w.slow(0.1, 10);
-    for (let i = 0; i < 200; i++) w.step(0.05);
+    for (let i = 0; i < 200; i++) w.advance(0.05);
     expect(w.lag).toBeLessThanOrEqual(MAX_LAG);
   });
 });

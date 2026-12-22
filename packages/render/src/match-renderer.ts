@@ -202,21 +202,7 @@ export class MatchRenderer {
     const { grid: source, waterLevel, mapStyle = 'island' } = init;
     const q = view.quality;
     const grid = cloneGrid(source);
-    const transport = this.deps.makeTransport?.() ?? createWorkerPool(2);
-    const material = createMatchTerrainMaterial(
-      view.tier,
-      { grid: source, waterLevel, mapStyle },
-      this.deps.terrainTextures,
-    );
-    const terrain = new TerrainMeshManager({
-      ...{ grid, transport, material },
-      budgetMs: q.chunkBudgetMs,
-      lodDistance: q.terrainLodDistance,
-      shadows: q.shadows,
-      ambientOcclusion: q.terrainDetail ? 'full' : 'cheap',
-    });
-    terrain.markAllDirty();
-    view.roots.terrain.add(terrain.group);
+    const { material, terrain } = this.makeTerrain(view, grid, { source, waterLevel, mapStyle });
     const snails = this.makeSnails(view, grid);
     snails.setWaterLevel(waterLevel);
     const projectiles = makeProjectiles(q);
@@ -264,6 +250,30 @@ export class MatchRenderer {
     return built;
   }
 
+  private makeTerrain(
+    view: GameView,
+    grid: SdfGrid,
+    look: { source: SdfGrid; waterLevel: number; mapStyle: TerrainStyle },
+  ): { material: TerrainMaterial; terrain: TerrainMeshManager } {
+    const q = view.quality;
+    const transport = this.deps.makeTransport?.() ?? createWorkerPool(2);
+    const material = createMatchTerrainMaterial(
+      view.tier,
+      { grid: look.source, waterLevel: look.waterLevel, mapStyle: look.mapStyle },
+      this.deps.terrainTextures,
+    );
+    const terrain = new TerrainMeshManager({
+      ...{ grid, transport, material },
+      budgetMs: q.chunkBudgetMs,
+      lodDistance: q.terrainLodDistance,
+      shadows: q.shadows,
+      ambientOcclusion: q.terrainDetail ? 'full' : 'cheap',
+    });
+    terrain.markAllDirty();
+    view.roots.terrain.add(terrain.group);
+    return { material, terrain };
+  }
+
   private makeUnlock(view: GameView, snails: SnailLayer): TechUnlockBurst {
     const unlock = new TechUnlockBurst(
       (id) => snails.livingPositions(id),
@@ -291,7 +301,7 @@ export class MatchRenderer {
     const add = (fn: FrameUpdater): void => {
       b.removers.push(b.view.addUpdater(fn));
     };
-    b.view.loop.setTimeScale((dt) => b.cinema.warp.step(dt));
+    b.view.loop.setTimeScale((dt) => b.cinema.warp.advance(dt));
     add((dt, s, real = dt) => {
       b.cinema.update(real);
       // The director sees the replayed state once a replay has swapped the source.
