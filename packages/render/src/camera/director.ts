@@ -30,6 +30,8 @@ export interface DirectorFrame {
   /** Points that must be in view, and how far the viewpoint may swing to show them. */
   subjects: Point3[];
   turn: number;
+  /** Fraction of the frame height to look above the subject (room for a title). */
+  headroom: number;
 }
 
 /** Director tuning. */
@@ -116,12 +118,10 @@ export class Director {
     return this.lastKind;
   }
 
-  /** True while an impact, reaction or drowning is still being shown. */
+  /** True while a blast or a drowning is still being shown (a replay waits for these). */
   get busy(): boolean {
-    const k = this.held?.kind;
-    const holds = (x: string | undefined): boolean =>
-      x === 'impact' || x === 'reaction' || x === 'drown';
-    return holds(k) || this.queue.some((q) => holds(q.kind));
+    const holds = (x: string | undefined): boolean => x === 'impact' || x === 'drown';
+    return holds(this.held?.kind) || this.queue.some((q) => holds(q.kind));
   }
 
   /** The likely flight path of the current aim (null when nobody is aiming). */
@@ -211,7 +211,9 @@ export class Director {
     const cut =
       kind !== prev && (kind === 'reaction' || kind === 'victory' || (still && kind !== 'follow'));
     const subjects = this.subjects(kind, s);
-    return { kind, pose, cut, smooth: SMOOTH[kind], subjects, turn: TURN[kind] ?? 0 };
+    const headroom = kind === 'victory' ? 0.17 : 0;
+    const turn = TURN[kind] ?? 0;
+    return { kind, pose, cut, smooth: SMOOTH[kind], subjects, turn, headroom };
   }
 
   private replayShot(
@@ -264,6 +266,9 @@ export class Director {
     this.activeId = id;
     this.aimPath = null;
     this.axis = null;
+    // The next player is up: last turn's reaction would only be dead time under their banner.
+    this.queue = this.queue.filter((q) => q.kind !== 'reaction');
+    if (this.held?.kind === 'reaction') this.held = null;
     const found = shots.findSnail(s, id);
     this.turnStart = found ? { ...found.snail.position } : null;
     if (!found) return;
@@ -339,7 +344,9 @@ export class Director {
       this.axis = { from, to: { ...to } };
     }
     const axis = this.axis ?? { from: p.position, to: ahead };
-    return shots.chasePose(p.position, ahead, target, axis, this.side, ctx);
+    const water = s.terrain?.waterLevel ?? 0;
+    const landing = shots.predictLanding(p.position, p.velocity, water, ctx.sdf);
+    return shots.chasePose(p.position, landing, target, axis, this.side, ctx);
   }
 
   private heldPose(h: Held, s: GameSnapshot, ctx: ShotContext): CameraPose {

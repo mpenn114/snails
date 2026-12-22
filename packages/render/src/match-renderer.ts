@@ -398,6 +398,11 @@ export class MatchRenderer {
     this.built?.rig.director?.celebrate(snailIds);
   }
 
+  /** Fraction of the frame height covered at the bottom (a weapon bar); shots sit above it. */
+  setBottomInset(fraction: number): void {
+    if (this.built) this.built.rig.bottomInset = fraction;
+  }
+
   /** Ends an instant replay early. */
   skipReplay(): boolean {
     const replaying = this.built?.cinema.replaying ?? false;

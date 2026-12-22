@@ -57,6 +57,7 @@ export class Presentation {
   private model: HudModel | null = null;
   private ended = false;
   private timeScale = 1;
+  private stampUntil = 0;
 
   constructor(
     root: HTMLElement,
@@ -98,6 +99,7 @@ export class Presentation {
     this.facts = facts;
     this.tracker = new MatchTracker(facts.roster);
     this.turnKey = '';
+    this.stampUntil = 0;
     this.ended = false;
     this.model = null;
     this.el.classList.remove('over');
@@ -136,15 +138,17 @@ export class Presentation {
     if (m.turnSnailId && key !== this.turnKey && !this.ended && !m.winner) {
       this.turnKey = key;
       this.callout.clear();
-      this.turn.show(
-        turnBannerHtml({
-          snail: m.turnSnail ?? '',
-          team: m.turnTeam ?? '',
-          colour: m.turnColour ?? '',
-          round: m.round,
-        }),
-        2700,
-      );
+      // The sudden death stamp has the middle of the screen to itself.
+      if (performance.now() >= this.stampUntil)
+        this.turn.show(
+          turnBannerHtml({
+            snail: m.turnSnail ?? '',
+            team: m.turnTeam ?? '',
+            colour: m.turnColour ?? '',
+            round: m.round,
+          }),
+          2700,
+        );
     }
     if (m.notice && !this.chip.classList.contains('sd-chip')) this.suddenDeath(m.notice);
     if (m.winner && !this.ended) this.end(m.winner);
@@ -160,6 +164,7 @@ export class Presentation {
     this.chip.textContent = 'Sudden death';
     this.frameEl.className = 'sd-frame';
     this.turn.clear();
+    this.stampUntil = performance.now() + 3700;
     this.sudden.show(suddenDeathHtml(notice), 3700);
   }
 

@@ -103,3 +103,24 @@ describe('Director', () => {
     expect(win.pose.pitch).toBeLessThan(0.3);
   });
 });
+
+describe('chase framing', () => {
+  it('keeps the landing ground low in frame and limits the pull-back on a steep lob', () => {
+    const lob = snap({
+      projectiles: [
+        {
+          id: 'p',
+          ownerSnailId: 'a',
+          age: 1,
+          position: { x: 14, y: 60, z: 20 },
+          velocity: { x: 4, y: 25, z: 0 },
+        },
+      ],
+    } as unknown as Partial<GameSnapshot>);
+    const d = new Director();
+    run(d, snap(), 6);
+    const { pose } = run(d, lob, 0.1);
+    expect(pose.distance).toBeLessThanOrEqual(40);
+    expect(pose.target.y).toBeLessThan(20);
+  });
+});

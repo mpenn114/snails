@@ -97,7 +97,10 @@ const adapter = new MatchAdapter({
     latest = s;
     broadcast.snapshot(s);
   },
-  onEvents: (e) => broadcast.events(e),
+  onEvents: (e) => {
+    broadcast.events(e);
+    if (e.some((x) => x.type === 'matchEnded')) banner.clear();
+  },
   onMatchVisible: (visible) => {
     broadcast.setVisible(visible);
     if (!visible) {
