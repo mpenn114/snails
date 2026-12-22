@@ -8,6 +8,7 @@ import {
   consumeCitadelShield,
   sourceHitMultiplier,
 } from '../research/tech-effects.js';
+import { SHELL_KNOCKBACK, shellDamageFactor } from '../turn/stance.js';
 import type { SimContext } from '../sim/types.js';
 import type { Snail, Vec3 } from '../state/types.js';
 import { type CarveResult, carveSphere, toCarveEvent } from '../terrain/carve.js';
@@ -131,7 +132,8 @@ function friendlyFireOff(ctx: SimContext, snail: Snail, source: ExplosionSource)
 }
 
 /** Pushes `snail` away from `centre` at `speed`; a push off the ground makes it airborne. */
-function knockSnail(snail: Snail, centre: Vec3, speed: number): void {
+function knockSnail(snail: Snail, centre: Vec3, push: number): void {
+  const speed = snail.shelled === true ? push * SHELL_KNOCKBACK : push;
   const dir = knockbackDir(centre, snail.position);
   snail.velocity = {
     x: snail.velocity.x + dir.x * speed,
@@ -191,7 +193,8 @@ export function damageAround(
     const friendly = friendlyFireOff(ctx, snail, source);
     const mul = friendly
       ? 0
-      : sourceHitMultiplier(ctx, snail, source.ownerSnailId, source.excludeOwner === true);
+      : sourceHitMultiplier(ctx, snail, source.ownerSnailId, source.excludeOwner === true) *
+        shellDamageFactor(snail, source.excludeOwner === true);
     let amount = Math.round(spec.maxDamage * f * mul);
     if (amount > 0 && consumeCitadelShield(ctx, snail)) amount = 0;
     const result = applyDamage(snail, amount);

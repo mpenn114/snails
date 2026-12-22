@@ -1,4 +1,5 @@
 import type { GameState } from '../state/types.js';
+import { findSnail } from '../entities/snail.js';
 import { usesPerTurn } from '../combat/combat.js';
 import { weaponAvailability, type StockedWeapon } from '../combat/inventory.js';
 import type { ResearchRejection } from '../research/tech-rules.js';
@@ -18,6 +19,7 @@ export type RejectionReason =
   | 'NO_USES_LEFT'
   | 'NO_AMMO'
   | 'WEAPON_LOCKED'
+  | 'NOT_GROUNDED'
   | 'INVALID_VALUE'
   | 'MATCH_OVER'
   | ResearchRejection;
@@ -129,6 +131,9 @@ export function validateCommand(
   } else {
     const snail = checkSnail(state, cmd.snailId);
     if (!snail.ok) return snail;
+    if (cmd.type === 'shell' && findSnail(state, cmd.snailId)?.grounded === false) {
+      return reject('NOT_GROUNDED', 'a snail cannot shell up in mid-air');
+    }
   }
   if (!allowedPhase(cmd, turn.phase)) {
     return reject('WRONG_PHASE', `${cmd.type} is not allowed in phase ${turn.phase}`);

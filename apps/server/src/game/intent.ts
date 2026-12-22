@@ -4,7 +4,18 @@ import type { ClientMessage } from '@snails/protocol';
 /** Intent messages a controller may send during a match (a validated protocol subset). */
 export type TurnIntent = Extract<
   ClientMessage,
-  { type: 'move' | 'jump' | 'aim' | 'steer' | 'selectWeapon' | 'fire' | 'endTurn' }
+  {
+    type:
+      | 'move'
+      | 'jump'
+      | 'backflip'
+      | 'shellRetreat'
+      | 'aim'
+      | 'steer'
+      | 'selectWeapon'
+      | 'fire'
+      | 'endTurn';
+  }
 >;
 
 /** Research intents; legal in any phase, not only on the sender's turn. */
@@ -15,6 +26,15 @@ export type GameIntent = TurnIntent | ResearchIntent;
 
 /** Result of applying an intent. */
 export type IntentResult = { ok: true } | { ok: false; reason: string };
+
+/** Intents a player may still send during the retreat window after a shot. */
+export const RETREAT_INTENTS: ReadonlySet<string> = new Set([
+  'move',
+  'jump',
+  'backflip',
+  'shellRetreat',
+  'endTurn',
+]);
 
 /** Per-team mutable controller state kept between intents. */
 export interface TeamControlState {
@@ -55,6 +75,16 @@ export function intentToCommand(
         turn: control.turn,
         jump: true,
       };
+    case 'backflip':
+      return {
+        type: 'move',
+        snailId: snail.id,
+        direction: control.direction,
+        turn: control.turn,
+        backflip: true,
+      };
+    case 'shellRetreat':
+      return { type: 'shell', snailId: snail.id };
     case 'aim':
       return {
         type: 'aim',

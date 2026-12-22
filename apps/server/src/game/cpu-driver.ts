@@ -110,6 +110,7 @@ export class CpuDriver {
     const active = this.match.sim.state.turn.activeSnailId;
     switch (c.type) {
       case 'move':
+      case 'shell':
       case 'aim':
       case 'fire':
       case 'steer':

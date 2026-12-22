@@ -130,10 +130,11 @@ export function hitDamageMultiplier(
   dealerTeamId: string | undefined,
   victimTeamId: string,
   melee: boolean,
+  shelled = false,
 ): number {
   const { state, techs } = ctx;
   let m = teamStat(state, techs, victimTeamId, 'blastDamageTaken', 1);
-  if (state.turn.phase === 'retreat' && state.turn.activeTeamId === victimTeamId) {
+  if (shelled || (state.turn.phase === 'retreat' && state.turn.activeTeamId === victimTeamId)) {
     m *= teamStat(state, techs, victimTeamId, 'retreatDamageTaken', 1);
   }
   if (dealerTeamId === undefined) return m;
@@ -151,7 +152,7 @@ export function sourceHitMultiplier(
 ): number {
   if (!ctx.techs) return 1;
   const dealer = findSnail(ctx.state, ownerSnailId)?.teamId;
-  return hitDamageMultiplier(ctx, dealer, victim.teamId, melee);
+  return hitDamageMultiplier(ctx, dealer, victim.teamId, melee, victim.shelled === true);
 }
 
 /**
