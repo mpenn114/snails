@@ -7,6 +7,16 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { paint } from '../body-util.js';
 
+let detail = 1;
+
+/** Sets the tessellation of the primitives that follow: full for LOD 0, coarse for LOD 1. */
+export function setDetail(lod: 0 | 1): void {
+  detail = lod === 0 ? 1 : 0.5;
+}
+
+/** A segment count at the current level of detail. */
+export const res = (n: number): number => Math.max(3, Math.round(n * detail));
+
 /** Placement of a part. */
 export interface Place {
   at?: readonly [number, number, number];
@@ -36,7 +46,7 @@ export function lathe(
   return part(
     new THREE.LatheGeometry(
       points.map(([r, y]) => new THREE.Vector2(r, y)),
-      segs,
+      res(segs),
     ),
     colour,
     p,
@@ -63,12 +73,16 @@ export function cyl(
   p: Place = {},
   segs = 20,
 ): THREE.BufferGeometry {
-  return part(new THREE.CylinderGeometry(rTop, rBottom, h, segs), colour, p);
+  return part(new THREE.CylinderGeometry(rTop, rBottom, h, res(segs)), colour, p);
 }
 
 /** Sphere. */
 export function ball(r: number, colour: number, p: Place = {}, segs = 12): THREE.BufferGeometry {
-  return part(new THREE.SphereGeometry(r, segs, Math.round(segs * 0.7)), colour, p);
+  return part(
+    new THREE.SphereGeometry(r, Math.max(4, res(segs)), Math.max(3, res(segs * 0.7))),
+    colour,
+    p,
+  );
 }
 
 /** Torus lying flat (ring around +Y). */
@@ -79,7 +93,7 @@ export function ring(
   p: Place = {},
   arc = Math.PI * 2,
 ): THREE.BufferGeometry {
-  const g = new THREE.TorusGeometry(r, tube, 8, 28, arc);
+  const g = new THREE.TorusGeometry(r, tube, res(8), res(28), arc);
   g.rotateX(Math.PI / 2);
   return part(g, colour, p);
 }

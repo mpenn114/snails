@@ -1,6 +1,7 @@
 /** Shared geometry, materials and textures of the health bars, pips and name plates. */
 import * as THREE from 'three';
 import { PALETTE } from '../style/palette.js';
+import { GLYPH_OUTLINES } from '../style/team-glyphs.js';
 
 /** Creates a texture showing `text` (used for name tags), optionally edged in a team colour. */
 export type LabelTextureFactory = (text: string, colour?: number) => THREE.Texture;
@@ -63,8 +64,8 @@ export const canvasLabelFactory: LabelTextureFactory = (text, colour) =>
     outlined(ctx, text, 256, 57, 440);
   });
 
-/** Health number texture; null outside a browser (tests). */
-export function numberTexture(value: number): THREE.Texture | null {
+/** Draws a health number; null outside a browser (tests). */
+function drawNumber(value: number): THREE.Texture | null {
   if (typeof document === 'undefined') return null;
   return canvasTexture(128, 64, (ctx) => {
     ctx.font = '900 52px "Trebuchet MS", "Nunito", sans-serif';
@@ -85,28 +86,10 @@ export function barColourFor(frac: number): number {
   return frac > 0.5 ? BAR_COLOURS.ok : frac > 0.25 ? BAR_COLOURS.hurt : BAR_COLOURS.low;
 }
 
-const circle = (n: number, r: number, rot = 0): [number, number][] =>
-  Array.from({ length: n }, (_, i) => {
-    const a = rot + (i / n) * Math.PI * 2;
-    return [Math.cos(a) * r, Math.sin(a) * r];
-  });
-const star = (): [number, number][] =>
-  Array.from({ length: 10 }, (_, i) => {
-    const a = Math.PI / 2 + (i / 10) * Math.PI * 2;
-    const r = i % 2 === 0 ? 0.24 : 0.1;
-    return [Math.cos(a) * r, Math.sin(a) * r];
-  });
-/** Outlines (about 0.5 m wide) of the per-team shape pips: circle, square, triangle, diamond, star, hexagon. */
-const PIP_SHAPES: [number, number][][] = [
-  circle(20, 0.2),
-  circle(4, 0.27, Math.PI / 4),
-  circle(3, 0.27, Math.PI / 2),
-  circle(4, 0.27),
-  star(),
-  circle(6, 0.23),
-];
+/** Radius (m) of the team pips. */
+const PIP_R = 0.25;
 /** Number of distinct team pip shapes. */
-export const PIP_SHAPE_COUNT = PIP_SHAPES.length;
+export const PIP_SHAPE_COUNT = GLYPH_OUTLINES.length;
 
 /** A rounded rectangle from x = 0 to `w`, centred on y. */
 function rounded(w: number, h: number, r: number, z = 0): THREE.BufferGeometry {
@@ -152,8 +135,11 @@ export class LabelAssets {
   /** Health number quad, centred. */
   readonly number = new THREE.PlaneGeometry(0.56, 0.28);
   /** Team shape pips (one per team slot, wrapping) for colour-blind-safe identification. */
-  readonly pips: THREE.BufferGeometry[] = PIP_SHAPES.map(
-    (pts) => new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)))),
+  readonly pips: THREE.BufferGeometry[] = GLYPH_OUTLINES.map(
+    (pts) =>
+      new THREE.ShapeGeometry(
+        new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x * PIP_R, y * PIP_R))),
+      ),
   );
   readonly pipMat = overlay(PALETTE.uiInk);
   readonly barTrackMat = overlay(PALETTE.uiInk);
@@ -161,8 +147,22 @@ export class LabelAssets {
   /** The white chunk that drains after a hit. */
   readonly chunkMat = overlay(0xfff2cf);
 
+  private readonly numbers = new Map<number, THREE.Texture | null>();
+
+  /** The texture of a health value, shared by every snail showing it. */
+  numberTexture(value: number): THREE.Texture | null {
+    let t = this.numbers.get(value);
+    if (t === undefined) {
+      t = drawNumber(value);
+      this.numbers.set(value, t);
+    }
+    return t;
+  }
+
   /** Frees the shared resources. */
   dispose(): void {
+    for (const t of this.numbers.values()) t?.dispose();
+    this.numbers.clear();
     for (const g of [
       this.barFill,
       this.barTrack,

@@ -13,6 +13,7 @@ import {
   viking,
   wizard,
 } from './fun.js';
+import { setDetail } from './kit.js';
 
 /** Every hat id, in picker order. */
 export const HAT_IDS = [
@@ -79,6 +80,8 @@ const BUILDERS: Record<HatId, () => THREE.BufferGeometry> = {
 /** Geometry of a hat: a vertex-coloured mesh plus an optional spinning part. */
 export interface HatModel {
   id: HatId;
+  /** Uniform scale the hat is worn at (hats are drawn big so they read on a TV). */
+  scale: number;
   body: THREE.BufferGeometry;
   /** Part spun about +Y, placed at `spinnerY`. */
   spinner?: THREE.BufferGeometry;
@@ -87,16 +90,35 @@ export interface HatModel {
   floats?: boolean;
 }
 
+/** Worn scale of each hat; anything wrapping the head itself is scaled less. */
+const SCALES: Partial<Record<HatId, number>> = {
+  headphones: 1.12,
+  halo: 1.9,
+  crown: 2.1,
+  flower: 2,
+  pirate: 2.15,
+  propeller: 2.25,
+  cone: 2.2,
+  tophat: 2.2,
+  party: 2.3,
+  wizard: 2.2,
+  cowboy: 2.05,
+  chef: 2,
+};
+const DEFAULT_SCALE = 2.15;
+
 /** Type guard for hat ids arriving from outside the renderer. */
 export function isHatId(v: unknown): v is HatId {
   return typeof v === 'string' && (HAT_IDS as readonly string[]).includes(v);
 }
 
 /** Builds the geometry of a hat (the caller owns and disposes it). */
-export function buildHat(id: HatId): HatModel {
-  const model: HatModel = { id, body: BUILDERS[id]() };
+export function buildHat(id: HatId, lod: 0 | 1 = 0): HatModel {
+  setDetail(lod);
+  const model: HatModel = { id, scale: SCALES[id] ?? DEFAULT_SCALE, body: BUILDERS[id]() };
   if (id === 'propeller') Object.assign(model, { spinner: propeller(), spinnerY: 0.245 });
   if (id === 'halo') model.floats = true;
+  setDetail(0);
   return model;
 }
 

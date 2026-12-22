@@ -16,20 +16,22 @@ export const BODY_LOD_DETAIL: Readonly<
   Record<BodyLod, { cell: number; stalkSides: number; stalkRings: number; eyeSegs: number }>
 > = {
   0: { cell: 0.044, stalkSides: 10, stalkRings: 8, eyeSegs: 18 },
-  1: { cell: 0.115, stalkSides: 5, stalkRings: 4, eyeSegs: 8 },
+  1: { cell: 0.095, stalkSides: 6, stalkRings: 5, eyeSegs: 9 },
 };
 
 /** Eye centre in stalk-local space (origin at the root), per side sign (+Z, -Z). */
 export const EYE_OFFSETS: readonly (readonly [number, number, number])[] = [
-  [0.13, 0.45, 0.11],
-  [0.13, 0.45, -0.11],
+  [0.17, 0.46, 0.2],
+  [0.17, 0.46, -0.2],
 ];
 
 /** Stalk root positions on the head (body space); index 0 is +Z, index 1 is -Z. */
 export const STALK_ROOTS: readonly (readonly [number, number, number])[] = [
-  [0.6, bodyTopY(0.6) - 0.14, 0.2],
-  [0.6, bodyTopY(0.6) - 0.14, -0.2],
+  [0.66, bodyTopY(0.66) - 0.14, 0.25],
+  [0.66, bodyTopY(0.66) - 0.14, -0.25],
 ];
+/** Angular radius of the resting eyelid: small, so eyes read from the side. */
+const LID_OPEN_ANGLE = 0.82;
 const EYE_COL = new THREE.Color(0xffffff);
 
 /** Gracefully curved stalk path (stalk-local): rises, bows back, then leans out to the eye. */
@@ -70,8 +72,10 @@ export interface SnailBodyParts {
   stalks: [THREE.BufferGeometry, THREE.BufferGeometry];
   /** Iris, pupil and highlights, origin at the eye centre (rotate to look). */
   pupil: THREE.BufferGeometry;
-  /** Eyelid cap (pole up), origin at the eye centre. */
+  /** Partial eyelid cap (pole up) for a mostly open eye, origin at the eye centre. */
   lid: THREE.BufferGeometry;
+  /** Hemisphere eyelid used while the eye closes. */
+  lidShut: THREE.BufferGeometry;
 }
 
 /** Meshes the body surface and paints it. */
@@ -101,7 +105,8 @@ export function buildSnailBody(lod: BodyLod = 0): SnailBodyParts {
     body: buildTorso(lod),
     stalks: [buildStalk(0, lod), buildStalk(1, lod)],
     pupil: buildIris(BODY_LOD_DETAIL[lod].eyeSegs),
-    lid: buildLid(BODY_LOD_DETAIL[lod].eyeSegs),
+    lid: buildLid(BODY_LOD_DETAIL[lod].eyeSegs, LID_OPEN_ANGLE),
+    lidShut: buildLid(BODY_LOD_DETAIL[lod].eyeSegs),
   };
 }
 

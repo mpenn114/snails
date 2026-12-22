@@ -44,49 +44,79 @@ function hit(e: Extract<SimEvent, { type: 'projectileHit' }>, opts: EventCueOpti
   ];
 }
 
+type Of<T extends SimEvent['type']> = Extract<SimEvent, { type: T }>;
+
+function collected(e: Of<'crateCollected'>): CueRequest[] {
+  return e.healed > 0
+    ? [{ id: 'cratePickup' }, { id: 'heal', delay: 0.15 }]
+    : [{ id: 'cratePickup' }];
+}
+
+const AREA_CUES: Readonly<Record<string, CueRequest['id']>> = {
+  'base:spore-cloud': 'sporePuff',
+  'base:acid-cloud': 'acidCloud',
+  'base:salt-patch': 'saltGlow',
+};
+
+const SCHEDULE_CUES: Readonly<Record<string, CueRequest['id']>> = {
+  'base:egg-timer': 'eggStick',
+  'base:salt-lamp': 'saltGlow',
+};
+
+type Handlers = { [T in SimEvent['type']]?: (e: Of<T>, opts: EventCueOptions) => CueRequest[] };
+
+const HANDLERS: Handlers = {
+  projectileFired: (e) => [{ id: 'fire', weaponId: e.weaponId }],
+  explosion: (e) => [{ id: 'explosion', weaponId: e.weaponId, radius: e.radius }],
+  projectileHit: hit,
+  snailDamaged: damaged,
+  meleeStruck: (e) => [{ id: e.weaponId === 'base:pepper-sneeze' ? 'sneeze' : 'bonk' }],
+  terrainFilled: () => [{ id: 'wallGrow' }],
+  snailsPulled: () => [{ id: 'whirl' }],
+  snailMoved: () => [{ id: 'swap' }],
+  mushroomBounced: () => [{ id: 'boing' }],
+  objectAdded: (e) => (e.kind === 'mine' ? [{ id: 'mineArm' }] : []),
+  objectTriggered: (e) => [{ id: e.kind === 'mine' ? 'mineBeep' : 'barrelHiss' }],
+  objectRemoved: (e) =>
+    e.reason === 'water'
+      ? [{ id: 'splash' }]
+      : e.kind === 'barrel' && e.reason === 'exploded'
+        ? [{ id: 'barrelBurst' }]
+        : [],
+  snailJumped: (e) => [{ id: e.flip ? 'backflip' : e.air ? 'airJump' : 'jump' }],
+  snailShelled: () => [{ id: 'retreat' }],
+  snailRespawned: () => [{ id: 'hatch' }],
+  // Tiny hops stay silent so slope bumps do not thud.
+  snailLanded: (e) =>
+    e.impactSpeed >= MIN_LAND_SPEED ? [{ id: 'land', impact: e.impactSpeed }] : [],
+  areaCreated: (e) => [{ id: AREA_CUES[e.kind] ?? 'goo' }],
+  ropeAttached: () => [{ id: 'ropeTwang' }],
+  scheduledCreated: (e) => [{ id: SCHEDULE_CUES[e.weaponId] ?? 'incoming' }],
+  crateSpawned: () => [{ id: 'crateSpawn' }],
+  crateLanded: () => [{ id: 'crateLand' }],
+  crateCollected: collected,
+  crateDestroyed: (e) => [{ id: e.reason === 'water' ? 'splash' : 'crateBreak' }],
+  suddenDeathStarted: () => [{ id: 'siren' }],
+  waterRose: () => [{ id: 'waterRise' }],
+  researchStarted: () => [{ id: 'researchStart' }],
+  researchCompleted: () => [{ id: 'researchComplete' }],
+  snailDied: () => [{ id: 'death' }],
+  snailDrowned: () => [{ id: 'splash' }],
+  turnStarted: (e) => (e.teamId ? [{ id: 'turnStart' }] : []),
+  hillScored: () => [{ id: 'hillScored' }],
+  matchEnded: (e) =>
+    e.status === 'won' ? [{ id: 'victory' }] : e.status === 'draw' ? [{ id: 'defeat' }] : [],
+};
+
 /**
  * Maps one event to cues.
  * @param e simulation event
  * @param opts mapper options
  */
 export function cuesForEvent(e: SimEvent, opts: EventCueOptions = {}): CueRequest[] {
-  switch (e.type) {
-    case 'projectileFired':
-      return [{ id: 'fire', weaponId: e.weaponId }];
-    case 'explosion':
-      return [{ id: 'explosion', weaponId: e.weaponId, radius: e.radius }];
-    case 'projectileHit':
-      return hit(e, opts);
-    case 'snailDamaged':
-      return damaged(e, opts);
-    case 'snailJumped':
-      return [{ id: e.air ? 'airJump' : 'jump' }];
-    case 'snailLanded':
-      // Tiny hops stay silent so slope bumps do not thud.
-      return e.impactSpeed >= MIN_LAND_SPEED ? [{ id: 'land', impact: e.impactSpeed }] : [];
-    case 'crateLanded':
-      return [{ id: 'crateLand' }];
-    case 'crateCollected':
-      return [{ id: 'cratePickup' }];
-    case 'crateDestroyed':
-      return e.reason === 'water' ? [{ id: 'splash' }] : [];
-    case 'researchStarted':
-      return [{ id: 'researchStart' }];
-    case 'snailDied':
-      return [{ id: 'death' }];
-    case 'snailDrowned':
-      return [{ id: 'splash' }];
-    case 'turnStarted':
-      return e.teamId ? [{ id: 'turnStart' }] : [];
-    case 'hillScored':
-      return [{ id: 'hillScored' }];
-    case 'researchCompleted':
-      return [{ id: 'researchComplete' }];
-    case 'matchEnded':
-      return e.status === 'won' ? [{ id: 'victory' }] : [];
-    default:
-      return [];
-  }
+  const handler = HANDLERS[e.type] as
+    ((e: SimEvent, opts: EventCueOptions) => CueRequest[]) | undefined;
+  return handler ? handler(e, opts) : [];
 }
 
 /**

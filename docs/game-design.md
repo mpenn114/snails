@@ -57,7 +57,8 @@ Snails are slow and committed.
   cracked shells reduce the benefit (see [snail-visuals.md](snail-visuals.md)). Pulling into the
   shell is also the safe way to end a turn after firing. Command `shell` (intent
   `shellRetreat`); melee damage counts as direct (x0.6), everything explosive as blast (x0.4),
-  knockback x0.5, fall damage x0.5. Shell cracks are not simulated yet.
+  knockback x0.5, fall damage x0.5. A cracked shell protects less: the
+  reduction is kept in full above 75% health, 85% of it above 50%, 60% above 25%, else 35%.
 
 ## Health, falling and drowning
 
@@ -184,7 +185,7 @@ unlocks, crates and match settings.
 | 12 | Snail Mail | Utility | Teleport your snail to a marked spot after a 1 turn delay. | 0 | Utility branch unlock; telegraphed arrival point. |
 | 13 | Lettuce Wall | Utility | Grows a 5 x 2 m soil bank where it lands, for cover or trapping; never buries a snail. | 0 | 2 uses; available from the start. |
 | 14 | Dew Whirl | Thrown | Yanks snails within 5 m to the impact (into water, mines, barrels), then pops. | 10, r=1.5 m | 1 use; Eye-Stalk Optics. |
-| 15 | Pepper Sneeze | Melee | Cone from the muzzle: little damage, huge shove, no crater. | 8 + knockback 14 | 2 uses; available from the start. |
+| 15 | Pepper Sneeze | Melee | Burst at the muzzle that flings snails away: off ledges, into puddles. No crater. | 8, r=3 m + knockback 18 | 2 uses; available from the start. |
 | 16 | Seed Pod Mine | Thrown | Stays where it lands, arms next turn, lasts 6 turns; beeps 1.5 s when a snail is within 1.5 m. | 30, r=2 m | 1 use (Spiked Whorl grants 2 more). Blasts set it off. |
 | 17 | Conker Splitter | Bouncing | 2 s fuse, then 6 bouncing conkers. | 10 each, r=1.2 m | 2 uses; Heavy Pebbles. |
 | 18 | Acid Rain | Area | Cloud for 3 turns that nibbles the ground away. | 3 per turn, r=3 m | 1 use; Beetle Calls. |
@@ -258,6 +259,8 @@ the end of each turn for the team that just played: 1 point per living snail of 
 the zone, plus 2 when no other team has snails in it (so a lone snail scores 3). The first team
 to 30 wins (`matchEnded` reason `hill`); last-team-standing and the turn limit still apply.
 Events: `hillMoved`, `hillScored`. A wiped-out team gets its first snail back as a shell-less hatchling (20 health) two rounds later (`snailRespawned`); no new hatchlings are booked once sudden death has begun.
+
+Single-player [solo trials](solo-trials.md) sit beside the multiplayer modes.
 
 Modes are content definitions; custom modes are possible via the event bus.
 

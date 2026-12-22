@@ -180,6 +180,6 @@ bouncing marker in its team colour plus a `uiPaper` rim.
 On the `mobile` tier: no shadow maps (blob shadow decals), no outline, no bloom or post, flat water
 plane, hemisphere plus one directional light only, toon bands computed in the material (no extra
 pass), fog kept (cheap), shell reflection replaced by rim term, particle counts at 40% (see
-`quality.ts`), props at 30% density and no grass tufts, snail LOD1 (about 600 triangles) beyond
+`quality.ts`), props at 30% density and no grass tufts, snail LOD1 (under 3000 triangles) beyond
 15 m. Triangle budgets above are halved for prop and particle classes. Colours and shapes stay
 identical so the phone and TV look like the same game.

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   LABEL_MAX_SCALE,
   LABEL_MIN_SCALE,
+  LABEL_REF_DISTANCE,
   SnailLayer,
   labelScaleForDistance,
 } from './snail-layer.js';
@@ -249,8 +250,8 @@ describe('team colours', () => {
 describe('label scaling', () => {
   it('keeps base size up close, grows with distance and caps', () => {
     expect(labelScaleForDistance(0.1)).toBe(LABEL_MIN_SCALE);
-    expect(labelScaleForDistance(16)).toBeCloseTo(1);
-    expect(labelScaleForDistance(32)).toBeCloseTo(2);
+    expect(labelScaleForDistance(LABEL_REF_DISTANCE)).toBeCloseTo(1);
+    expect(labelScaleForDistance(LABEL_REF_DISTANCE * 2)).toBeCloseTo(2);
     expect(labelScaleForDistance(1e6)).toBe(LABEL_MAX_SCALE);
   });
   it('colours the bar frame and pip by team, shapes pips by slot, halos the active snail', () => {

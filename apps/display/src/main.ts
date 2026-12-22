@@ -6,6 +6,7 @@ import {
   motionConfig,
   resolveReducedMotion,
   pickDefaultTier,
+  detectGpu,
   injectTheme,
 } from '@snails/render';
 import type { QualityTier } from '@snails/render';
@@ -39,6 +40,7 @@ function chooseTier(): QualityTier {
     isMobile: /Android|iPhone|iPad/i.test(navigator.userAgent),
     dpr: window.devicePixelRatio,
     hardwareConcurrency: navigator.hardwareConcurrency || 4,
+    gpuHint: detectGpu(document),
   });
 }
 

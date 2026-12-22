@@ -5,20 +5,39 @@ import { createDisplayAudio } from './display-audio';
 const msg = (m: unknown): ServerMessage => m as ServerMessage;
 
 function setup() {
-  const port = { play: vi.fn(), startMusic: vi.fn(), stopMusic: vi.fn() };
+  const port = {
+    play: vi.fn(),
+    startMusic: vi.fn(),
+    stopMusic: vi.fn(),
+    setMood: vi.fn(),
+    setIntensity: vi.fn(),
+    startAmbience: vi.fn(),
+    stopAmbience: vi.fn(),
+    setWind: vi.fn(),
+    syncFlights: vi.fn(),
+  };
   return { port, a: createDisplayAudio(port, { map: () => [{ id: 'fire' }] }) };
 }
 
 describe('display audio', () => {
-  it('starts and stops music with the match', () => {
+  it('plays lobby music in the lobby and the match theme in a match', () => {
     const { port, a } = setup();
-    a.handle(msg({ type: 'matchStarted' }));
-    expect(port.startMusic).toHaveBeenCalled();
-    a.handle(msg({ type: 'lobbyState', phase: 'playing' }));
-    expect(port.stopMusic).not.toHaveBeenCalled();
     a.handle(msg({ type: 'lobbyState', phase: 'lobby' }));
-    expect(port.stopMusic).toHaveBeenCalled();
+    expect(port.setMood).toHaveBeenLastCalledWith('lobby');
+    expect(port.startMusic).toHaveBeenCalled();
+    expect(port.startAmbience).toHaveBeenCalled();
+    a.handle(msg({ type: 'matchStarted' }));
+    expect(port.setMood).toHaveBeenLastCalledWith('match');
+    a.handle(msg({ type: 'lobbyState', phase: 'playing' }));
+    expect(port.setMood).toHaveBeenLastCalledWith('match');
     a.handle(msg({ type: 'other' }));
+  });
+  it('turns tense when time runs low and calm on the next turn', () => {
+    const { port, a } = setup();
+    a.handle(msg({ type: 'turnTimer', remainingMs: 8000 }));
+    expect(port.setMood).toHaveBeenLastCalledWith('tense');
+    a.handle(msg({ type: 'turnStart', snailId: 's' }));
+    expect(port.setMood).toHaveBeenLastCalledWith('match');
   });
   it('warns once per second under 5 s', () => {
     const { port, a } = setup();
@@ -46,7 +65,7 @@ describe('display audio', () => {
     a.handle(snap(0, 1));
     expect(port.play).not.toHaveBeenCalled();
     a.handle(snap(100, 1));
-    expect(port.play).toHaveBeenCalledWith({ id: 'squelch' });
+    expect(port.play).toHaveBeenCalledWith(expect.objectContaining({ id: 'squelch' }));
   });
   it('does not beat with unknown health', () => {
     const { port, a } = setup();

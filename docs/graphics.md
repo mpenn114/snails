@@ -187,16 +187,16 @@ Measured after the low poly restyle with `pnpm build && NODE_PATH=$(npm root -g)
 
 | View | Draw calls (budget) | Triangles (budget) | Textures | Programs | Geometries |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Harness High | 540 (800) | 778k (1.5 M) | 52 | 58 | 214 |
-| Harness Medium | 481 (700) | 666k (1.0 M) | 25 | 46 | 211 |
-| Harness Low | 467 (600) | 526k (800k) | 12 | 28 | 207 |
-| Harness Mobile (390x844) | 91 (250) | 83k (250k) | 14 | 14 | 179 |
-| Phone view (Mobile tier, live match) | 77 (250) | 66k (250k) | 11 | 13 | 68 |
+| Harness High | 538 (800) | 1.41 M (1.5 M) | 63 | 84 | 267 |
+| Harness Medium | 464 (700) | 992k (1.0 M) | 38 | 72 | 261 |
+| Harness Low | 482 (600) | 792k (800k) | 30 | 50 | 263 |
+| Harness Mobile (390x844) | 139 (250) | 175k (250k) | 28 | 29 | 256 |
+| Phone view (Mobile tier, live match) | 107 (250) | 148k (250k) | 18 | 25 | 89 |
 
 Notes:
 
 - Budgets are ceilings, and tiers must be monotonic (a lower tier never costs more than the one above). High uses the targets above (< 800 calls, < 1.5 M triangles); the others are derived.
-- Terrain chunks dominate triangles (roughly 400k to 700k on the three desktop tiers). The new props, water, puffs and snail animation add little: Mobile is about 90 calls and 83k triangles in the harness and about 77 calls and 65k triangles in the phone view, far below the budget.
+- Terrain chunks dominate triangles (roughly 400k to 700k on the three desktop tiers). Snails use LOD0 (up to 12000 triangles) on High only and LOD1 (under 3000) on every other tier, hats included. Draw calls, triangles and textures are within budget on every tier. High and Medium are over the 64-program budget (84 and 72); Mobile is well within every budget.
 - Textures and programs on High include the post-processing chain's render targets and shaders; programs compile once at load.
 - Per-object triangle budgets are in `TRIANGLE_BUDGETS` (`style/palette.ts`) and are covered by unit tests.
 - Prop count was trialled as a lever (low 170 to 110, medium 300 to 260): it changed draw calls by under 2%, so it was not trimmed. No tier exceeded its budget, so no trims were made to `quality.ts`.

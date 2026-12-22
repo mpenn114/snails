@@ -14,16 +14,21 @@ import { ShellDebris, crossingFragmentCount, hitFragmentCount } from './snail/sh
 import { crackStateFor } from './snail/crack-damage.js';
 import { groundNormalAt } from './snail/terrain-tilt.js';
 import { snailViewsFromSnapshot, type SnailView } from './snail-view.js';
+import { surfaceSampler, type SurfaceSampler } from './snail/seating.js';
 import type { HatId } from './snail/hats/index.js';
 import { ShotTracker } from './snail/shot-tracker.js';
 import type { Reaction } from './snail/snail-expression.js';
 
 /** Camera distance (m) at which labels have their base size. */
-export const LABEL_REF_DISTANCE = 16;
+export const LABEL_REF_DISTANCE = 22;
 /** Largest label scale factor (caps size for very distant snails). */
-export const LABEL_MAX_SCALE = 4.5;
+export const LABEL_MAX_SCALE = 3.2;
 /** Smallest label scale factor (keeps close-up labels from vanishing). */
 export const LABEL_MIN_SCALE = 0.45;
+
+/** Height of the health digits (m at label scale 1) and the smallest readable size in pixels. */
+const NUMBER_HEIGHT = 0.2;
+const NUMBER_MIN_PX = 11;
 
 /** Label scale giving a roughly constant on-screen size: proportional to distance (clamped). */
 export function labelScaleForDistance(distance: number): number {
@@ -113,7 +118,10 @@ export class SnailLayer {
   /** Sets the (live, carvable) terrain grid that snails tilt to; null = always upright. */
   setTerrain(grid: SdfGrid | null): void {
     this.terrain = grid;
+    this.surface = grid ? surfaceSampler((p) => grid.isSolid(p)) : null;
   }
+
+  private surface: SurfaceSampler | null = null;
 
   /** Sets the water surface height (drowned shells float there); null = unknown. */
   setWaterLevel(y: number | null): void {
@@ -211,6 +219,7 @@ export class SnailLayer {
       mesh.hatOverride = this.hatLookup?.(v.id) ?? null;
       mesh.calm = this.calm;
       mesh.threats = this.threats;
+      mesh.surface = this.surface;
       mesh.apply(v);
       const g = this.terrain;
       mesh.groundNormal =
@@ -314,7 +323,14 @@ export class SnailLayer {
     const cam = this.camera;
     if (!cam) return;
     mesh.barGroup.quaternion.copy(cam.quaternion);
-    mesh.setLabelScale(labelScaleForDistance(cam.position.distanceTo(mesh.group.position)));
+    const d = cam.position.distanceTo(mesh.group.position);
+    const scale = labelScaleForDistance(d);
+    mesh.setLabelScale(scale);
+    if (cam instanceof THREE.PerspectiveCamera) {
+      const height = typeof window === 'undefined' ? 1080 : window.innerHeight;
+      const px = (scale * NUMBER_HEIGHT * height) / (2 * d * Math.tan((cam.fov * Math.PI) / 360));
+      mesh.setNumberShown(px >= NUMBER_MIN_PX);
+    }
   }
 
   /**
