@@ -155,7 +155,7 @@ describe('base:beetle-barrage', () => {
     expect(events.some((e) => e.type === 'snailDamaged')).toBe(false);
   });
 
-  it('shows the line for one full turn, then lands 18 damage per shell', () => {
+  it('shows the line for one full turn, then lands 30 damage per shell', () => {
     const at = landing('base:beetle-barrage');
     // The line spans x +/- 6 around the target with shells every 2.4 m; stand on the second one.
     const sim = setup({ x: at.x - 3.6, y: 6, z: at.z });
@@ -173,7 +173,7 @@ describe('base:beetle-barrage', () => {
     expect(dmg.length).toBeGreaterThanOrEqual(1);
     expect(dmg[0]).toMatchObject({ cause: 'explosion', sourceSnailId: 'a1' });
     expect(victim?.health).toBeLessThan(100);
-    expect(victim?.health).toBeGreaterThanOrEqual(100 - 18 * 3);
+    expect(victim?.health).toBeGreaterThanOrEqual(100 - 30 * 3);
   });
 
   it('is gated by the beetle-calls technology', () => {

@@ -13,7 +13,7 @@ export const dewWhirl = {
   fuseSeconds: 0,
   effects: [
     { type: 'pull', radius: 5, strength: 9 },
-    { type: 'damage', radius: 1.5, maxDamage: 10, knockback: 0, falloff: 'linear' },
+    { type: 'damage', radius: 2.5, maxDamage: 30, knockback: 0, falloff: 'linear' },
   ],
   aiHint: { radius: 3, maxDamage: 14, knockback: 8 },
   ammo: 1,
