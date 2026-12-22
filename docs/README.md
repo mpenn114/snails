@@ -9,6 +9,7 @@ Snails is a turn-based 3D artillery game (Worms-like) with snails, a technology/
 | [vision.md](vision.md) | Pitch, design pillars, target experience, non-goals. |
 | [game-design.md](game-design.md) | Turn structure, movement, weapons, terrain, wind, damage, win conditions, modes. |
 | [technology-research.md](technology-research.md) | Research/tech tree: resources, tiers, branches, example techs, balance levers. |
+| [solo-trials.md](solo-trials.md) | Solo challenges and the daily trial: data format, objectives, API for server and UI. |
 | [snail-visuals.md](snail-visuals.md) | Shell visual system: materials, upgrades, team colours, damage cracks, animation. |
 | [art-direction.md](art-direction.md) | Art direction: palette, team colours, lighting, toon shading, shape language, per-element guidance, mobile notes. |
 | [controller-ux.md](controller-ux.md) | Phone UI flows: join, lobby, team setup, turn controls, spectating. |

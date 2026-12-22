@@ -14,10 +14,22 @@ export const SHELL_FALL_DAMAGE = 0.5;
 /** Extra seconds a shelled snail spends coming out at the start of its next turn. */
 export const SHELL_EMERGE_SECONDS = 2;
 
+/**
+ * How much of the shell's protection is left (0..1), from the same health bands that crack the
+ * shell on screen: pristine, scratched, cracked, critical.
+ */
+export function shellIntegrity(snail: Pick<Snail, 'health' | 'maxHealth'>): number {
+  const ratio = snail.health / Math.max(1, snail.maxHealth);
+  if (ratio > 0.75) return 1;
+  if (ratio > 0.5) return 0.85;
+  return ratio > 0.25 ? 0.6 : 0.35;
+}
+
 /** Damage multiplier from the snail's defensive stance (1 when not shelled). */
 export function shellDamageFactor(snail: Snail, melee: boolean): number {
   if (snail.shelled !== true) return 1;
-  return melee ? SHELL_DIRECT_DAMAGE : SHELL_BLAST_DAMAGE;
+  const intact = melee ? SHELL_DIRECT_DAMAGE : SHELL_BLAST_DAMAGE;
+  return 1 - (1 - intact) * shellIntegrity(snail);
 }
 
 /**

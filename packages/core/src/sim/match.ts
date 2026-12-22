@@ -32,7 +32,9 @@ import {
 } from '../rules/match-settings.js';
 import { registerSuddenDeath } from '../rules/sudden-death.js';
 import { createInitialState, type TeamConfig } from '../state/game-state.js';
-import type { Vec3 } from '../state/types.js';
+import type { TerrainDescriptor, Vec3 } from '../state/types.js';
+import type { SdfGrid } from '../terrain/sdf-grid.js';
+import { spawnOn } from '../trials/spawn.js';
 import { generateMatchTerrain } from '../terrain/demo-map.js';
 import { DEFAULT_TERRAIN_CONFIG, findSpawnPoints } from '../terrain/generator.js';
 import type { TerrainGenConfig } from '../terrain/generator.js';
@@ -61,6 +63,10 @@ export interface MatchOptions {
   seed: number;
   teams: MatchTeamOptions[];
   terrain?: Partial<TerrainGenConfig>;
+  /** A ready-made arena used instead of generating terrain (solo trials). */
+  arena?: ReturnType<typeof generateMatchTerrain>;
+  /** Where each snail starts (team order), on the arena ground; needs `arena`. */
+  spawns?: readonly { x: number; z: number }[];
   turn?: Partial<TurnConfig>;
   wind?: WindConfig;
   weapons: WeaponDefinition[];
@@ -171,6 +177,21 @@ function registerMatchRules(
   }
 }
 
+/** Where the snails start: the arena spots given, else spawn points found on the terrain. */
+function spawnPoints(
+  options: MatchOptions,
+  grid: SdfGrid,
+  descriptor: TerrainDescriptor,
+  total: number,
+  rng: RngStreams,
+): Vec3[] {
+  const points = options.spawns
+    ? options.spawns.map((s) => spawnOn(grid, s))
+    : findSpawnPoints(grid, descriptor, total, rng.terrain, SPAWN_SPACING);
+  if (points.length < total) throw new Error(`only ${points.length}/${total} spawn points found`);
+  return points;
+}
+
 /**
  * Builds a ready-to-run match: generates terrain from the `terrain` RNG stream, places snails
  * on spawn points (facing the enemy centroid), registers handlers and systems in order
@@ -182,10 +203,10 @@ export function createMatch(options: MatchOptions): MatchSetup {
   const rng = new RngStreams(options.seed);
   const config: TerrainGenConfig = { ...DEFAULT_TERRAIN_CONFIG, ...options.terrain };
   const settings = parseMatchSettings(options.settings);
-  const { grid, descriptor } = generateMatchTerrain(config, rng.terrain, settings.demo);
+  const { grid, descriptor } =
+    options.arena ?? generateMatchTerrain(config, rng.terrain, settings.demo);
   const total = options.teams.reduce((n, t) => n + namesOf(t, settings).length, 0);
-  const points = findSpawnPoints(grid, descriptor, total, rng.terrain, SPAWN_SPACING);
-  if (points.length < total) throw new Error(`only ${points.length}/${total} spawn points found`);
+  const points = spawnPoints(options, grid, descriptor, total, rng);
   const state = createInitialState({
     seed: options.seed,
     teams: buildTeams(options.teams, points, settings),

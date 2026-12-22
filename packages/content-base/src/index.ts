@@ -26,3 +26,4 @@ export const basePack: ContentPack = {
 
 /** Manifest of the base content pack. */
 export const baseManifest = basePack.manifest;
+export * from './trials/index.js';
