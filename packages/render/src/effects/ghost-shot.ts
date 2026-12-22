@@ -7,6 +7,27 @@ interface Point {
   z: number;
 }
 
+/** Metres between the dots of the arc, and each dot's radius. */
+const DOT_SPACING = 1.1;
+const DOT_RADIUS = 0.16;
+
+/** Points every `spacing` metres along a polyline, ends included. */
+export function spacedPoints(path: readonly Point[], spacing: number): Point[] {
+  const out: Point[] = path.length ? [path[0] as Point] : [];
+  let carried = 0;
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1] as Point;
+    const b = path[i] as Point;
+    const length = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+    for (let d = spacing - carried; d <= length; d += spacing) {
+      const t = d / length;
+      out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t });
+    }
+    carried = (carried + length) % spacing;
+  }
+  return out;
+}
+
 /** A faint dotted arc of an earlier shot with a ring where it came down. */
 export interface GhostShot {
   readonly group: THREE.Group;
@@ -18,30 +39,24 @@ export interface GhostShot {
 /** Creates the (initially empty) ghost of a shot; add `group` as a renderer layer. */
 export function createGhostShot(): GhostShot {
   const group = new THREE.Group();
-  const dots = new THREE.LineDashedMaterial({
-    color: 0xfff6e4,
-    transparent: true,
-    opacity: 0.55,
-    dashSize: 0.5,
-    gapSize: 0.45,
-    depthTest: false,
-  });
+  const overlay = { transparent: true, depthTest: false } as const;
+  const dotMaterial = new THREE.MeshBasicMaterial({ color: 0xfff6e4, opacity: 0.6, ...overlay });
   const ringMaterial = new THREE.MeshBasicMaterial({
     color: 0xffd23e,
-    transparent: true,
-    opacity: 0.6,
-    depthTest: false,
+    opacity: 0.75,
     side: THREE.DoubleSide,
+    ...overlay,
   });
+  const dotGeometry = new THREE.SphereGeometry(DOT_RADIUS, 8, 6);
   const ringGeometry = new THREE.RingGeometry(0.55, 0.85, 28).rotateX(-Math.PI / 2);
-  let line: THREE.Line | null = null;
+  let dots: THREE.InstancedMesh | null = null;
   const ring = new THREE.Mesh(ringGeometry, ringMaterial);
   ring.visible = false;
   group.add(ring);
   const clear = (): void => {
-    line?.geometry.dispose();
-    line?.removeFromParent();
-    line = null;
+    dots?.removeFromParent();
+    dots?.dispose();
+    dots = null;
     ring.visible = false;
   };
   return {
@@ -49,13 +64,13 @@ export function createGhostShot(): GhostShot {
     set(shot) {
       clear();
       if (!shot) return;
-      const geometry = new THREE.BufferGeometry().setFromPoints(
-        shot.points.map((p) => new THREE.Vector3(p.x, p.y, p.z)),
-      );
-      line = new THREE.Line(geometry, dots);
-      line.computeLineDistances();
-      line.renderOrder = 5;
-      group.add(line);
+      const at = spacedPoints(shot.points, DOT_SPACING);
+      dots = new THREE.InstancedMesh(dotGeometry, dotMaterial, at.length);
+      const m = new THREE.Matrix4();
+      at.forEach((p, i) => dots?.setMatrixAt(i, m.makeTranslation(p.x, p.y, p.z)));
+      dots.frustumCulled = false;
+      dots.renderOrder = 5;
+      group.add(dots);
       if (shot.landed) {
         ring.position.set(shot.landed.x, shot.landed.y + 0.1, shot.landed.z);
         ring.visible = true;
@@ -63,9 +78,7 @@ export function createGhostShot(): GhostShot {
     },
     dispose() {
       clear();
-      dots.dispose();
-      ringMaterial.dispose();
-      ringGeometry.dispose();
+      for (const x of [dotMaterial, ringMaterial, dotGeometry, ringGeometry]) x.dispose();
       group.removeFromParent();
     },
   };
