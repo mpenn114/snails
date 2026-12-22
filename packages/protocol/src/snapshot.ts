@@ -92,6 +92,8 @@ export const Snapshot = z.object({
   nextWind: z.tuple([int, int]).optional(),
   /** `[activeTeamId, activeSnailId, phaseIndex, timeRemainingMs, turnNumber]`. */
   turn: z.tuple([z.string().nullable(), z.string().nullable(), int.nonnegative(), int, int]),
+  /** Id of the snail due to act after this turn (absent = unknown). */
+  next: z.string().optional(),
   snails: z.array(WireSnail),
   projectiles: z.array(WireProjectile),
   /** Active snail statuses (absent from older servers = none). */
@@ -208,6 +210,8 @@ export interface DecodedSnapshot {
     timeRemaining: number;
     turnNumber: number;
   };
+  /** Snail due to act after this turn. */
+  nextSnailId?: string;
   snails: SnailState[];
   projectiles: ProjectileState[];
   statuses: StatusState[];
@@ -246,6 +250,7 @@ export function encodeSnapshot(s: DecodedSnapshot): Snapshot {
       q(s.turn.timeRemaining),
       s.turn.turnNumber,
     ],
+    ...(s.nextSnailId === undefined ? {} : { next: s.nextSnailId }),
     snails: s.snails.map((n) => [
       n.id,
       q(n.position.x),
@@ -377,6 +382,7 @@ export function decodeSnapshot(m: Snapshot): DecodedSnapshot {
     tick: m.tick,
     wind: { strength: dq(m.wind[0]), direction: dq(m.wind[1]) },
     ...decodeNextWind(m),
+    ...(m.next === undefined ? {} : { nextSnailId: m.next }),
     turn: {
       activeTeamId: team,
       activeSnailId: snail,

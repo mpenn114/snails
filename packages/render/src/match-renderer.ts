@@ -3,6 +3,7 @@ import { SdfGrid } from '@snails/core';
 import type { GameSnapshot, SimEvent, TerrainStyle } from '@snails/core';
 import { createCinema, type Cinema, type CinemaOptions } from './camera/cinema.js';
 import type { CameraMode, CameraRig, CameraRigOptions } from './camera/camera-rig.js';
+import { collectOccluders } from './camera/occluders.js';
 import { createMatchRig, wantsStillCamera } from './camera/rig-setup.js';
 import type { Point3 } from './camera/camera-pose.js';
 import type { ExplosionEffects } from './effects/explosion-effects.js';
@@ -221,7 +222,8 @@ export class MatchRenderer {
       (l) => l.group,
     );
     view.roots.effects.add(...effects, objects.group, hill.group, wind.object);
-    const rig = createMatchRig(view.camera, grid, this.deps.rigOptions);
+    const occluders = () => collectOccluders(view.roots.entities);
+    const rig = createMatchRig(view.camera, grid, { occluders, ...this.deps.rigOptions });
     const cinema = createCinema(
       { view, rig, grid, terrain, material, live: this.buffer },
       [explosions, snails, objects],

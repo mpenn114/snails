@@ -49,9 +49,9 @@ export function nearestEnemy(s: GameSnapshot, teamId: string, at: Point3): Point
 }
 
 /** Close three-quarter view of a snail's face (`turn` radians off dead ahead). */
-export function facePose(s: Snail, distance = 4.4, turn = 0.5, pitch = 0.14): CameraPose {
+export function facePose(s: Snail, distance = 3.4, turn = 0.5, pitch = 0.08): CameraPose {
   return {
-    target: headOf(s.position, 0.75),
+    target: headOf(s.position, 0.7),
     yaw: -s.facing + turn,
     pitch,
     distance,
@@ -65,7 +65,7 @@ export function shoulderPose(s: Snail, offset: number): CameraPose {
     y: s.position.y + 1.3,
     z: s.position.z - Math.sin(s.facing) * 2.2,
   };
-  return { target: ahead, yaw: yawBehindFacing(s.facing) + offset, pitch: 0.3, distance: 8.5 };
+  return { target: ahead, yaw: yawBehindFacing(s.facing) + offset, pitch: 0.27, distance: 6.5 };
 }
 
 /** The higher overview that a turn intro swoops down from. */
@@ -197,8 +197,8 @@ export function victoryPose(
     yaw: -hero.facing + 0.35 + swing,
     pitch: 0.1,
     lens: ctx.lens,
-    minDistance: 4,
-    maxDistance: 13,
+    minDistance: 3.4,
+    maxDistance: 11,
     margin: 0.55,
   });
   // Looking above the group drops the snails into the lower third, clear of the title.

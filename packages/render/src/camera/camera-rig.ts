@@ -24,6 +24,7 @@ import {
 import { clamp, dampStep, unwrapAngle, type DampState } from './damping.js';
 import { FollowTracker, type FollowFocus } from './follow-tracker.js';
 import type { Director } from './director.js';
+import { ViewSolver, type Occluder } from './viewpoint.js';
 
 /** Camera behaviour. */
 export type CameraMode = 'follow' | 'free' | 'cinematic' | 'eye';
@@ -86,6 +87,8 @@ export interface CameraRigOptions {
   shakeScale?: number;
   /** When given, follow mode shows the director's shots instead of a fixed follow view. */
   director?: Director;
+  /** Scenery the director's shots should look around; asked once per new shot. */
+  occluders?: () => readonly Occluder[];
 }
 
 const DEFAULT_LIMITS: PoseLimits = {
@@ -100,6 +103,11 @@ const PLACEMENT_LIMITS: Partial<PoseLimits> = { minPitch: -0.5, minDistance: 0.4
 
 type Axis = 'tx' | 'ty' | 'tz' | 'yaw' | 'pitch' | 'dist';
 const AXES: readonly Axis[] = ['tx', 'ty', 'tz', 'yaw', 'pitch', 'dist'];
+
+/** A framed centre can fall inside a hill; lifts it out or the camera collapses onto it. */
+function liftOutOfRock(target: Point3, sdf: SdfSampler): void {
+  for (let i = 0; i < 24 && sdf(target.x, target.y, target.z) < 0.7; i++) target.y += 0.5;
+}
 
 /**
  * Drives a PerspectiveCamera through follow, free and cinematic modes with critically-damped
@@ -129,6 +137,9 @@ export class CameraRig {
   private directed: number | null = null;
   private punchDeg = 0;
   private readonly baseFov: number;
+  private readonly solver = new ViewSolver();
+  private scenery: readonly Occluder[] = [];
+  private shotKind = '';
   /** Blast shake; feed it with `addBlast`. Applied on top of the smoothed pose each frame. */
   readonly shake: CameraShake;
   private readonly shakeOut: ShakeOffset = { x: 0, y: 0, z: 0, roll: 0 };
@@ -292,32 +303,27 @@ export class CameraRig {
 
   private directedPose(dt: number, snapshot: GameSnapshot | null): CameraPose | null {
     const sdf = this.opts.sdf;
-    const frame = this.opts.director?.update(dt, snapshot, {
-      lens: { fov: this.baseFov, aspect: this.camera.aspect },
-      currentYaw: this.springs.yaw.value,
-      sdf,
-    });
+    const lens = { fov: this.baseFov, aspect: this.camera.aspect };
+    const currentYaw = this.springs.yaw.value;
+    const frame = this.opts.director?.update(dt, snapshot, { lens, currentYaw, sdf });
     if (!frame) return null;
     this.directed = frame.smooth;
     if (frame.cut) this.needsSnap = true;
     if (!sdf) return frame.pose;
+    liftOutOfRock(frame.pose.target, sdf);
+    let pose = frame.pose;
+    if (frame.turn > 0) {
+      if (frame.kind !== this.shotKind) this.scenery = this.opts.occluders?.() ?? [];
+      const query = { subjects: frame.subjects, sdf, occluders: this.scenery, lens };
+      pose = this.solver.solve(frame.kind, pose, query, frame.turn, dt).pose;
+    }
+    this.shotKind = frame.kind;
     // Never tip steeply over to dodge rock: looking straight down at the grass is worse.
-    // A framed centre can fall inside a hill; lift it out or the camera collapses onto it.
-    for (
-      let i = 0;
-      i < 24 && sdf(frame.pose.target.x, frame.pose.target.y, frame.pose.target.z) < 0.7;
-      i++
-    )
-      frame.pose.target.y += 0.5;
     const occlusion = this.opts.occlusion;
-    let r = resolveOcclusion(frame.pose, sdf, { ...occlusion, maxPitch: 0.85 });
+    let r = resolveOcclusion(pose, sdf, { ...occlusion, maxPitch: 0.85 });
     // In a pit the gentle angles end up in the wall: a steeper view beats a face full of soil.
-    if (r.pose.distance < frame.pose.distance * 0.6) {
-      const steep = resolveOcclusion(frame.pose, sdf, {
-        ...occlusion,
-        maxPitch: 1.2,
-        maxRaise: 1.2,
-      });
+    if (r.pose.distance < pose.distance * 0.6) {
+      const steep = resolveOcclusion(pose, sdf, { ...occlusion, maxPitch: 1.2, maxRaise: 1.2 });
       if (steep.pose.distance > r.pose.distance) r = steep;
     }
     this.enclosedFlag = r.enclosed;
