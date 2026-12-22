@@ -22,11 +22,12 @@
     "sim:ai": "pnpm build:packages && pnpm sim:ai:run",
     "sim:ai:run": "node packages/ai/dist/sim-ai/cli.js",
     "sim:balance": "pnpm build:packages && node packages/ai/dist/balance/cli.js",
-    "e2e": "node e2e/smoke.mjs && node e2e/demo.mjs && node e2e/solo.mjs",
+    "e2e": "node e2e/smoke.mjs && node e2e/demo.mjs && node e2e/solo.mjs && node e2e/trials.mjs",
     "shots": "node e2e/shots.mjs",
     "perf": "node e2e/perf.mjs",
     "e2e:reconnect": "node e2e/reconnect.mjs",
-    "e2e:solo": "node e2e/solo.mjs"
+    "e2e:solo": "node e2e/solo.mjs",
+    "e2e:trials": "node e2e/trials.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.15.0",

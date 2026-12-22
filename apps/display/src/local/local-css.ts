@@ -62,6 +62,11 @@ export const LOCAL_CSS = `
 .lh-w svg{width:2.9vw;height:2.9vw;flex:none}
 .lh-keys{font-size:.95vw;font-weight:800;display:flex;gap:1.1vw;padding:.3vh 1vw;border-radius:999px;background:rgba(16,9,30,.75);white-space:nowrap}
 .lh-keys kbd{font-family:inherit;background:var(--snl-paper);color:var(--snl-ink);border-radius:.4vw;padding:0 .4vw;margin-right:.35vw}
+.lh-tip{position:absolute;left:50%;top:21vh;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.5vh;padding:1.2vh 1.8vw;border-radius:1.4vw;background:rgba(28,18,48,.93);border:.2vw solid #ffd166;box-shadow:0 .6vw 1.6vw rgba(0,0,0,.4);white-space:nowrap;animation:lh-tip .4s cubic-bezier(.2,1.5,.4,1)}
+.lh-tip b{font-size:1.6vw;color:#ffd166;font-weight:900}.lh-tip span{font-size:1.15vw;font-weight:800}
+.lh-tip kbd{font-family:inherit;background:var(--snl-paper);color:var(--snl-ink);border-radius:.4vw;padding:0 .4vw;margin:0 .15vw}
+@keyframes lh-tip{from{opacity:0;translate:0 -1.5vh}}
+@media (prefers-reduced-motion:reduce){.lh-tip{animation:none}}
 .lh-pass{position:absolute;left:50%;top:30%;transform:translateX(-50%);padding:2vh 3vw;border-radius:2vw;text-align:center;background:rgba(28,18,48,.94);border:.3vw solid var(--tc,#888);font-size:3vw;font-weight:900;animation:s-in .4s}
 .lh-pass small{display:block;font-size:1.3vw;opacity:.8}
 .lh-modal{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:auto;background:rgba(16,9,30,.45)}
@@ -75,6 +80,9 @@ export const LOCAL_CSS = `
 .lh-box .lh-tech{font-size:1vw;padding:.7vh .7vw;display:flex;flex-direction:column;gap:.1vh;width:100%;margin-top:.7vh;text-align:left;background:rgba(var(--snl-paper-rgb),.12)}
 .lh-tech small{opacity:.75;font-weight:700}
 .lh-tech.researched{background:#2f6b45;opacity:.85}.lh-tech.active,.lh-tech.queued{border-color:#ffd166}.lh-tech.locked{opacity:.45}
+/* The control bar owns the bottom of the screen: team cards move to a column on the left. */
+body.local-play .bc .board{left:1.2vw;right:auto;top:14vh;bottom:auto;flex-direction:column;align-items:flex-start;gap:.5vw;zoom:.68}
+body.local-play .bc .callout,body.local-play .bc .say{bottom:27vh}
 @media (prefers-reduced-motion:reduce){.s-card,.lh-pass,.lh-box{animation:none}.lh-w.on{transform:none}}
 `;
 
