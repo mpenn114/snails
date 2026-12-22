@@ -24,7 +24,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   {
     id: 'weapon',
     title: 'Weapons and techs',
-    body: 'Tap Arms to pick a weapon. Tap the (i) on any weapon or tech to see what it does.',
+    body: 'Tap the weapon button to open your arsenal. Tap the flask to research new tech.',
   },
   { id: 'fire', title: 'Fire', body: 'Fire ends your turn. Take cover before the timer runs out.' },
 ];

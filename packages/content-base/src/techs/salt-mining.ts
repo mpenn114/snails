@@ -9,6 +9,9 @@ export const saltMining = {
   cost: 20,
   researchTurns: 1,
   prerequisites: [],
-  description: 'Unlocks the Salt Shaker (3 stock).',
-  effects: [{ type: 'unlockWeapon', weaponId: 'base:salt-shaker', stock: 3 }],
+  description: 'Unlocks the Salt Shaker (3 stock). Unlocks Salt Lamp.',
+  effects: [
+    { type: 'unlockWeapon', weaponId: 'base:salt-lamp' },
+    { type: 'unlockWeapon', weaponId: 'base:salt-shaker', stock: 3 },
+  ],
 } satisfies TechnologyDefinition;

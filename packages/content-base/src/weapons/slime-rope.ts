@@ -11,6 +11,7 @@ export const slimeRope = {
   id: 'base:slime-rope',
   name: 'Slime Rope',
   category: 'utility',
+  description: 'Sling a strand and reel yourself somewhere better.',
   launch: { minSpeed: 40, maxSpeed: 40, gravityScale: 0, windScale: 0, projectileRadius: 0.15 },
   fuseSeconds: 0.3,
   effects: [{ type: 'reel', seconds: 0.7, standoff: 0.9 }],

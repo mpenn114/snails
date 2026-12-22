@@ -3,11 +3,12 @@ import {
   type Crate,
   type GameSnapshot,
   type HillState,
+  type MapObject,
   type ScheduledEffect,
   type Snail,
   type Team,
 } from '@snails/core';
-import type { CrateState, DecodedSnapshot, ScheduledState } from '@snails/protocol';
+import type { CrateState, DecodedSnapshot, ObjectState, ScheduledState } from '@snails/protocol';
 
 /** Roster entry of one team, as announced by the server's `matchStarted` message. */
 export interface WireTeamInfo {
@@ -90,6 +91,7 @@ export class WireSnapshotMapper {
       nextScheduledId: 0,
       crates: s.crates.map(crateFromWire),
       nextCrateId: 0,
+      objects: (s.objects ?? []).map(objectFromWire),
       match: { status: 'playing', winnerTeamId: null },
       ...(s.hill ? { hill: this.hill(s.hill) } : {}),
     };
@@ -150,6 +152,19 @@ function scheduledFromWire(e: ScheduledState): ScheduledEffect {
     turnsLeft: e.turnsLeft,
     effects: [],
     telegraph: { radius: e.radius, style: e.style },
+  };
+}
+
+function objectFromWire(o: ObjectState): MapObject {
+  return {
+    id: o.id,
+    kind: o.kind,
+    position: o.position,
+    velocityY: 0,
+    ownerSnailId: '',
+    weaponId: '',
+    ...(o.lit ? { fuse: 0 } : {}),
+    ...(o.armed ? {} : { armIn: 1 }),
   };
 }
 

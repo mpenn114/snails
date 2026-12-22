@@ -27,7 +27,8 @@ export function wireAimButton(
   let used = seen(storage);
   const render = (): void => {
     const on = store.state.aimMode;
-    button.textContent = aimButtonLabel(on);
+    const label = button.querySelector?.('.ctl-btn-label') ?? button;
+    label.textContent = aimButtonLabel(on);
     button.classList.toggle('on', on);
     button.classList.toggle('hint', !used && !on);
     button.setAttribute('aria-pressed', String(on));

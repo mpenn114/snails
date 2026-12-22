@@ -49,9 +49,10 @@ const FRAG = /* glsl */ `
   float sp = sin(vSkinPos.x * 97.1 + vSkinPos.y * 41.3) * sin(vSkinPos.z * 83.7 - vSkinPos.y * 57.9)
     * sin(vSkinPos.x * 29.0 + vSkinPos.z * 31.0);
   float dots = saturate((sp - 0.4) / 0.4);
-  outgoingLight *= 1.0 - 0.4 * dots * smoothstep(0.1, 0.5, vSkinPos.y);
+  outgoingLight *= 1.0 - 0.16 * dots * smoothstep(0.1, 0.5, vSkinPos.y)
+    * (1.0 - smoothstep(-0.1, 0.2, vSkinPos.x));
   // Subsurface-style warmth where the skin turns away from the light.
-  outgoingLight += diffuseColor.rgb * vec3(0.35, 0.1, 0.0) * fres;
+  outgoingLight += diffuseColor.rgb * vec3(0.3, 0.12, 0.0) * fres;
   #endif
 }
 #include <opaque_fragment>`;

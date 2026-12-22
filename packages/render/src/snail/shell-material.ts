@@ -78,21 +78,26 @@ const FRAGMENT_COLOR = /* glsl */ `
   diffuseColor.rgb *= 1.0 - 0.38 * sutureW(vAround) * smoothstep(0.02, 0.1, vSpiral);
   float lip = smoothstep(${LIP_START.toFixed(3)}, ${(LIP_START + 0.012).toFixed(3)}, vSpiral);
   diffuseColor.rgb = mix(diffuseColor.rgb, uLipColor, lip);
-  diffuseColor.rgb *= 1.0 - 0.65 * smoothstep(0.997, 1.0, vSpiral);
+  // The aperture is filled with the snail's own warm skin, not a dark grey hole.
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.36, 0.05), smoothstep(0.988, 0.998, vSpiral));
   ${TIER_COLOR}
   ${CRACK_COLOR}
 }
 `;
 
-/** Gentle satin highlight from the first directional light (soft, toon-stepped). */
+/** Lacquered clearcoat: a soft sheen, a tight hot spot and a bright fresnel edge. */
 const SATIN = /* glsl */ `
-#if NUM_DIR_LIGHTS > 0
 {
-  vec3 satinH = normalize(directionalLights[0].direction + normalize(vViewPosition));
-  float satin = smoothstep(0.82, 0.9, dot(normalize(normal), satinH));
-  totalEmissiveRadiance += vec3(0.1) * satin;
-}
+  vec3 satinN = normalize(normal);
+  vec3 satinV = normalize(vViewPosition);
+  float rimK = pow(1.0 - saturate(dot(satinN, satinV)), 3.0);
+  totalEmissiveRadiance += vec3(0.16, 0.19, 0.24) * rimK;
+#if NUM_DIR_LIGHTS > 0
+  float nh = dot(satinN, normalize(directionalLights[0].direction + satinV));
+  totalEmissiveRadiance += vec3(0.1) * smoothstep(0.82, 0.9, nh)
+    + vec3(0.45) * smoothstep(0.955, 0.975, nh);
 #endif
+}
 `;
 
 /** Exposed-flesh emissive tint under the broken section at critical damage. */

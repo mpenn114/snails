@@ -1,0 +1,100 @@
+import {
+  audioContextFactory,
+  createSynth,
+  loadAudioSettings,
+  muteFromQuery,
+  saveAudioSettings,
+} from '@snails/render';
+import type { AudioWindow, MatchRenderer, QualityTier, Synth } from '@snails/render';
+import { mountPause, type PauseControls } from './pause';
+import { loadPrefs, MENU_TIERS, safeStorage, savePrefs, type MenuTier } from './preferences';
+
+/** The shared synth, honouring stored settings and `?mute=1`. Unlocks on the first gesture. */
+export function createDisplaySynth(search: string): Synth {
+  const settings = loadAudioSettings(safeStorage());
+  const synth = createSynth({
+    createContext: audioContextFactory(window as unknown as AudioWindow),
+    muted: settings.muted || muteFromQuery(search),
+    volume: settings.volume,
+  });
+  for (const g of ['pointerdown', 'keydown', 'click'] as const) {
+    window.addEventListener(g, () => synth.unlock(), { once: false, capture: true });
+  }
+  synth.unlock();
+  return synth;
+}
+
+/** Everything the host shortcuts and menu act on. */
+export interface HostDeps {
+  root: HTMLElement;
+  synth: Synth;
+  renderer: MatchRenderer;
+  tier: QualityTier;
+  reducedMotion: boolean;
+  /** Skip the victory / awards screen. */
+  skip: () => void;
+}
+
+/** Applies the reduced-motion choice to the page and the live camera. */
+export function applyReducedMotion(renderer: MatchRenderer, reduced: boolean): void {
+  document.body.classList.toggle('reduced-motion', reduced);
+  renderer.cameraRig?.shake.setScale(reduced ? 0 : 1);
+}
+
+function controlsFor(deps: HostDeps): PauseControls {
+  const { synth, renderer } = deps;
+  let tier: MenuTier = MENU_TIERS.find((t) => t === deps.tier) ?? 'low';
+  let reduced = deps.reducedMotion;
+  const saveSound = (): void =>
+    saveAudioSettings(safeStorage(), { muted: synth.isMuted(), volume: synth.getVolume() });
+  return {
+    volume: () => synth.getVolume(),
+    setVolume: (v) => {
+      synth.setVolume(Math.min(1, Math.max(0, v)));
+      saveSound();
+    },
+    muted: () => synth.isMuted(),
+    setMuted: (m) => {
+      synth.setMuted(m);
+      saveSound();
+    },
+    tier: () => tier,
+    setTier: (t) => {
+      tier = t;
+      renderer.setTier(t);
+      savePrefs({ ...loadPrefs(), tier: t });
+    },
+    reducedMotion: () => reduced,
+    setReducedMotion: (r) => {
+      reduced = r;
+      applyReducedMotion(renderer, r);
+      savePrefs({ ...loadPrefs(), reducedMotion: r });
+    },
+    toggleFullscreen: () => {
+      const done = document.fullscreenElement
+        ? document.exitFullscreen()
+        : document.documentElement.requestFullscreen();
+      void done.catch(() => undefined);
+    },
+  };
+}
+
+/** Host keys: Esc menu, M mute, [ ] volume, F fullscreen, Space/Enter skip the awards. */
+export function mountHostControls(deps: HostDeps): { openMenu: () => void } {
+  const controls = controlsFor(deps);
+  const menu = mountPause(deps.root, controls);
+  applyReducedMotion(deps.renderer, deps.reducedMotion);
+  window.addEventListener('keydown', (e) => {
+    const key = e.key.toLowerCase();
+    if (key === 'escape') menu.toggle();
+    else if (key === 'm') controls.setMuted(!controls.muted());
+    else if (key === ']' || key === '[')
+      controls.setVolume(controls.volume() + (key === ']' ? 0.1 : -0.1));
+    else if (key === 'f') controls.toggleFullscreen();
+    else if (key === ' ' || key === 'enter') {
+      if (!(e.target instanceof HTMLButtonElement)) deps.skip();
+    } else return;
+    menu.refresh();
+  });
+  return { openMenu: () => menu.toggle(true) };
+}

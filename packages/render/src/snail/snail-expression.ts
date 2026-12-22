@@ -5,7 +5,7 @@
 import type { SimEvent } from '@snails/core';
 
 /** What a snail reacts to. */
-export type ExpressionKind = 'hit' | 'fire' | 'scare' | 'cheer' | 'sad';
+export type ExpressionKind = 'hit' | 'fire' | 'scare' | 'cheer' | 'sad' | 'dizzy';
 
 /** The face pose handed to the mesh each frame. */
 export interface ExpressionPose {
@@ -21,6 +21,12 @@ export interface ExpressionPose {
   pupil: number;
   /** Pupil offset in eye space (x forward, y up), as a fraction of the eyeball radius. */
   look: [number, number];
+  /** Happy lower-lid squint (smiling eyes), 0..1. */
+  happy: number;
+  /** Dizzy amount, 0..1 (rolling eyes and circling stars). */
+  dizzy: number;
+  /** Recoil kick of the head, 0..1. */
+  kick: number;
 }
 
 /** Rest face. */
@@ -31,6 +37,9 @@ export const REST_FACE: Readonly<ExpressionPose> = {
   stretch: 0,
   pupil: 1,
   look: [0, 0],
+  happy: 0,
+  dizzy: 0,
+  kick: 0,
 };
 
 /** Seconds each reaction lasts. */
@@ -40,6 +49,7 @@ export const EXPRESSION_DURATION: Readonly<Record<ExpressionKind, number>> = {
   scare: 1.2,
   cheer: 2.6,
   sad: 3,
+  dizzy: 2.4,
 };
 
 /** Blink length in seconds. */
@@ -82,6 +92,7 @@ export function reactionPose(kind: ExpressionKind, t: number, strength = 1): Exp
       const e = envelope(t, 0.05, 0.35, EXPRESSION_DURATION.fire) * s;
       face.stretch = e;
       face.pupil = 1 - 0.35 * e;
+      face.kick = envelope(t, 0.03, 0.08, 0.45) * s;
       return face;
     }
     case 'scare': {
@@ -93,16 +104,22 @@ export function reactionPose(kind: ExpressionKind, t: number, strength = 1): Exp
     }
     case 'cheer': {
       const e = envelope(t, 0.15, 1.8, EXPRESSION_DURATION.cheer) * s;
-      face.lid = [0.35 * e, 0.35 * e];
+      face.happy = e;
       face.stretch = 0.6 * e * (0.5 + 0.5 * Math.sin(t * 9));
       face.look = [0, 0.3 * e];
       return face;
     }
     case 'sad': {
       const e = envelope(t, 0.4, 2.2, EXPRESSION_DURATION.sad) * s;
-      face.droop = 0.7 * e;
+      face.droop = 0.5 * e;
       face.lid = [0.35 * e, 0.35 * e];
       face.look = [0, -0.35 * e];
+      return face;
+    }
+    case 'dizzy': {
+      const e = envelope(t, 0.2, 1.8, EXPRESSION_DURATION.dizzy) * s;
+      face.dizzy = e;
+      face.lid = [0.2 * e, 0.35 * e];
       return face;
     }
   }
@@ -117,6 +134,9 @@ export function mergeFaces(a: ExpressionPose, b: ExpressionPose): ExpressionPose
     stretch: Math.max(a.stretch, b.stretch),
     pupil: Math.min(a.pupil, b.pupil),
     look: Math.abs(a.look[1]) >= Math.abs(b.look[1]) ? a.look : b.look,
+    happy: Math.max(a.happy, b.happy),
+    dizzy: Math.max(a.dizzy, b.dizzy),
+    kick: Math.max(a.kick, b.kick),
   };
 }
 
@@ -196,6 +216,18 @@ export class SnailExpression {
       same.t = 0;
       same.strength = Math.max(strength, same.strength * 0.5);
     } else this.active.push({ kind, t: 0, strength });
+  }
+
+  /** Strength 0..1 of a running reaction kind (0 when it is not running). */
+  strengthOf(kind: ExpressionKind): number {
+    const a = this.active.find((x) => x.kind === kind);
+    return a
+      ? Math.min(
+          1,
+          envelope(a.t, 0.05, EXPRESSION_DURATION[kind] * 0.7, EXPRESSION_DURATION[kind]) *
+            a.strength,
+        )
+      : 0;
   }
 
   /** True while any reaction is running. */

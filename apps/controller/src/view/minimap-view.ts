@@ -48,7 +48,7 @@ export class MinimapView {
     this.canvas = doc.createElement('canvas');
     this.canvas.width = SIZE;
     this.canvas.height = SIZE;
-    this.canvas.style.cssText = `width:${SIZE}px;height:${SIZE}px;pointer-events:auto;touch-action:none;background:rgba(var(--snl-ink-rgb),0.6);border-radius:var(--snl-radius)`;
+    this.canvas.style.cssText = `width:${SIZE}px;height:${SIZE}px;pointer-events:auto;touch-action:none;background:rgba(var(--snl-ink-rgb),0.7);border-radius:20px;border:2.5px solid rgba(var(--snl-paper-rgb),.4);box-sizing:border-box;box-shadow:0 4px 12px rgba(0,0,0,.3)`;
     this.ctx = this.canvas.getContext('2d');
     this.terrain = doc.createElement('canvas');
     this.terrain.width = SAMPLES;

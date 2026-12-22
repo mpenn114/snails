@@ -94,17 +94,17 @@ describe('shell geometry', () => {
     const g = buildShellGeometry(shellParamsFromSeed(5));
     const pos = g.getAttribute('position');
     const nor = g.getAttribute('normal');
-    const base = 30 * 13;
+    const base = 30 * 19;
     let c = [0, 0, 0];
-    for (let j = 0; j < 12; j++) {
+    for (let j = 0; j < 18; j++) {
       c = [
-        (c[0] as number) + pos.getX(base + j) / 12,
-        (c[1] as number) + pos.getY(base + j) / 12,
-        (c[2] as number) + pos.getZ(base + j) / 12,
+        (c[0] as number) + pos.getX(base + j) / 18,
+        (c[1] as number) + pos.getY(base + j) / 18,
+        (c[2] as number) + pos.getZ(base + j) / 18,
       ];
     }
     let dot = 0;
-    for (let j = 0; j < 12; j++) {
+    for (let j = 0; j < 18; j++) {
       dot +=
         (pos.getX(base + j) - (c[0] as number)) * nor.getX(base + j) +
         (pos.getY(base + j) - (c[1] as number)) * nor.getY(base + j) +
@@ -135,10 +135,10 @@ describe('shell geometry', () => {
   it('has smooth seam normals (duplicate seam vertices share a normal)', () => {
     const g = buildShellGeometry(shellParamsFromSeed(9));
     const nor = g.getAttribute('normal');
-    const cols = 13;
+    const cols = 19;
     for (const k of [5, 20, 40]) {
       const a = k * cols;
-      const b = a + 12;
+      const b = a + 18;
       expect(nor.getX(a)).toBeCloseTo(nor.getX(b), 5);
       expect(nor.getY(a)).toBeCloseTo(nor.getY(b), 5);
     }

@@ -25,7 +25,10 @@ describe('effect handler table', () => {
     expect(Object.keys(effectHandlers).sort()).toEqual([
       'carve',
       'damage',
+      'fill',
+      'mine',
       'move',
+      'pull',
       'reel',
       'schedule',
       'spawn',

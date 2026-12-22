@@ -9,8 +9,9 @@ export const eggHunt: TechnologyDefinition = {
   cost: 35,
   researchTurns: 2,
   prerequisites: ['weather-vane'],
-  description: '+5 Calcium per turn; crate locations revealed in fog.',
+  description: '+5 Calcium per turn; crate locations revealed in fog. Unlocks Egg Timer.',
   effects: [
+    { type: 'unlockWeapon', weaponId: 'base:egg-timer' },
     {
       type: 'modifyStat',
       stat: 'calciumPerTurn',

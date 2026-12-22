@@ -172,9 +172,10 @@ describe('SnailLayer', () => {
     ]);
     const a = layer.get('a')!;
     const b = layer.get('b')!;
-    // Exactly one bar (halo, frame, track, fill, pip outline, pip) and one name tag per snail.
+    // Exactly one bar (halo, frame, track, drain chunk, fill, number, pip outline, pip, plus the
+    // active arrow) and one name tag per snail.
     for (let i = 0; i < 3; i++) layer.sync([view('a', { position: { x: 0, y: 0, z: 0 } })]);
-    expect(a.barGroup.children).toHaveLength(6);
+    expect(a.barGroup.children).toHaveLength(9);
     expect(a.group.children.filter((o) => o === a.nameTag)).toHaveLength(1);
     layer.sync([
       view('a', { position: { x: 0, y: 0, z: 0 } }),
@@ -288,6 +289,6 @@ describe('label scaling', () => {
     mesh.traverse((o) => {
       if (o instanceof THREE.Mesh || o instanceof THREE.Sprite) cast.push(o.castShadow);
     });
-    expect(cast.filter(Boolean)).toHaveLength(on ? 6 : 0);
+    expect(cast.filter(Boolean)).toHaveLength(on ? 5 : 0); // body, shell, two stalks, hat
   });
 });

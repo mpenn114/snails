@@ -8,6 +8,7 @@ import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { holdFire } from './lib.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
@@ -132,8 +133,11 @@ try {
     await page.fill('#name', name);
     await page.fill('#room', code);
     await page.click('form.join button[type=submit]');
-    await page.waitForSelector('.lobby .teams');
-    await page.click(`.lobby .teams button[data-v="${team}"]`);
+    // Teams are auto-assigned on join (the `.teams` row is hot-seat only): check the slot chip.
+    await page.waitForFunction(
+      (t) => document.querySelector('.lobby .slot')?.textContent === t,
+      team,
+    );
     await page.click(`.lobby .colours button.pick:not([disabled]) >> nth=${i}`);
     await page.click('.lobby button.ready');
     phones.push({ page, frames, name, sent: sentMsgs });
@@ -201,7 +205,7 @@ try {
   const lastAim = () => active.sent.filter((m) => m.type === 'aim').at(-1);
   await drag('.ctl-aim', 0, -25); // low power: a short lob that lands on terrain, never out of bounds
   step(`aim sent: ${JSON.stringify(lastAim())}`);
-  await pg.evaluate(() => document.querySelector('.ctl-fire').click());
+  await holdFire(pg, 600);
   step('moved, aimed, fired');
 
   const sawEvent = (type) =>

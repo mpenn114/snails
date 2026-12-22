@@ -33,7 +33,10 @@ Terrain is muted and earthy; shells and UI accents are the saturated things on s
 | Water shallow | `waterShallow` | `#48ddd0` |
 | Water deep | `waterDeep` | `#1563b4` |
 | Water foam | `waterFoam` | `#f6fffc` |
-| Snail body skin | `snailSkin` | `#f0c9a0` |
+| Snail body skin (honey) | `snailSkin` | `#ffc43d` |
+| Snail back | `snailBack` | `#f09a1a` |
+| Snail belly and skirt | `snailRim` | `#fff0bd` |
+| Snail rosy cheeks | `snailBlush` | `#ff5f6e` |
 | UI ink | `uiInk` | `#2b2438` |
 | UI paper | `uiPaper` | `#fff6e4` |
 | UI accent | `uiAccent` | `#ff8a3d` |
@@ -106,7 +109,7 @@ sun, ambient, fill and water colours. The mood is a pure cosmetic function of th
 - Shell is about 60% of snail height ([snail-visuals.md](snail-visuals.md) `SHELL_HEIGHT_FRACTION`).
 - Round every silhouette corner: bevel or radius of at least 8% of the object's smallest
   dimension. No sharp thin spikes except cosmetic weapon upgrades, and keep those chunky.
-- Triangle budgets (LOD0, per instance): snail 2800 (shell 1300 of that; raised from 2000/700 in M9-07 so the shell can be a smooth multi-whorl spiral with a rolled lip, body is about 1500), prop 200, projectile 120,
+- Triangle budgets (LOD0, per instance): snail 12000 (shell 2400 of that; the mascot body is a smooth meshed surface with glossy eyes; LOD1 stays under 3000 per snail), prop 200, projectile 120,
   particle sprite or mesh 40. Reuse via instancing for props and debris.
 - Scale reference: snail is about 0.5 m long; clover leaf about 0.35 m; mushroom 0.4 to 1.2 m;
   pebble 0.15 to 0.6 m; leaf 0.8 m. Garden objects are larger than life to read at TV distance.
@@ -125,9 +128,10 @@ crystals and glowing mushrooms in caverns, succulents and twigs in canyon). Hero
 to 2500 triangles (`TRIANGLE_BUDGETS.hero`), a tuft 60. Keep tall pieces away from spawns; they
 dither out when they would hide a snail. Spawn deterministic from the map seed; cosmetic RNG only.
 
-**Snails.** Body `snailSkin` with a warm lighter belly; big round eyes on stalks with white
-sclera and `uiInk` pupils; tiny blush. Shell in the team colour with a lighter spiral ridge. Idle
-bob and blink, squash and stretch on move and fire. Damage cracks stay cartoon (zig-zag lines),
+**Snails.** The mascot: a plump honey-yellow body with a cream belly, wavy foot skirt, rosy
+cheeks, big round head with a charming mouth, curved eye stalks with large glossy eyes (iris,
+pupil, two highlights, eyelids), small feelers and a cosmetic hat. A big lacquered spiral shell in
+the team colour. Idle breathing, blinking and fidgets; squash and stretch on move and fire. Damage cracks stay cartoon (zig-zag lines),
 no gore; defeated snails pop out of the shell with a puff and a gravestone flower.
 
 **Water.** `waterShallow` near edges to `waterDeep` by depth, soft specular, 2 to 3 band toon

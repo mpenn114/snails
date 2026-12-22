@@ -6,15 +6,18 @@ state ([graphics.md](graphics.md)); everything here is derived from `SnailState`
 
 ## Anatomy
 
-- **Body (foot):** one smooth, continuously curved sweep (`snail/body-torso.ts`): a long, low
-  foot tapering to a neat tail behind the shell, a slim neck and a rounded head raised in front of
-  the shell. The cross-section has a flared, flatter sole rim in a lighter tone, so the body sits
-  on the ground. Colour is a warm khaki-taupe (never flesh) with a darker back, a light rim and
-  underside, and soft vertex mottling; the toon material keeps the sheen satin. Smooth normals,
-  16 sides by 21 rings at LOD 0 (8 by 10 at LOD 1).
-- **Face:** a small smile line and two short lower tentacles are merged into the body geometry.
-- **Head and eye stalks:** two slim, smooth stalks, each with an eye on top. Stalks carry most of the
-  expression (see animations). Small tentacles below.
+- **Body:** a signed distance shape (`snail/body-shape.ts`) meshed once per level of detail by
+  surface nets (`snail/surface-nets.ts`): big round head, plump neck, a foot tapering to a pointed
+  tail, scalloped skirt and two small lower feelers, with exact gradient normals. Vertex colours
+  give a honey back, cream belly and skirt, rosy cheeks and a few freckles. A per-snail material
+  (`snail/body-material.ts`) deforms it in the vertex shader: the head turns, tucks and tilts
+  (the head group with stalks, mouth and hat follows), and a wave rolls along the skirt.
+- **Face:** curved eye stalks with big white eyes; iris, pupil and two highlights are caps that
+  rotate to look (`snail/eyes.ts`); upper lids blink and squint, lower lids make happy eyes. Six
+  mouth shapes (smile, grin, open, frown, wavy, grit) are projected onto the head
+  (`snail/mouth.ts`).
+- **Hats:** 16 code-built hats (`snail/hats/`, `HAT_IDS`, `buildHat(id)`). A view may name one;
+  `SnailLayer.setHatOf` lets the lobby choose; otherwise it is a stable pick from the snail's seed.
 - **Shell:** a logarithmic spiral cone, 3 to 5 whorls, sitting on the back. The shell has a
   base material, a team pattern, an optional decal, attachments (spikes, plates) and a damage layer.
 - **Aperture:** the opening where the body emerges. Used as a pivot for the retreat animation.
@@ -102,20 +105,28 @@ Implementation:
 
 ## Animations
 
-| Animation | Description |
-|---|---|
-| Crawl | Procedural squash and stretch: foot compresses in waves while the shell bobs. Speed matches movement speed; wave direction is from tail to head. |
-| Idle | Breathing squash, eye stalks sway and look around, occasionally lick the eye. |
-| Aim | Body turns toward the aim yaw, one stalk tilts up following pitch, shell faces away. |
-| Fire | Quick recoil squash; stalk flinch; weapon prop (small leaf-sling, tube, etc.) animates. |
-| Jump | Anticipation squash, stretch in air, landing wobble. |
-| Retreat | Body and stalks pull into the shell over 0.35 s with a squelch; shell rotates to face the threat; aperture closes. Shell stays upright. |
-| Hit reaction | Flinch; stalks pulled back; brief shell shake that sheds fragments. |
-| Eye-stalk expressions | Neutral, focused (stalks forward and together), worried (droop), angry (angled inward), dizzy (spiral eyes), happy (high and apart), dead (X, then gone). |
-| Victory dance | Winning snails rise on their tails, wiggle the shell, stalks cross; confetti of petals. Team shell glows. |
+All cosmetic, driven by snapshots and events (`snail/performer.ts`, `snail/mood.ts`).
 
-Expressions are driven by state: low health, recently damaged, wind, targeted by a missile
-and so on. They are data-bound, not scripted per event.
+| Animation | Trigger |
+|---|---|
+| Breathing, blinking, sway | Always. |
+| Fidgets (look around, yawn, grin, shake, hop, think) | Standing idle (off with reduced motion). |
+| Crawl with a peristaltic skirt wave | Position deltas. |
+| Jump stretch and landing squash | `grounded`, `snailLanded`. |
+| Aim lean and eyes following the elevation | `aiming`, `aimAngle`. |
+| Effort face (gritted teeth, tremble) | Aim power changing. |
+| Recoil | `projectileFired`. |
+| Watching projectiles, fear and tuck when one approaches | Snapshot projectiles. |
+| Hit squint; dizzy stars after a blow of 30+ | `snailDamaged`. |
+| Cheer and hop on hitting someone or winning | `snailDamaged` by this snail, `matchEnded`. |
+| Sulk after a miss | `turnEnded` with no damage dealt. |
+| Cowering into the shell | Health below 30%. |
+| Cross eyes, then only the shell | Death. |
+
+## Labels and marker
+
+The active snail has a spinning, pulsing team-coloured ground ring and a bouncing arrow over its
+name pill. Health bars show the number, and a pale chunk drains after a hit.
 
 ## Procedural shell generation
 
@@ -138,8 +149,8 @@ and the tube radius grows with it (`0.5 r + 0.55 a`). Consecutive whorls overlap
 intersection forms the **suture groove** without extra geometry; normals are smooth (the duplicated
 seam column is welded) and the material is not flat-shaded. The last 12% of the tube flares into a
 rounded **lip**, then the mouth rolls inward into a hollow interior (`aSpiral` 1). The coil axis
-leans 26 degrees so a face shows from the front camera. LOD0 is 46 rings x 12 (about 1100
-triangles), LOD1 20 x 6. `userData.decal` carries a flat seat on the last whorl (position + normal)
+leans 26 degrees so a face shows from the front camera. LOD0 is 60 rings x 18 (about 2200
+triangles), LOD1 22 x 8. `userData.decal` carries a flat seat on the last whorl (position + normal)
 which the emblem decal follows.
 
 **Patterns follow the spiral.** `lines` and `bands` run along the growth direction (functions of
