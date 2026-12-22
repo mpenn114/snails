@@ -4,8 +4,9 @@ Source of truth for how Snails looks ([ADR-0009](adr/0009-stylised-low-poly-art-
 values here are mirrored in `packages/render/src/style/palette.ts`; change both together. Colour
 hex values below are sRGB.
 
-**One line:** stylised low poly with soft toon lighting; a miniature garden seen at snail scale in
-warm late-afternoon sun with long soft shadows; cute and comic, never gross.
+**One line:** stylised low poly with soft toon lighting; a bright, saturated miniature garden
+diorama seen at snail scale; soft blue-violet shadows; cute and comic, never gross. The time of day
+varies by match (see Lighting).
 
 ## 1. Palette
 
@@ -13,13 +14,13 @@ Terrain is muted and earthy; shells and UI accents are the saturated things on s
 
 | Role | Name | Hex |
 | --- | --- | --- |
-| Sky | `skyTop` | `#7fb4e6` |
-| Sky | `skyMid` | `#9ccaf0` |
-| Sky | `skyHorizon` | `#ffe2b8` |
-| Haze (fog) | `haze` | `#f6d9b4` |
-| Sun light | `sunLight` | `#ffd9a0` |
-| Fill | `hemiSky` | `#bcd8f0` |
-| Fill | `hemiGround` | `#6b5a3c` |
+| Sky | `skyTop` | `#2a78dc` |
+| Sky | `skyMid` | `#6ab8f4` |
+| Sky | `skyHorizon` | `#fff0d2` |
+| Haze (fog) | `haze` | `#cfeafa` |
+| Sun light | `sunLight` | `#fff0d4` |
+| Fill | `hemiSky` | `#c6e0ff` |
+| Fill | `hemiGround` | `#9c8c78` |
 | Grass top | `grassTop` | `#86b04a` |
 | Grass edge (dark rim, undersides) | `grassEdge` | `#5c8a34` |
 | Soil | `soil` | `#946a48` |
@@ -28,9 +29,9 @@ Terrain is muted and earthy; shells and UI accents are the saturated things on s
 | Sand (terrain material) | `sand` | `#d8c27a` |
 | Rock | `rock` | `#9a968c` |
 | Scorch (craters, burn) | `scorch` | `#2e2622` |
-| Water shallow | `waterShallow` | `#62c7c9` |
-| Water deep | `waterDeep` | `#2a7f9e` |
-| Water foam | `waterFoam` | `#f4fbf6` |
+| Water shallow | `waterShallow` | `#48ddd0` |
+| Water deep | `waterDeep` | `#1563b4` |
+| Water foam | `waterFoam` | `#f6fffc` |
 | Snail body skin | `snailSkin` | `#f0c9a0` |
 | UI ink | `uiInk` | `#2b2438` |
 | UI paper | `uiPaper` | `#fff6e4` |
@@ -56,17 +57,28 @@ Pattern and decal channels in [snail-visuals.md](snail-visuals.md) remain the se
 
 ## 2. Lighting
 
-| Parameter | Value |
+The values in the palette and `LIGHTING` are the **noon** look.
+
+| Parameter | Value (noon) |
 | --- | --- |
-| Sun colour / intensity | `#ffd9a0` / 2.4 |
-| Sun elevation / azimuth | 32 degrees above horizon / 235 degrees (clockwise from +Z towards +X), so shadows fall long to the north-east |
-| Hemisphere sky / ground / intensity | `#bcd8f0` / `#6b5a3c` / 1.1 |
-| Tone mapping | AgX (`THREE.AgXToneMapping`), exposure 1.0 |
-| Fog (haze) colour | `#f6d9b4`, linear, start 0.22 and end 0.85 of camera far |
+| Sun colour / intensity | `#fff0d4` / 2.8 |
+| Sun elevation / azimuth | 44 degrees above horizon / 235 degrees (clockwise from +Z towards +X) |
+| Hemisphere sky / ground / intensity | `#c6e0ff` / `#9c8c78` / 1.8 |
+| Tone mapping | Khronos PBR Neutral (keeps saturated colours), exposure 1.0 |
+| Fog (haze) colour | the mood's horizon colour, linear, start 0.2 and end 0.85 of camera far |
 
 Shadow softness (PCF radius in texels, map size): High 3 / 2048, Medium 2 / 1024, Low 1 / 512,
-Mobile none (use a cheap blob shadow decal under each snail). Shadows are tinted by the hemisphere
-fill, never black: darkest lit band stays at 58% brightness.
+Mobile none (blob shadow decal under each snail). Shadows are tinted blue-violet, never black: the
+sun keeps 20% of its light in shadow and the hemisphere and fill lights are cool.
+
+### Time-of-day moods
+
+`environment/mood.ts` defines four art-directed looks: **morning** (peach horizon, pink clouds),
+**noon** (clear blue), **golden** (orange sun, lilac sky) and **dusk** (violet sky, stars,
+fireflies, brighter fill so play stays readable). Each sets sky, clouds, horizon silhouettes, haze,
+sun, ambient, fill and water colours. The mood is a pure cosmetic function of the match seed
+(derived from the start terrain, so every screen agrees; noon 38%, morning 32%, golden 20%, dusk
+10%). `?mood=` forces one in the screenshot harness.
 
 ## 3. Shading rules
 
@@ -81,9 +93,10 @@ fill, never black: darkest lit band stays at 58% brightness.
   with a soft noisy edge, dirt on slopes and below the cap, rock on steep walls and deep down.
   Terrain uses smooth normals with a softened toon ramp. Phones: one projected sample per
   layer, 512 px, no normal maps. Everything else stays untextured (procedural or flat colour).
-- Post (TV display only): High tier runs N8AO ambient occlusion, mild bloom, a slight warm grade
-  (1.04 / 1.0 / 0.93), a light vignette, AgX tone mapping and SMAA through the pmndrs
-  `postprocessing` composer; Medium runs AgX + SMAA; Low and phones render straight to the canvas.
+- Post (TV display only): High tier runs N8AO ambient occlusion (violet tinted), soft bloom, a
+  slight grade (more saturation, blue-violet shadows), a barely-there vignette, neutral tone
+  mapping and SMAA through the pmndrs `postprocessing` composer; Medium runs neutral tone mapping +
+  SMAA; Low and phones render straight to the canvas.
 - Outline: optional, High tier on the display only (inverted-hull or post pass), 2 px, `uiInk`
   at 70% opacity. Never on phones.
 - Rim light on shells (fresnel, `sunLight`, 25% strength) helps silhouettes at TV distance.

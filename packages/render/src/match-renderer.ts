@@ -7,6 +7,7 @@ import { TechUnlockBurst } from './effects/tech-unlock-burst.js';
 import { ResearchVisuals, type TeamResearchInput } from './research/research-visuals.js';
 import type { TechVisualLookup } from './research/shell-look.js';
 import { SplashEffects } from './effects/splash-effects.js';
+import { moodForSeed, moodSeedFromGrid, type MoodName } from './environment/mood.js';
 import { createWindParticles, type WindParticles } from './environment/wind-particles.js';
 import { ScheduledLayer } from './effects/scheduled-layer.js';
 import { AreaLayer } from './effects/area-layer.js';
@@ -39,6 +40,8 @@ export interface MatchInit {
   grid: SdfGrid;
   /** Water surface height in metres. */
   waterLevel: number;
+  /** Time-of-day look; by default derived from the start terrain (so from the match seed). */
+  mood?: MoodName;
 }
 
 /** Terrain world bounds and water level handed to the view factory. */
@@ -179,6 +182,7 @@ export class MatchRenderer {
     const ws = init.grid.worldSize();
     const bounds = { min: new THREE.Vector3(0, 0, 0), max: new THREE.Vector3(ws.x, ws.y, ws.z) };
     const view = this.deps.makeView({ bounds, waterLevel: init.waterLevel });
+    view.setMood(init.mood ?? moodForSeed(moodSeedFromGrid(init.grid)));
     if (this.tier) view.setTier(this.tier);
     if (this.size) view.resize(this.size.w, this.size.h);
     this.built = this.build(view, init.grid, init.waterLevel);

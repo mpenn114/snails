@@ -7,9 +7,9 @@ export type ColourPipelineTarget = Pick<
   'outputColorSpace' | 'toneMapping' | 'toneMappingExposure'
 >;
 
-/** Applies the shared colour pipeline: sRGB output, AgX tone mapping, exposure from LIGHTING. */
+/** Applies the shared colour pipeline: sRGB output, Khronos neutral tone mapping, exposure from LIGHTING. */
 export function configureRenderer(renderer: ColourPipelineTarget): void {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.AgXToneMapping;
+  renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = LIGHTING.exposure;
 }

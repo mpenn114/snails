@@ -5,13 +5,13 @@
 
 /** Named palette colours grouped by role. */
 export const PALETTE = {
-  skyTop: 0x7fb4e6,
-  skyMid: 0x9ccaf0,
-  skyHorizon: 0xffe2b8,
-  haze: 0xf6d9b4,
-  sunLight: 0xffd9a0,
-  hemiSky: 0xbcd8f0,
-  hemiGround: 0x6b5a3c,
+  skyTop: 0x2a78dc,
+  skyMid: 0x6ab8f4,
+  skyHorizon: 0xfff0d2,
+  haze: 0xcfeafa,
+  sunLight: 0xfff0d4,
+  hemiSky: 0xc6e0ff,
+  hemiGround: 0x9c8c78,
   grassTop: 0x86b04a,
   grassEdge: 0x5c8a34,
   soil: 0x946a48,
@@ -20,9 +20,9 @@ export const PALETTE = {
   sand: 0xd8c27a,
   rock: 0x9a968c,
   scorch: 0x2e2622,
-  waterShallow: 0x62c7c9,
-  waterDeep: 0x2a7f9e,
-  waterFoam: 0xf4fbf6,
+  waterShallow: 0x48ddd0,
+  waterDeep: 0x1563b4,
+  waterFoam: 0xf6fffc,
   snailSkin: 0xb3a98a,
   snailBack: 0x8c8a68,
   snailRim: 0xe2dac0,
@@ -73,19 +73,19 @@ export const TEAM_COLOR_NAMES: readonly string[] = [
 /** Sun and sky light parameters. Angles in degrees, intensities in three.js units. */
 export const LIGHTING = {
   sunColor: PALETTE.sunLight,
-  sunIntensity: 2.4,
+  sunIntensity: 2.8,
   /** Degrees above the horizon. */
-  sunElevationDeg: 32,
+  sunElevationDeg: 44,
   /** Degrees clockwise from +Z towards +X. */
   sunAzimuthDeg: 235,
   hemiSkyColor: PALETTE.hemiSky,
   hemiGroundColor: PALETTE.hemiGround,
-  hemiIntensity: 1.1,
+  hemiIntensity: 1.8,
   exposure: 1.0,
-  /** Tone mapper name; maps to THREE.AgXToneMapping. */
-  toneMapping: 'agx',
+  /** Tone mapper name; maps to THREE.NeutralToneMapping (keeps saturated colours). */
+  toneMapping: 'neutral',
   /** Fog start as a fraction of the camera far plane. */
-  fogStartFraction: 0.22,
+  fogStartFraction: 0.2,
   /** Fog end as a fraction of the camera far plane. */
   fogEndFraction: 0.85,
   fogColor: PALETTE.haze,
@@ -197,15 +197,15 @@ export function simulateCvd(hex: number, kind: CvdKind): number {
  */
 export const LOOK = {
   /** Scale on the sun intensity (higher contrast against the fill). */
-  sunScale: 1.18,
+  sunScale: 1.05,
   /** Scale on the hemisphere ambient. */
-  hemiScale: 0.72,
+  hemiScale: 0.85,
   /** Cool sky-blue tint of the fill/rim light. */
-  fillColor: 0x8fb6ff,
-  fillIntensity: 0.85,
+  fillColor: 0x9a9cff,
+  fillIntensity: 0.65,
   /** Wet-skin sheen colour (sky bounce) and strength per tier row. */
   skinSheenColor: 0xfff4dc,
   /** Contact shadow under each snail: colour, centre opacity. */
-  contactColor: 0x140e08,
-  contactOpacity: 0.7,
+  contactColor: 0x1e1644,
+  contactOpacity: 0.55,
 } as const;

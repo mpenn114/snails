@@ -1,4 +1,4 @@
-/** GLSL for the stylised water (toon foam bands, depth gradient, gentle waves). */
+/** GLSL for the stylised water (shore foam, depth gradient, sparkles, gentle waves). */
 
 /** Vertex shader: gentle layered sine waves (only compiled in with `WAVES`). */
 export const WATER_VERT = /* glsl */ `
@@ -21,10 +21,10 @@ void main() {
 }`;
 
 /**
- * Fragment shader. Depth (metres of water over the terrain, from the height texture) drives the
- * shallow-to-deep colour and the shoreline foam, so foam follows the terrain edge. Ripples are two
- * rotated, differently scaled and domain-warped layers so the pattern never visibly tiles; fresnel
- * blends in a sky tint. Needs OES_standard_derivatives on WebGL1 (three enables it). Defines: RIPPLES (one layer), TWO_LAYERS (second layer + glints).
+ * Fragment shader. The water map gives the depth (metres over the terrain) and the distance to
+ * the nearest shore: together they drive the turquoise-to-blue colour and the animated foam bands,
+ * so foam hugs the coast. Ripples are two scrolling samples of a tileable noise texture at
+ * unrelated scales. Defines: RIPPLES (one layer), TWO_LAYERS (second layer + sparkles).
  */
 export const WATER_FRAG = /* glsl */ `
 uniform float uTime;
@@ -38,146 +38,92 @@ uniform vec3 uSunDir; // towards the sun
 uniform vec3 uSunColor;
 uniform float uOpacity;
 uniform float uLevel;
-uniform sampler2D uHeights;
+uniform sampler2D uHeights; // r = terrain height, g = distance to shore
+uniform sampler2D uNoise;
 uniform vec2 uInvSize;
 uniform vec4 uHalf; // centre.xz, half-size.xz (metres)
 uniform float uHasMap;
 #include <fog_pars_fragment>
 varying vec3 vWorld;
 
-// Cheap smooth pseudo-noise in 0..1 (sums of sines at incommensurate angles, no texture).
-float wnoise(vec2 p, float t) {
-  float a = sin(p.x * 1.7 + t) * sin(p.y * 2.1 - t * 0.8);
-  float b = sin((p.x + p.y * 0.7) * 3.1 + t * 0.5) * sin((p.x * 0.6 - p.y) * 2.7 - t * 0.6);
-  return clamp(0.5 + 0.35 * a + 0.3 * b, 0.0, 1.0);
+float hash2(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
-
-#ifdef RIPPLES
-// Slope of one ripple layer: p is rotated by angle a and scaled by s.
-vec2 rippleSlope(vec2 p, float a, float s, float t) {
-  vec2 q = vec2(cos(a) * p.x - sin(a) * p.y, sin(a) * p.x + cos(a) * p.y) * s;
-  return vec2(
-    cos(q.x + t) + cos(q.x * 0.53 + q.y * 0.71 - t * 0.8),
-    cos(q.y * 1.13 - t * 0.9) + cos(q.y * 0.61 - q.x * 0.43 + t * 0.7));
-}
-#endif
-
-// Largest terrain height within a small ring around p (cliff bases: the depth texture jumps from
-// deep to dry inside one cell, so depth alone gives almost no foam there). 0 = open water.
-// Returns the nearest ring radius (1..N) that touches land, as a 0..1 closeness (1 = at the edge).
-float shoreCloseness(vec2 p) {
-  vec2 e = vec2(1.0, 0.0);
-  float best = 0.0;
-  #ifdef TWO_LAYERS
-  for (int i = 1; i <= 3; i++) {
-    float r = float(i) * 0.75;
-    float hi = max(
-      max(texture2D(uHeights, clamp((p + e.xy * r) * uInvSize, 0.0, 1.0)).r, texture2D(uHeights, clamp((p - e.xy * r) * uInvSize, 0.0, 1.0)).r),
-      max(texture2D(uHeights, clamp((p + e.yx * r) * uInvSize, 0.0, 1.0)).r, texture2D(uHeights, clamp((p - e.yx * r) * uInvSize, 0.0, 1.0)).r));
-    if (hi > uLevel - 0.02) best = max(best, 1.0 - float(i - 1) / 3.0);
-  }
-  #else
-  float hi = max(
-    max(texture2D(uHeights, clamp((p + e.xy * 1.5) * uInvSize, 0.0, 1.0)).r, texture2D(uHeights, clamp((p - e.xy * 1.5) * uInvSize, 0.0, 1.0)).r),
-    max(texture2D(uHeights, clamp((p + e.yx * 1.5) * uInvSize, 0.0, 1.0)).r, texture2D(uHeights, clamp((p - e.yx * 1.5) * uInvSize, 0.0, 1.0)).r));
-  if (hi > uLevel - 0.02) best = 0.6;
-  #endif
-  return best;
-}
-
 
 void main() {
   vec2 p = vWorld.xz;
   float depth = 8.0;
-  float edge = 0.0;
-  float dist0 = length(cameraPosition - vWorld);
+  float shore = 40.0;
   if (uHasMap > 0.5) {
-    float h = texture2D(uHeights, clamp(p * uInvSize, 0.0, 1.0)).r;
-    vec2 beyond = max(abs(p - uHalf.xy) - uHalf.zw, 0.0);
-    // Outside the map the clamped border texel is extrapolated, so a shallow border cell used to
-    // sweep the depth contour (foam ring/band) across open sea as dotted speckles. Blend to deep
-    // water within a couple of metres past the border instead.
-    float outside = length(beyond);
-    depth = mix(uLevel - h + outside * 0.5, 8.0, smoothstep(0.0, 2.0, outside));
-    #if defined(RIPPLES)
-    // Skip the map border (its texels are not real shore) and distant water.
-    vec2 inner = max(abs(p - uHalf.xy) - (uHalf.zw - 3.0), 0.0);
-    if (dot(inner, inner) < 1e-4 && dist0 < 90.0) edge = shoreCloseness(p);
-    #endif
+    vec2 m = texture2D(uHeights, clamp(p * uInvSize, 0.0, 1.0)).rg;
+    // Outside the map the border texel is extrapolated, so add the distance past the border.
+    float outside = length(max(abs(p - uHalf.xy) - uHalf.zw, 0.0));
+    depth = mix(uLevel - m.r, 8.0, smoothstep(0.0, 2.0, outside));
+    shore = m.g + outside;
   }
   vec3 v = normalize(cameraPosition - vWorld);
   float dist = length(cameraPosition - vWorld);
+  float wob = texture2D(uNoise, p * 0.06 + uTime * vec2(0.012, -0.009)).r;
+  float fine = texture2D(uNoise, p * 0.23 - uTime * vec2(0.03, 0.021)).r;
 
-  // Surface normal: slow domain warp breaks up any visible repetition.
   vec3 n = vec3(0.0, 1.0, 0.0);
-  float glint = 0.0;
   #ifdef RIPPLES
-  vec2 wp = p + vec2(sin(p.y * 0.21 + uTime * 0.11), cos(p.x * 0.17 - uTime * 0.09)) * 2.5;
-  vec2 g = rippleSlope(wp, 0.55, 0.62, uTime * 1.0) * 0.035;
+  vec2 g = (texture2D(uNoise, p * 0.045 + uTime * vec2(0.014, 0.008)).gb - 0.5) * 0.22;
   #ifdef TWO_LAYERS
-  float fine = 1.0 - smoothstep(50.0, 150.0, dist);
-  g += rippleSlope(wp + 7.3, -1.05, 1.57, uTime * 1.35) * 0.022 * fine;
+  vec2 q = mat2(0.8, 0.6, -0.6, 0.8) * p;
+  g += (texture2D(uNoise, q * 0.17 - uTime * vec2(0.031, 0.024)).gb - 0.5) * 0.12;
   #endif
   n = normalize(vec3(g.x, 1.0, g.y));
-  #ifdef TWO_LAYERS
-  // Toon sun glints: small hard-edged sparkles where a ripple faces the sun.
-  float spec = dot(n, normalize(uSunDir + v));
-  // Sparkles: tight lobe broken up by fast noise so the sun mirror point is a scatter of glints,
-  // never a solid white patch; they fade with the fine ripples.
-  // Anti-aliased (screen-space derivative width) and faded out well before the far ripple range:
-  // a hard step on a sub-pixel lobe aliased into a dotted white patch around the sun mirror point.
-  float aa = max(fwidth(spec), 1e-5);
-  float glintFade = 1.0 - smoothstep(25.0, 60.0, dist);
-  glint = smoothstep(0.9992 - aa, 0.9992 + aa, spec) * smoothstep(0.55, 0.61, wnoise(p * 2.6, uTime * 1.7)) * fine * glintFade * (1.0 - smoothstep(0.0005, 0.004, aa));
-  #endif
   #endif
 
-  // Depth colour: shallow turquoise to deep blue, lightly banded.
-  float t = smoothstep(0.0, 2.5, depth);
-  t = mix(t, floor(t * 4.0 + 0.5) / 4.0, 0.3);
-  vec3 col = mix(uShallow, uDeep, t);
-  // Large-scale colour drift (slow patches of deeper/lighter water) keeps wide shots from reading
-  // as one flat blue; it is distance independent so it survives where ripples fade.
-  float swell = wnoise(p * 0.045, uTime * 0.03) * 0.6 + wnoise(p * 0.13 + 5.0, -uTime * 0.04) * 0.4;
-  col = mix(col, mix(uDeep * 0.82, uShallow, 0.55), (swell - 0.5) * 0.45 * smoothstep(1.2, 4.0, depth));
-  // Wet edge: water darkens and saturates close to rock.
-  col = mix(col, uDeep * 0.7, edge * 0.28);
+  // Turquoise shelf round the coast grading into deep blue.
+  float d = shore + (wob - 0.5) * 3.0;
+  vec3 mid = mix(uShallow, uDeep, 0.5);
+  vec3 col = mix(uShallow, mid, smoothstep(0.5, 5.0, d));
+  col = mix(col, uDeep, smoothstep(4.0, 16.0, d));
+  // Broad soft patches so open sea is not one flat tone.
+  float swell = texture2D(uNoise, p * 0.009 + uTime * 0.002).r - 0.5;
+  col = mix(col, swell > 0.0 ? uShallow : uDeep * 0.75, abs(swell) * 0.35);
+  // Dappled light (caustic-like lines) in the shallows, and soft wave shading further out.
+  float line = 1.0 - smoothstep(0.0, 0.07, abs(wob - fine));
+  col += uShallow * line * 0.22 * (1.0 - smoothstep(1.0, 7.0, d));
+  col *= 1.0 + (n.x + n.z) * 0.35;
 
-  // Fresnel: grazing views reflect the sky (horizon colour low, zenith colour high).
-  float fres = pow(1.0 - max(dot(n, v), 0.0), 5.0);
+  float fres = pow(1.0 - max(dot(n, v), 0.0), 4.0);
   vec3 rdir = reflect(-v, n);
-  // Vertical gradient (haze low, blue mid, zenith high) plus a soft cloud-like brightening.
   float ry = max(rdir.y, 0.0);
   vec3 sky = mix(uSkyHorizon, uSkyMid, smoothstep(0.0, 0.18, ry));
   sky = mix(sky, uSkyTop, smoothstep(0.15, 0.7, ry));
-  float cloudy = smoothstep(0.55, 0.85, wnoise(rdir.xz / (ry + 0.25) * 1.3, uTime * 0.05));
-  sky = mix(sky, vec3(1.0), cloudy * 0.18 * smoothstep(0.02, 0.2, ry));
-  // Sun side of the sky is warmer and brighter, so the reflection echoes the dome.
-  float sunLobe = pow(max(dot(rdir, uSunDir), 0.0), 6.0);
-  sky = mix(sky, uSunColor, sunLobe * 0.3);
-  col = mix(col, sky, clamp(fres * 0.6 + 0.04 + sunLobe * 0.05, 0.0, 0.45));
-  // Broad toon sun path: a soft band of brighter water towards the sun that survives distance.
-  float path = smoothstep(0.8, 0.99, dot(rdir, uSunDir));
-  col = mix(col, uSunColor, path * (0.06 + 0.1 * swell));
-  col += glint * 0.4;
+  col = mix(col, sky, clamp(fres * 0.7 + 0.03, 0.0, 0.6));
+  // Soft sun path that survives distance.
+  float toSun = max(dot(rdir, uSunDir), 0.0);
+  col += uSunColor * (pow(toSun, 30.0) * 0.07 + pow(toSun, 220.0) * 0.3);
 
-  // Shoreline foam follows the depth contour (the terrain edge): a thin bright rim, a broken
-  // band whose edge is eaten by noise, and one wave ring lapping outward.
-  float lap = sin(uTime * 0.8 + wnoise(p * 0.5, 0.0) * 4.0) * 0.5 + 0.5;
-  float nz = wnoise(p * 1.3, uTime * 0.7);
-  float nz2 = wnoise(p * 3.1 + 11.0, -uTime * 0.9);
-  float rim = 1.0 - smoothstep(0.05, 0.14, depth + (nz2 - 0.5) * 0.08);
-  float bandW = 0.28 + lap * 0.22;
-  float band = 1.0 - smoothstep(0.0, 0.06, depth - bandW * (0.35 + nz * 1.1));
-  float ringD = 0.95 + lap * 0.5;
-  float ring = (1.0 - smoothstep(0.0, 0.05, abs(depth - ringD) - 0.035 * nz2)) * step(0.52, nz) * (1.0 - lap * 0.6);
-  float foam = clamp(max(max(rim, band * 0.95), ring * 0.8), 0.0, 1.0);
-  // Cliff-base foam fallback: broken lapping band within ~2 m of land whatever the depth says.
-  float lapEdge = 0.55 + 0.45 * lap;
-  float edgeFoam = step(1.0 - edge * lapEdge, nz * 0.8 + nz2 * 0.35) * step(0.01, edge);
-  // Only where the depth contour cannot help (steep drop): gentle shores keep their depth foam.
-  foam = max(foam, edgeFoam * 0.9 * smoothstep(0.5, 1.4, depth));
+  // Twinkling star-shaped sparkles, one possible per cell, denser towards the sun.
+  float spark = 0.0;
+  #ifdef TWO_LAYERS
+  vec2 cell = p * 0.9;
+  vec2 id = floor(cell);
+  float rnd = hash2(id);
+  vec2 o = fract(cell) - 0.5 - (vec2(hash2(id + 3.1), hash2(id + 7.7)) - 0.5) * 0.5;
+  float tw = pow(max(sin(uTime * (1.3 + rnd) + rnd * 40.0), 0.0), 8.0);
+  float star = max(0.0, 1.0 - length(o) * 9.0) + max(0.0, 1.0 - (abs(o.x) * 30.0 + abs(o.y) * 4.5))
+    + max(0.0, 1.0 - (abs(o.y) * 30.0 + abs(o.x) * 4.5));
+  spark = step(0.9 - pow(toSun, 4.0) * 0.2, rnd) * star * tw * (1.0 - smoothstep(25.0, 70.0, dist));
+  #endif
+
+  // Foam: a soft collar at the coast, then thin wave lines rolling in and fading out.
+  float aa = clamp(fwidth(shore), 0.02, 0.5);
+  float edgeD = shore + (fine - 0.5) * 0.7;
+  float collar = 1.0 - smoothstep(0.55 - aa, 0.55 + aa, edgeD + 0.12 * sin(uTime * 1.3 + wob * 9.0));
+  float phase = fract((edgeD + (wob - 0.5) * 1.8) * 0.55 + uTime * 0.16);
+  float width = 0.07 * (1.0 - smoothstep(0.8, 3.6, edgeD));
+  float wave = 1.0 - smoothstep(width, width + aa * 0.6, abs(phase - 0.5));
+  wave *= smoothstep(0.32, 0.55, fine + wob * 0.4) * step(0.01, width) * (1.0 - smoothstep(2.5, 3.6, edgeD));
+  float shallowFoam = 1.0 - smoothstep(0.03, 0.18, depth);
+  float foam = clamp(max(max(collar, shallowFoam), wave * 0.75), 0.0, 1.0);
   col = mix(col, uFoam, foam);
+  col += spark * 0.9;
 
   // Shallows let the terrain show through; deep water is nearly opaque.
   float alpha = mix(max(uOpacity - 0.12, 0.5), 1.0, smoothstep(0.1, 2.5, depth));
@@ -185,13 +131,12 @@ void main() {
   gl_FragColor = vec4(col, alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
-  // Water fogs later than terrain (cubic-ish ease) so the sea keeps colour and detail at wide
-  // distances, yet still reaches the exact haze colour at the fog far plane (soft horizon).
+  // Water fogs later than terrain so the sea keeps colour at wide distances, yet still reaches
+  // the exact haze colour at the fog far plane.
   float fogF = smoothstep(fogNear, fogFar, vFogDepth);
   fogF = fogF * fogF * (2.0 - fogF);
-  // Grazing view angles (the far sea just under the horizon) always dissolve into the haze, so the
-  // sea/sky boundary has no seam however far the fog plane is; a pure function of view angle.
-  float graze = 1.0 - smoothstep(0.0, 0.03, v.y);
-  fogF = max(fogF, graze * graze);
+  // Grazing view angles (the far sea under the horizon) dissolve into the haze: no hard seam.
+  float graze = 1.0 - smoothstep(0.0, 0.04, v.y);
+  fogF = max(fogF, pow(graze, 1.6));
   gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogF);
 }`;
