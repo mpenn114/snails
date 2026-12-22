@@ -1,16 +1,32 @@
 import type { Rng } from '../../rng.js';
-import { MATERIAL_ROCK, MATERIAL_SAND } from '../materials.js';
+import {
+  MATERIAL_ROCK as MATERIAL_ROCKImport,
+  MATERIAL_SAND as MATERIAL_SANDImport,
+} from '../materials.js';
 import type { ValueNoise } from '../noise.js';
 import {
-  archDistance,
-  nearRock,
-  stackBeyond,
-  stackDistance,
+  ARCH_BIT as ARCH_BITImport,
+  archDistance as archDistanceImport,
+  nearRock as nearRockImport,
+  reachMasks,
+  stackBeyond as stackBeyondImport,
+  stackDistance as stackDistanceImport,
   type Arch,
   type Stack,
 } from './coast.js';
-import { extraFeatures, smoothstep as smooth } from './shared.js';
+import { extraFeatures, smoothstep as smoothImport } from './shared.js';
 import type { StyleConfig, StyleField, TerrainStyleImpl } from './types.js';
+
+// Bound locally: test transforms turn every use of an import into a getter call, and these are
+// used once or more per cell.
+const MATERIAL_ROCK = MATERIAL_ROCKImport;
+const MATERIAL_SAND = MATERIAL_SANDImport;
+const ARCH_BIT = ARCH_BITImport;
+const archDistance = archDistanceImport;
+const nearRock = nearRockImport;
+const stackBeyond = stackBeyondImport;
+const stackDistance = stackDistanceImport;
+const smooth = smoothImport;
 
 /** Metres the sea floor lies below the water surface. */
 const SEA_DEPTH = 2.5;
@@ -226,24 +242,40 @@ export const archipelagoStyle: TerrainStyleImpl = {
     const cols = buildColumns(c, noise, isl);
     const cs = c.cellSize;
     const col = (x: number, z: number): number => Math.round(z) * c.nx + Math.round(x);
+    const addable = reachMasks(stacks, arch, c, 4 * cs);
+    const rocky = reachMasks(stacks, arch, c, 1.5);
+    // Height above which each feature mask's pillars and arch are a clamp band away.
+    const archTop = arch.y0 + arch.ring + arch.tube * 1.23;
+    const openAbove = (x: number, z: number): number => {
+      const mask = addable[col(x, z)] as number;
+      let top = (mask & ARCH_BIT) === 0 ? -Infinity : archTop;
+      for (let i = 0; i < stacks.length; i++) {
+        if ((mask & (1 << i)) !== 0) top = Math.max(top, (stacks[i] as Stack).top);
+      }
+      return top;
+    };
     return {
+      openAbove,
       surface: (x, z) => cols.height[col(x, z)] as number,
       add(x, y, z) {
         // A distance of `band` or more is clamped away by the generator, so features that are
         // certainly that far above are not measured.
+        const mask = addable[col(x, z)] as number;
+        if (mask === 0) return 1e3;
         const yy = y * cs;
         const band = 4 * cs;
         const overArch = Math.abs(yy - arch.y0) - arch.ring - arch.tube * 1.23 >= band;
-        let v = overArch ? 1e3 : archDistance(arch, cs, x, y, z);
-        for (const s of stacks) {
-          if (!stackBeyond(s, cs, x, y, z, band)) {
+        let v = overArch || (mask & ARCH_BIT) === 0 ? 1e3 : archDistance(arch, cs, x, y, z);
+        for (let i = 0; i < stacks.length; i++) {
+          const s = stacks[i] as Stack;
+          if ((mask & (1 << i)) !== 0 && !stackBeyond(s, cs, x, y, z, band)) {
             v = Math.min(v, stackDistance(s, cs, x, y, z));
           }
         }
         return v;
       },
       material(x, y, z, h) {
-        if (nearRock(stacks, arch, cs, x, y, z)) return MATERIAL_ROCK;
+        if (nearRock(stacks, arch, cs, x, y, z, rocky[col(x, z)] as number)) return MATERIAL_ROCK;
         const depth = h - y * cs;
         const ch = cols.cliff[col(x, z)] as number;
         if (ch > 0.3 && h > c.waterLevel - 0.5 && depth > 0.9) return MATERIAL_ROCK;

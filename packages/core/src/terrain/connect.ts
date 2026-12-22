@@ -1,12 +1,18 @@
+import { boxFloors, floorsAfter } from './connect-floors.js';
 import { applyRamp, extractBox, rampBox, type RampSpec } from './ramp.js';
 import {
   analyzeReachability,
-  columnNodes,
+  columnNodes as columnNodesImport,
   nodeNear,
   type KnownFloors,
   type ReachabilityMap,
 } from './reachability.js';
 import type { SdfGrid } from './sdf-grid.js';
+import { TrialCache } from './trial-cache.js';
+
+// Bound locally: test transforms turn every use of an import into a getter call, and these are
+// used once or more per cell.
+const columnNodes = columnNodesImport;
 
 /** Standable regions smaller than this (m^2) are ignored: pebbles, ledge slivers. */
 export const MIN_REGION_AREA = 8;
@@ -48,31 +54,22 @@ interface Ctx {
   map: ReachabilityMap;
   /** Column index of every node. */
   colOf: Int32Array;
+  /** Analyses of trial boxes, shared between rounds until the cells they cover change. */
+  trials: TrialCache;
 }
 
-function makeCtx(grid: SdfGrid, waterLevel: number, known?: KnownFloors): Ctx {
+function makeCtx(
+  grid: SdfGrid,
+  waterLevel: number,
+  known?: KnownFloors,
+  trials = new TrialCache(),
+): Ctx {
   const map = analyzeReachability(grid, waterLevel, {}, known);
   const colOf = new Int32Array(map.count);
   for (let c = 0; c < map.nx * map.nz; c++) {
     colOf.fill(c, map.colStart[c] as number, map.colStart[c + 1] as number);
   }
-  return { grid, waterLevel, map, colOf };
-}
-
-/** The old floors, with the columns any of the new ramps can have changed flagged for rescan. */
-function floorsAfter(ctx: Ctx, cut: readonly RampSpec[]): KnownFloors {
-  const { map, grid } = ctx;
-  const dirty = new Uint8Array(map.nx * map.nz);
-  for (const ramp of cut) {
-    // One column of margin: a floor's slope test reads its neighbours.
-    const { x0, x1, z0, z1 } = rampBox(grid, ramp, 0, 0);
-    for (let z = Math.max(0, z0 - 1); z <= Math.min(map.nz - 1, z1 + 1); z++) {
-      for (let x = Math.max(0, x0 - 1); x <= Math.min(map.nx - 1, x1 + 1); x++) {
-        dirty[x + map.nx * z] = 1;
-      }
-    }
-  }
-  return { colStart: map.colStart, nodeY: map.nodeY, dirty };
+  return { grid, waterLevel, map, colOf, trials };
 }
 
 /** Cost of a ramp between two nodes: run length needed for the rise (a longer run if steep). */
@@ -101,8 +98,8 @@ function findSites(ctx: Ctx, nodes: readonly number[], isTarget: Uint8Array, kee
         for (let dx = -r; dx <= r; dx += Math.max(1, step)) {
           const x = ax + dx;
           if (x < 0 || x >= nx) continue;
-          const [from, to] = columnNodes(map, x, z);
-          for (let b = from; b < to; b++) {
+          const to = map.colStart[x + nx * z + 1] as number;
+          for (let b = map.colStart[x + nx * z] as number; b < to; b++) {
             if (!isTarget[map.comp[b] as number]) continue;
             const cost = rampCost(Math.hypot(dx, dz) * cs, Math.abs((map.nodeY[b] as number) - ya));
             if (cost < best * 1.6 + 2) found.push({ a, b, cost });
@@ -298,12 +295,15 @@ function holdsRegion(
  * ground (site node `a`) and nearly all of the reachable ground it meets (site node `b`) form one
  * region, and that the cut did not sever other ground from its own region.
  */
-function rampWorks(ctx: Ctx, r: RampSpec, s: Site): boolean {
-  const [x0, x1, z0, z1] = trialBox(ctx, r, s);
-  const base = extractBox(ctx.grid, x0, x1, z0, z1);
-  const trial = base.clone();
-  applyRamp(trial, r, x0, z0);
-  const tm = analyzeReachability(trial, ctx.waterLevel);
+function rampWorks(ctx: Ctx, r: RampSpec, s: Site, cut: readonly RampSpec[]): boolean {
+  const box = trialBox(ctx, r, s);
+  const [x0, x1, z0, z1] = box;
+  const tm = ctx.trials.get(box, Object.values(r).join(), () => {
+    const trial = extractBox(ctx.grid, x0, x1, z0, z1);
+    applyRamp(trial, r, x0, z0);
+    const known = boxFloors(ctx, box, [...cut, r]);
+    return analyzeReachability(trial, ctx.waterLevel, {}, known);
+  });
   const at = (n: number, m: ReachabilityMap): number => {
     const c = ctx.colOf[n] as number;
     return nodeAt(
@@ -315,7 +315,10 @@ function rampWorks(ctx: Ctx, r: RampSpec, s: Site): boolean {
   };
   const tb = at(s.b, tm);
   if (tb < 0 || !holdsRegion(ctx, tm, tm.comp[tb] as number, x0, z0, s.a)) return false;
-  const bm = analyzeReachability(base, ctx.waterLevel);
+  const bm = ctx.trials.get(box, '', () => {
+    const base = extractBox(ctx.grid, x0, x1, z0, z1);
+    return analyzeReachability(base, ctx.waterLevel, {}, boxFloors(ctx, box, cut));
+  });
   const bb = at(s.b, bm);
   if (bb < 0) return false;
   if (keptShare(bm, bm.comp[bb] as number, tm, tb) < KEEP_SHARE) return false;
@@ -368,8 +371,9 @@ function connectRegion(
       if (!desperate && !endsOnGround(ctx, ramp, ctx.map.comp[site.a] as number, isTarget))
         continue;
       trials++;
-      if (!rampWorks(ctx, ramp, site)) continue;
+      if (!rampWorks(ctx, ramp, site, cut)) continue;
       applyRamp(ctx.grid, ramp);
+      ctx.trials.forget(rampBox(ctx.grid, ramp, 0, 0));
       cut.push(ramp);
       return true;
     }
@@ -467,7 +471,7 @@ export function ensureReachable(grid: SdfGrid, waterLevel: number): ConnectStats
     }
     stats.ramps += cut.length;
     if (cut.length > 0 && round < MAX_ROUNDS) {
-      ctx = makeCtx(grid, waterLevel, floorsAfter(ctx, cut));
+      ctx = makeCtx(grid, waterLevel, floorsAfter(ctx, cut), ctx.trials);
       continue;
     }
     if (!desperate && round < MAX_ROUNDS) {

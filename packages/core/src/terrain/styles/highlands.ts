@@ -1,10 +1,22 @@
-import { MATERIAL_ROCK } from '../materials.js';
+import { MATERIAL_ROCK as MATERIAL_ROCKImport } from '../materials.js';
 import type { Rng } from '../../rng.js';
 import type { ValueNoise } from '../noise.js';
-import { buildTunnel, tunnelCarve, wobblyPath, type Tunnel } from './features.js';
-import { SEA_DEPTH, caveCarve } from './island.js';
-import { extraFeatures, smoothstep as smooth } from './shared.js';
+import {
+  buildTunnel,
+  tunnelCarve as tunnelCarveImport,
+  wobblyPath,
+  type Tunnel,
+} from './features.js';
+import { SEA_DEPTH, caveCarve as caveCarveImport } from './island.js';
+import { extraFeatures, smoothstep as smoothImport } from './shared.js';
 import type { StyleConfig, StyleField, TerrainStyleImpl } from './types.js';
+
+// Bound locally: test transforms turn every use of an import into a getter call, and these are
+// used once or more per cell.
+const MATERIAL_ROCK = MATERIAL_ROCKImport;
+const tunnelCarve = tunnelCarveImport;
+const caveCarve = caveCarveImport;
+const smooth = smoothImport;
 
 /** Metres kept free below the grid ceiling. */
 const CEILING_MARGIN = 4;
@@ -180,6 +192,7 @@ export const highlandsStyle: TerrainStyleImpl = {
         return v;
       },
       material: makeMaterial(c, H),
+      openAbove: () => -Infinity,
     };
   },
 };

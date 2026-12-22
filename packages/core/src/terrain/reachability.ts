@@ -2,6 +2,7 @@ import type { Vec3 } from '../state/types.js';
 import { DEFAULT_MOVEMENT_CONFIG } from '../movement/movement-config.js';
 import { GRAVITY } from '../physics/ballistics.js';
 import type { SdfGrid } from './sdf-grid.js';
+import { mixedColumns } from './reach-window.js';
 
 /** Tunables of the reachability analysis (metres); the defaults are a conservative move envelope. */
 export interface ReachabilityOptions {
@@ -262,14 +263,14 @@ function linkColumns(l: Linker, c: number, c2: number, maxRise: number): void {
   }
 }
 
-/** Links every column with its neighbours at the given offsets. */
-function linkAll(l: Linker, list: readonly Offset[]): void {
+/** Links every column (or only the `wanted` ones) with its neighbours at the given offsets. */
+function linkAll(l: Linker, list: readonly Offset[], wanted?: Uint8Array): void {
   const { nx, nz } = l.grid;
   const { colStart } = l;
   for (let z = 0; z < nz; z++) {
     for (let x = 0; x < nx; x++) {
       const c = x + nx * z;
-      if (colStart[c] === colStart[c + 1]) continue;
+      if (colStart[c] === colStart[c + 1] || wanted?.[c] === 0) continue;
       for (const o of list) {
         const x2 = x + o.dx;
         const z2 = z + o.dz;
@@ -302,9 +303,12 @@ export function analyzeReachability(
     { ...link, jumping: false },
     offsets(1, 2 * cs, cs, (d) => o.crawlGrade * d),
   );
+  const jumps: Linker = { ...link, jumping: true };
+  const reach = Math.ceil(o.jumpGap / cs);
   linkAll(
-    { ...link, jumping: true },
-    offsets(Math.ceil(o.jumpGap / cs), o.jumpGap, cs, (d) => jumpRiseAt(d, o)),
+    jumps,
+    offsets(reach, o.jumpGap, cs, (d) => jumpRiseAt(d, o)),
+    mixedColumns(nx, nz, colStart, (i) => uf.find(i), reach),
   );
   return labelComponents(uf, count, nx, nz, cs, colStart, nodeY);
 }
