@@ -1,3 +1,4 @@
+import { iconSvg } from '@snails/render';
 import type { WeaponLike } from '../../../controller/src/controls/weapon-list';
 import { fireLabel } from '../../../controller/src/controls/weapon-list';
 
@@ -33,16 +34,6 @@ export function windowStart(count: number, selected: number): number {
   return Math.max(0, Math.min(selected - Math.floor(SLOTS / 2), count - SLOTS));
 }
 
-function icon(category: string | undefined): string {
-  const path =
-    category === 'melee'
-      ? 'M5 19L17 7l3 3L8 22z M16 3l5 5'
-      : category === 'utility'
-        ? 'M12 3a9 9 0 1 0 .1 0M12 8v8M8 12h8'
-        : 'M4 20l7-7M9 15a6 6 0 1 1 8-1l-2 2M18 3l3 3';
-  return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}" fill="none" stroke="#ffd166" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-}
-
 function weaponsHtml(s: HudState): string {
   const at = Math.max(
     0,
@@ -53,7 +44,7 @@ function weaponsHtml(s: HudState): string {
     .slice(from, from + SLOTS)
     .map(({ weapon, stock }, i) => {
       const n = stock === Infinity ? '&infin;' : String(stock);
-      return `<button type="button" class="lh-w${weapon.id === s.selected ? ' on' : ''}" data-weapon="${esc(weapon.id)}" title="${esc(weapon.name)}"><kbd>${i + 1}</kbd><em>${n}</em>${icon(weapon.category)}<span>${esc(weapon.name)}</span></button>`;
+      return `<button type="button" class="lh-w${weapon.id === s.selected ? ' on' : ''}" data-weapon="${esc(weapon.id)}" title="${esc(weapon.name)}"><kbd>${i + 1}</kbd><em>${n}</em>${iconSvg(weapon.id)}<span>${esc(weapon.name)}</span></button>`;
     })
     .join('');
 }

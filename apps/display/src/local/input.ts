@@ -80,7 +80,8 @@ function bindKeys(sink: InputSink): () => void {
   const held = new Set<Action>();
   const down = (e: KeyboardEvent): void => {
     const a = KEY_BINDINGS[e.code];
-    if (!a) return;
+    // The host's settings menu has the keyboard while it is open.
+    if (!a || document.querySelector('.pause:not([hidden])')) return;
     // Let buttons keep their own Enter/Space activation.
     const activates = e.code === 'Enter' || e.code === 'Space';
     if (activates && (e.target as HTMLElement).closest?.('button')) return;

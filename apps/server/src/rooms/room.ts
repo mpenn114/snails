@@ -37,6 +37,7 @@ export type LobbyAction =
   | { type: 'toggleTeam'; teamId: string }
   | { type: 'setColour'; colour: string }
   | { type: 'setTeamName'; name: string }
+  | { type: 'setHat'; hat: string | null }
   | { type: 'setSnailNames'; names: string[] }
   | { type: 'setReady'; ready: boolean }
   | { type: 'setSettings'; settings: MatchSettingsInput }
@@ -61,6 +62,8 @@ export interface Member {
   colour: string | null;
   /** Team name (cleaned, at most 16 characters); the first team of a phone uses it as is. */
   teamName?: string;
+  /** Chosen team hat; undefined means a mix. */
+  hat?: string;
   /** Snail names in order (always {@link MAX_SNAIL_NAMES} entries; a match uses the first N). */
   snailNames?: string[];
   ready: boolean;
@@ -176,6 +179,7 @@ export class Room {
       teamIds: [...m.teamIds],
       colour: m.colour,
       ...(m.teamName ? { teamName: m.teamName } : {}),
+      ...(m.hat ? { hat: m.hat } : {}),
       ...(m.snailNames ? { snailNames: [...m.snailNames] } : {}),
       ready: m.ready,
       connected: m.connected,
@@ -273,6 +277,10 @@ export class Room {
         return this.setColour(member, action.colour);
       case 'setTeamName':
         member.teamName = nameOr(action.name, this.defaultTeamName());
+        return undefined;
+      case 'setHat':
+        if (action.hat) member.hat = action.hat;
+        else delete member.hat;
         return undefined;
       case 'setSnailNames':
         this.setSnailNames(member, action.names);

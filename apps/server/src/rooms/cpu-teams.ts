@@ -25,6 +25,13 @@ export interface CpuTeam extends CpuInfo {
 /** Character names of the CPU play styles (the lobby shows their portraits). */
 const CPU_NAMES = { aggressive: 'Blaze', cautious: 'Mabel', opportunist: 'Slick' } as const;
 
+/** The hat that goes with each CPU character. */
+export const CPU_HATS = {
+  aggressive: 'viking',
+  cautious: 'flower',
+  opportunist: 'tophat',
+} as const;
+
 /** "Blaze (CPU)" style name; repeated personalities get a numeric suffix. */
 export function cpuName(info: CpuInfo, existing: readonly CpuTeam[]): string {
   const base = `${CPU_NAMES[info.personality]} (CPU)`;
@@ -57,6 +64,7 @@ export function cpuLobbyPlayer(cpu: CpuTeam): LobbyPlayer {
     teamId: cpu.id,
     teamIds: [cpu.id],
     colour: cpu.colour,
+    hat: CPU_HATS[cpu.personality],
     ready: true,
     connected: true,
     cpu: { difficulty: cpu.difficulty, personality: cpu.personality },

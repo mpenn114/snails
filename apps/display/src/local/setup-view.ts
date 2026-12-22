@@ -1,5 +1,12 @@
 import { MATCH_PRESETS, matchingPreset } from '@snails/protocol';
-import { CPU_CHARACTERS, MAP_CARDS, cpuCharacter, mapArtSvg } from '@snails/render';
+import {
+  CPU_CHARACTERS,
+  HAT_CHOICES,
+  MAP_CARDS,
+  cpuCharacter,
+  hatArtSvg,
+  mapArtSvg,
+} from '@snails/render';
 import { DIFFICULTIES, MAX_HUMANS, setupBlocker, type SetupState } from './setup-model';
 
 const esc = (s: string): string =>
@@ -8,11 +15,16 @@ const esc = (s: string): string =>
 const btn = (act: string, value: string, body: string, cls = '', label = ''): string =>
   `<button type="button" class="s-btn ${cls}" data-act="${act}" data-v="${value}"${label ? ` aria-label="${label}"` : ''}>${body}</button>`;
 
+function hatButton(hat: string | null, i: number): string {
+  const name = HAT_CHOICES.find((c) => c.id === hat)?.name ?? '';
+  return btn('hat', String(i), hatArtSvg(hat), 's-hat', `Player ${i + 1} hat: ${name}`);
+}
+
 function playersColumn(s: SetupState): string {
   const rows = s.humans
     .map(
       (n, i) =>
-        `<div class="s-row"><span class="s-num">${i + 1}</span><input class="s-name" data-i="${i}" maxlength="16" value="${esc(n)}" aria-label="Player ${i + 1} team name">${btn('reroll', String(i), '&#8635;', 's-icon', 'Random name')}</div>`,
+        `<div class="s-row"><span class="s-num">${i + 1}</span><input class="s-name" data-i="${i}" maxlength="16" value="${esc(n)}" aria-label="Player ${i + 1} team name">${hatButton(s.hats[i] ?? null, i)}${btn('reroll', String(i), '&#8635;', 's-icon', 'Random name')}</div>`,
     )
     .join('');
   const add = s.humans.length < MAX_HUMANS ? btn('addHuman', '', '+ Add a player', 's-wide') : '';

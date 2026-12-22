@@ -60,6 +60,7 @@ const LOBBY_TYPES = new Set([
   'createRoom',
   'setTeam',
   'setColour',
+  'setHat',
   'setReady',
   'startMatch',
   'rematch',

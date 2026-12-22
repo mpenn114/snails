@@ -23,6 +23,14 @@ export const SetTeam = z.object({ type: z.literal('setTeam'), teamId: TeamId });
 /** Toggles membership of a team without leaving others (hot-seat: one phone, several teams). */
 export const ToggleTeam = z.object({ type: z.literal('toggleTeam'), teamId: TeamId });
 export const SetColour = z.object({ type: z.literal('setColour'), colour: Colour });
+/** Chooses the team's hat (cosmetic); null means "surprise me", a different one per snail. */
+export const SetHat = z.object({
+  type: z.literal('setHat'),
+  hat: z
+    .string()
+    .regex(/^[a-z]{1,24}$/)
+    .nullable(),
+});
 /** Renames the sender's team (cleaned and length-limited by the server; empty = a fresh default). */
 export const SetTeamName = z.object({ type: z.literal('setTeamName'), name: z.string().max(200) });
 /** Renames the sender's snails in order (cleaned by the server; empty entries get defaults). */
@@ -110,6 +118,7 @@ export const ClientMessage = z.discriminatedUnion('type', [
   SetTeam,
   ToggleTeam,
   SetColour,
+  SetHat,
   SetTeamName,
   SetSnailNames,
   SetReady,

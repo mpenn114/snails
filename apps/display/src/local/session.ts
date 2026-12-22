@@ -11,6 +11,8 @@ export interface CpuChoice {
 export interface SoloConfig {
   /** One entry per person at this computer (their team name). */
   humans: string[];
+  /** Hat per person (same order); null or missing is a mix. */
+  hats?: (string | null)[];
   cpus: CpuChoice[];
   settings: MatchSettings;
 }
@@ -54,10 +56,11 @@ export async function startSolo(
     players.length = 0;
   };
   try {
-    for (const name of config.humans) {
+    for (const [i, name] of config.humans.entries()) {
       const p = await joinLocalPlayer(url, roomCode, name);
       players.push(p);
       p.send({ type: 'setTeamName', name });
+      p.send({ type: 'setHat', hat: config.hats?.[i] ?? null });
     }
     const host = players[0];
     if (!host) throw new Error('Add at least one player');

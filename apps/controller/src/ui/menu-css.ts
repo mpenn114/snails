@@ -45,6 +45,10 @@ export const CONTROLLER_MENU_CSS = `
 .lobby .pick{min-width:48px;min-height:48px;padding:0 12px;border:3px solid rgba(255,255,255,.25);color:#000;font-size:1.3em;text-shadow:0 0 3px #fff}
 .lobby .colours .pick{border-radius:50% 50% 50% 42%;padding:0;width:48px;box-shadow:inset 0 -5px 0 rgba(0,0,0,.2),0 3px 5px rgba(0,0,0,.35)}
 .lobby .colours .pick.on{border-color:var(--snl-paper);transform:scale(1.15);box-shadow:0 0 0 3px var(--snl-accent)}
+.lobby .hats{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.lobby .hats .hat{flex:none;width:54px;height:54px;min-width:54px;padding:5px;border-radius:14px;border:2px solid transparent;background:rgba(var(--snl-paper-rgb),.14);scroll-snap-align:start;touch-action:manipulation}
+.lobby .hats .hat svg{width:100%;height:100%;display:block}
+.lobby .hats .hat.on{border-color:var(--snl-accent);background:rgba(255,209,102,.3)}
 .lobby .teams .pick,.lobby .cpu-diff .pick{color:var(--snl-paper);text-shadow:none;font-size:var(--snl-text-s);min-height:44px;min-width:0;border-width:2px;border-radius:999px}
 .lobby .teams .pick.on,.lobby .cpu-diff .pick.on{background:var(--snl-accent);color:var(--snl-ink)}
 .lobby .pick:disabled{opacity:.2}

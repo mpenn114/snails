@@ -118,6 +118,7 @@ class LocalPlayController implements LocalPlay {
     try {
       this.session = await startSolo(this.deps.wsUrl, this.room, toConfig(this.setup));
       this.closeSetup();
+      document.body.classList.add('local-play');
       (document.activeElement as HTMLElement | null)?.blur();
       this.match = createMatchPlay({
         root: this.deps.root,
@@ -132,6 +133,7 @@ class LocalPlayController implements LocalPlay {
   }
 
   private quit(): void {
+    document.body.classList.remove('local-play');
     this.match?.destroy();
     this.match = null;
     const session = this.session;

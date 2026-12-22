@@ -35,16 +35,16 @@ import {
   type TeamControlState,
   type TurnIntent,
 } from './intent.js';
-
 import { loadServerContent } from './server-content.js';
 import { snailWireState, wireCrates, wireHill, wireObjects, wireScheduled } from './wire-views.js';
+import { hatFields, type HatChoice, type RosterTeam } from './team-hats.js';
 import { researchFields } from './privacy.js';
 import { mayCommandTurn, researchTeamFor, pickActivePlayer } from './rotation.js';
 
 export type { GameIntent, IntentResult } from './intent.js';
 
 /** One team of a session and the players controlling it. */
-export interface SessionTeam {
+export interface SessionTeam extends HatChoice {
   id: string;
   name: string;
   colour: string;
@@ -103,7 +103,7 @@ export interface MatchStartedPayload {
   seed: number;
   terrain: TerrainParams;
   settings: MatchSettings;
-  teams: { id: string; name: string; colour: string; snails: { id: string; name: string }[] }[];
+  teams: RosterTeam[];
 }
 
 const FRAME_MS = 16;
@@ -191,6 +191,7 @@ export class GameSession {
         id: t.id,
         name: t.name,
         colour: t.colour,
+        ...hatFields(this.opts.teams, t.id),
         snails: t.snails.map((s) => ({ id: s.id, name: s.name })),
       })),
     };

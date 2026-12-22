@@ -28,7 +28,7 @@ const button = (act: string, label: string, primary = false): string =>
   `<button type="button" class="s-btn${primary ? ' primary' : ''}" data-act="${act}">${label}</button>`;
 
 const MENU = `<div class="lh-box"><h2>Paused</h2><p>The turn clock keeps running.</p>${button('close', 'Resume', true)}
-  ${button('rematch', 'Restart this map')}${button('newMap', 'New map')}${button('quit', 'Quit to title')}</div>`;
+  ${button('rematch', 'Restart this map')}${button('newMap', 'New map')}${button('settings', 'Sound &amp; graphics')}${button('quit', 'Quit to title')}</div>`;
 
 const endBar = (winner: string | null): string =>
   `<div class="lh-end" aria-label="${winner === null ? 'Draw' : 'Match over'}">${button('rematch', 'Rematch', true)}${button('newMap', 'New map')}${button('quit', 'Title screen')}</div>`;
@@ -77,7 +77,10 @@ export function createOverlays(parent: HTMLElement, deps: OverlayDeps): Overlays
       return void window.setTimeout(() => kind === 'research' && research(), 250);
     }
     if (act === 'close') close();
-    else if (act === 'quit') deps.quit();
+    else if (act === 'settings') {
+      close();
+      window.dispatchEvent(new CustomEvent('snails:host-menu'));
+    } else if (act === 'quit') deps.quit();
     else if (act === 'rematch' || act === 'newMap') {
       deps.host()?.send({ type: 'rematch', newMap: act === 'newMap' });
       close();

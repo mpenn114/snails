@@ -19,6 +19,8 @@ export const LOCAL_CSS = `
 .s-num{width:2.4vw;height:2.4vw;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--snl-accent);color:var(--snl-ink);font-weight:900;font-size:1.2vw}
 .s-name{flex:1;min-width:0;font-family:inherit;font-weight:900;font-size:1.35vw;padding:.8vh .8vw;border-radius:1vw;border:.18vw solid rgba(var(--snl-paper-rgb),.25);background:rgba(0,0,0,.3);color:var(--snl-paper)}
 .s-name:focus{outline:none;border-color:var(--snl-accent)}
+.s-hat{width:3.2vw;height:3.2vw;flex:none;padding:.2vw;line-height:0}.s-hat svg{width:100%;height:100%}
+.lh:has(.lh-end){z-index:22}
 .s-tip{margin:0;font-size:1vw;font-weight:700;opacity:.7}
 .s-cpu{display:flex;align-items:center;gap:.8vw;text-align:left}
 .s-art{width:3.6vw;flex:none;line-height:0}.s-art svg{width:100%;height:auto}
@@ -57,7 +59,7 @@ export const LOCAL_CSS = `
 .lh-w.on{border-color:#ffd166;background:rgba(122,80,30,.95);transform:translateY(-.8vh)}
 .lh-w kbd{position:absolute;left:.3vw;top:.2vh;font-family:inherit;font-size:.75vw;opacity:.7}
 .lh-w em{position:absolute;right:.3vw;top:.2vh;font-style:normal;font-size:.75vw;color:#ffd166}
-.lh-w svg{width:2vw;height:2vw}
+.lh-w svg{width:2.9vw;height:2.9vw;flex:none}
 .lh-keys{font-size:.95vw;font-weight:800;display:flex;gap:1.1vw;padding:.3vh 1vw;border-radius:999px;background:rgba(16,9,30,.75);white-space:nowrap}
 .lh-keys kbd{font-family:inherit;background:var(--snl-paper);color:var(--snl-ink);border-radius:.4vw;padding:0 .4vw;margin-right:.35vw}
 .lh-pass{position:absolute;left:50%;top:30%;transform:translateX(-50%);padding:2vh 3vw;border-radius:2vw;text-align:center;background:rgba(28,18,48,.94);border:.3vw solid var(--tc,#888);font-size:3vw;font-weight:900;animation:s-in .4s}

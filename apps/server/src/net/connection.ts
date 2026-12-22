@@ -74,6 +74,7 @@ const LOBBY_TYPES = new Set([
   'setTeamName',
   'setSnailNames',
   'setColour',
+  'setHat',
   'setReady',
   'setSettings',
   'addCpu',

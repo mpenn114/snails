@@ -8,3 +8,4 @@ export * from './logo.js';
 export * from './cpu-characters.js';
 export * from './map-art.js';
 export * from './icons/index.js';
+export * from './hat-art.js';

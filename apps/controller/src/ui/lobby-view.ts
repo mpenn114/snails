@@ -6,6 +6,7 @@ import { injectControllerMenuStyles } from './menu-css';
 import { CPU_PANEL_HTML, createCpuPicker } from './cpu-controls';
 import { choiceHtml, rosterHtml, safeColour } from './lobby-html';
 import type { LobbyStateMsg } from './lobby-html';
+import { paintHats } from './hat-picker';
 import { QUICK_PICKS_HTML, paintQuickPicks, quickPick } from './lobby-presets';
 import { paintSettingFields, readSettingFields, settingsFieldsHtml } from './settings-form';
 import {
@@ -39,6 +40,8 @@ const SKELETON = `<div class="lobby-top"><div class="brand">${logoSvg()}</div>
       <button class="reroll-team" type="button" aria-label="Random team name">&#127922;</button></div>
     <p class="m-h sub">Shell colour</p>
     <div class="row colours"></div>
+    <p class="m-h sub">Team hat</p>
+    <div class="hats"></div>
     <div class="extra" hidden><p class="m-h sub">Also playing (hot-seat)</p>
       <div class="row teams"></div></div></section>
   <section class="m-card squad"><h2>Your snails</h2><div class="snailnames"></div>
@@ -142,6 +145,7 @@ function paintLobby(q: Query, s: LobbyStateMsg, meId: string): void {
   q('.cpu-panel').toggleAttribute('hidden', s.hostId !== meId);
   paintMine(q, s, me);
   const taken = takenColours(s.players, meId);
+  paintHats(q('.hats'), me?.hat ?? null);
   q('.colours').innerHTML = choiceHtml(PALETTE, me?.colour ?? null, taken, 'colour');
   q('button.ready').textContent = me?.ready ? 'Ready \u2713 (tap to undo)' : 'Ready!';
   q('button.ready').classList.toggle('on', !!me?.ready);
@@ -192,6 +196,7 @@ function onClick(t: HTMLButtonElement, c: ClickCtx): void {
   const current = MatchSettings.safeParse(c.settings());
   const picked = current.success ? quickPick(t, current.data) : undefined;
   if (picked) c.apply(picked);
+  else if (t.dataset['hat'] !== undefined) send({ type: 'setHat', hat: t.dataset['hat'] || null });
   else if (kind === 'teams' && v) send({ type: 'toggleTeam', teamId: v });
   else if (c.cpuPicker.click(t, last.hostId === meId, send)) return;
   else if (kind === 'colours' && v) send({ type: 'setColour', colour: v });

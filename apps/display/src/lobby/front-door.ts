@@ -19,6 +19,8 @@ export interface FrontDoorDeps {
   lobby: LobbyScreen;
   wsUrl: string;
   still: boolean;
+  /** Ends the TV's victory sequence when someone asks for the lobby. */
+  dismissVictory(): void;
 }
 
 /** The message for a match action. */
@@ -39,12 +41,22 @@ export function mountFrontDoor(deps: FrontDoorDeps): void {
   window.addEventListener(MATCH_ACTION_EVENT, (e) =>
     deps.client.send(actionMessage((e as CustomEvent<MatchAction>).detail)),
   );
+  let inMatch = false;
   const previous = deps.client.onMessage;
   deps.client.onMessage = (m) => {
     previous(m);
     if (m.type === 'lobbyState' && m.phase === 'lobby') {
+      // Nothing should celebrate over the title screen: skip the rest of the end sequence.
+      if (inMatch) {
+        deps.dismissVictory();
+        deps.dismissVictory();
+      }
+      inMatch = false;
       diorama.show(m.settings.mapStyle);
-    } else if (m.type === 'matchStarted') diorama.stop();
+    } else if (m.type === 'matchStarted') {
+      inMatch = true;
+      diorama.stop();
+    }
     local.handle(m);
   };
 }

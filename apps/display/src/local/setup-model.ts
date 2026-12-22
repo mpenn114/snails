@@ -7,7 +7,7 @@ import {
   pickNames,
   type CpuDifficulty,
 } from '@snails/protocol';
-import { CPU_CHARACTERS } from '@snails/render';
+import { CPU_CHARACTERS, HAT_CHOICES } from '@snails/render';
 import type { CpuChoice, SoloConfig } from './session';
 
 /** Most teams in one match (one per team colour). */
@@ -24,6 +24,8 @@ export const DIFFICULTIES: readonly CpuDifficulty[] = [
 /** The setup screen's state. */
 export interface SetupState {
   humans: string[];
+  /** Hat per person (same order); null is a mix. */
+  hats: (string | null)[];
   cpus: CpuChoice[];
   difficulty: CpuDifficulty;
   settings: MatchSettings;
@@ -34,7 +36,7 @@ export type SetupAction =
   | { act: 'addHuman' | 'removeHuman' | 'clearCpus' }
   | { act: 'addCpu' | 'preset' | 'map' | 'difficulty'; value: string }
   | { act: 'removeCpu'; value: string }
-  | { act: 'reroll'; value: string };
+  | { act: 'reroll' | 'hat'; value: string };
 
 const freshName = (taken: readonly string[], random: () => number): string =>
   pickNames(TEAM_NAME_POOL, 1, new Set(taken), random)[0] ?? `Team ${taken.length + 1}`;
@@ -47,6 +49,7 @@ const freshName = (taken: readonly string[], random: () => number): string =>
 export function initialSetup(settings: MatchSettings, random: () => number): SetupState {
   return {
     humans: [freshName([], random)],
+    hats: [null],
     cpus: [{ personality: 'aggressive', difficulty: 'regular' }],
     difficulty: 'regular',
     settings: MatchSettings.parse(settings),
@@ -57,15 +60,24 @@ function seats(s: SetupState): number {
   return s.humans.length + s.cpus.length;
 }
 
+const nextHat = (hat: string | null): string | null => {
+  const at = HAT_CHOICES.findIndex((c) => c.id === hat);
+  return HAT_CHOICES[(at + 1) % HAT_CHOICES.length]?.id ?? null;
+};
+
 /** Applies one action; impossible ones leave the state as it was. */
 export function reduceSetup(s: SetupState, a: SetupAction, random: () => number): SetupState {
   switch (a.act) {
     case 'addHuman':
       return s.humans.length >= MAX_HUMANS || seats(s) >= MAX_SEATS
         ? s
-        : { ...s, humans: [...s.humans, freshName(s.humans, random)] };
+        : { ...s, humans: [...s.humans, freshName(s.humans, random)], hats: [...s.hats, null] };
     case 'removeHuman':
-      return s.humans.length <= 1 ? s : { ...s, humans: s.humans.slice(0, -1) };
+      return s.humans.length <= 1
+        ? s
+        : { ...s, humans: s.humans.slice(0, -1), hats: s.hats.slice(0, -1) };
+    case 'hat':
+      return { ...s, hats: s.hats.map((h, i) => (i === Number(a.value) ? nextHat(h) : h)) };
     case 'reroll':
       return {
         ...s,
@@ -105,6 +117,7 @@ export function setupBlocker(s: SetupState): string | undefined {
 export function toConfig(s: SetupState): SoloConfig {
   return {
     humans: s.humans.map((n, i) => n.trim().slice(0, MAX_SNAIL_NAMES * 2) || `Player ${i + 1}`),
+    hats: s.hats,
     cpus: s.cpus,
     settings: s.settings,
   };
