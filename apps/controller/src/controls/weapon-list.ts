@@ -14,6 +14,8 @@ export interface WeaponLike {
   perTurn?: number | undefined;
   melee?: { reach: number } | undefined;
   requiresTech?: string | undefined;
+  /** Launch spec; `windScale` feeds the arsenal's wind bar. */
+  launch?: { windScale?: number | undefined } | undefined;
 }
 
 /** Label of the fire button for a weapon: melee strikes, utilities are used, others fire. */

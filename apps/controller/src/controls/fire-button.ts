@@ -125,7 +125,7 @@ export function wireFireButton(o: FireButtonOptions): { cancel(): void; dispose(
     o.gauge.classList.toggle('on', power !== null);
     o.button.classList.toggle('charging', power !== null);
     if (power === null) return;
-    if (fill) fill.style.width = `${Math.round(power * 100)}%`;
+    fill?.style.setProperty('--p', `${Math.round(power * 100)}%`);
     if (label) label.textContent = powerLabel(power);
   };
   const charge = createFireCharge({

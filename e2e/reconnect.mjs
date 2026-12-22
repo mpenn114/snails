@@ -1,6 +1,17 @@
 // End-to-end reconnect test: a phone drops mid-turn and rejoins; a waiting phone reloads.
 // Usage: pnpm build && pnpm e2e:reconnect   (needs `playwright`, see smoke.mjs)
-import { chromium, devices, fail, has, startServer, step, teamOf, until, watch } from './lib.mjs';
+import {
+  chromium,
+  devices,
+  fail,
+  has,
+  holdFire,
+  startServer,
+  step,
+  teamOf,
+  until,
+  watch,
+} from './lib.mjs';
 
 const errors = [];
 let browser;
@@ -53,8 +64,11 @@ try {
     await page.fill('#name', name);
     await page.fill('#room', code);
     await page.click('form.join button[type=submit]');
-    await page.waitForSelector('.lobby .teams');
-    await page.click(`.lobby .teams button[data-v="${team}"]`);
+    // Teams are auto-assigned on join (the `.teams` row is hot-seat only): check the slot chip.
+    await page.waitForFunction(
+      (t) => document.querySelector('.lobby .slot')?.textContent === t,
+      team,
+    );
     await page.click(`.lobby .colours button.pick:not([disabled]) >> nth=${i}`);
     await page.click('.lobby button.ready');
     phones.push({ ctx, page, frames, name });
@@ -118,7 +132,7 @@ try {
     fail('display shows the lobby after the drop');
   await active.page.locator('.ctl.mine:visible').last().waitFor({ timeout: 10000 });
   const fireMark = dFrames.length;
-  await active.page.locator('.ctl-fire:visible').last().dispatchEvent('click');
+  await holdFire(active.page, 600);
   await until(
     'projectileFired after reconnect',
     () =>

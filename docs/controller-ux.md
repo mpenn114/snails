@@ -78,13 +78,19 @@ time, even on other players' turns.
 
 ### HUD (always visible, small)
 
-- **Turn timer:** ring top-centre with seconds; turns red under 5 s.
-- **Wind:** arrow and strength top-left (leaf particles in the world also show it).
-- **Health:** the active team's snail bars are in a compact strip top-right (shell crack state is
-  also visible in the scene, see [snail-visuals.md](snail-visuals.md)).
-- **Minimap:** top-down heightmap with snail dots in team colour, crates and the zone; tap to
-  jump the free camera there. Collapsible.
-- **Calcium and research pip:** bottom-left, tap for the research screen when allowed.
+- **Top bar:** countdown ring (turns orange and beats under 5 s), team plate (whose turn), wind dial.
+- **Left:** minimap (tap to jump the free camera there), team health bars, own snails.
+- **Right:** settings gear (drawer with camera mode, battery saver, sound, accessibility, help) and
+  the research flask.
+- **Own turn:** joystick bottom-left; Fire bottom-right with a radial power gauge, and Jump, Aim and
+  the weapon button (icon and ammo) in an arc around it; a two-tap End turn pill above.
+- **Weapons:** bottom sheet of icon cards with category tabs, ammo, damage/blast/wind bars; locked
+  weapons name the technology that unlocks them.
+- **Waiting:** card saying when you play next, with the turn order.
+- **Research:** full screen tech tree (one branch per tab on narrow screens, all four when wide);
+  tapping a node opens its detail sheet with the Research button.
+
+Icons are drawn in `packages/render/src/style/icons/` (`iconSvg`).
 
 ### Own-turn controls over the scene (landscape)
 

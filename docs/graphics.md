@@ -159,7 +159,7 @@ Used by `apps/controller` by default; selected from a device probe (GPU string, 
 | Setting | Mobile |
 | --- | --- |
 | Target | 30-60 fps on mid-range Android (Snapdragon 6/7-series class); 30 fps cap while idle/between turns |
-| Resolution | Adaptive DPR: start at min(devicePixelRatio, 1.5), scale 0.6-1.5 to hold frame time |
+| Resolution | Adaptive DPR: start at min(devicePixelRatio, 2) (native, not upscaled), step down to 0.55x of that to hold frame time |
 | Shadows | Single 1024 map, hard/PCF 2x2, short range around active snail (or blob shadows when thermally throttled) |
 | Post | No SSAO, no DOF; optional cheap bloom off; tone mapping + FXAA only |
 | Terrain | Lower LOD: coarser marching-cubes step (2 cells) beyond ~40 m, 1 mesher worker, no triplanar on far chunks (single albedo + normal) |
