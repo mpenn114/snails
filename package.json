@@ -17,6 +17,7 @@
     "format:check": "prettier --check .",
     "check-limits": "node scripts/check-limits.mjs",
     "ci": "pnpm lint && pnpm typecheck && pnpm check-limits && pnpm test && pnpm build",
+    "check": "node scripts/check.mjs",
     "build:packages": "pnpm -r --workspace-concurrency=1 --filter \"./packages/*\" --filter @snails/server build",
     "sim:ai": "pnpm build:packages && pnpm sim:ai:run",
     "sim:ai:run": "node packages/ai/dist/sim-ai/cli.js",
