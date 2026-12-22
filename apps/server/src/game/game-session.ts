@@ -29,6 +29,7 @@ import { snailNamesFor } from './snail-names.js';
 import { terrainParamsFor } from './terrain-params.js';
 import {
   intentToCommand,
+  RETREAT_INTENTS,
   type GameIntent,
   type IntentResult,
   type ResearchIntent,
@@ -37,7 +38,7 @@ import {
 } from './intent.js';
 
 import { loadServerContent } from './server-content.js';
-import { snailWireState, wireCrates, wireHill, wireObjects, wireScheduled } from './wire-views.js';
+import { wireCrates, wireHill, wireObjects, wireScheduled, wireSnails } from './wire-views.js';
 import { researchFields } from './privacy.js';
 import { mayCommandTurn, researchTeamFor, pickActivePlayer } from './rotation.js';
 
@@ -338,7 +339,9 @@ export class GameSession {
     if (!teamId || !mayCommandTurn(mode, roster, this.activePlayer, playerId))
       return { ok: false, reason: 'not_your_turn' };
     const guiding = intent.type === 'steer' && ['fire', 'resolve'].includes(state.turn.phase);
-    if (state.turn.phase !== 'action' && !guiding) return { ok: false, reason: 'wrong_phase' };
+    const retreating = state.turn.phase === 'retreat' && RETREAT_INTENTS.has(intent.type);
+    if (state.turn.phase !== 'action' && !guiding && !retreating)
+      return { ok: false, reason: 'wrong_phase' };
     const control = this.control.get(teamId) as TeamControlState;
     this.fallBackIfUnavailable(teamId, control);
     if (intent.type === 'selectWeapon') return this.selectWeapon(control, intent.weaponId);
@@ -453,17 +456,7 @@ export class GameSession {
         timeRemaining: s.turn.timeRemaining,
         turnNumber: s.turn.turnNumber,
       },
-      snails: s.teams.flatMap((t) =>
-        t.snails.map((n) => ({
-          id: n.id,
-          position: n.position,
-          velocity: n.velocity,
-          facing: n.facing,
-          health: n.health,
-          state: snailWireState(n),
-          aim: n.aim ?? { angle: 0, power: 0 },
-        })),
-      ),
+      snails: wireSnails(s),
       ...researchFields(s, this.match.content.technologies),
       projectiles: s.projectiles.map((p) => ({
         id: p.id,

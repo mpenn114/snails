@@ -3,6 +3,7 @@ import { applyDamage, kill, livingSnails } from '../entities/snail.js';
 import type { Simulation } from '../sim/simulation.js';
 import type { SimContext, SystemFn } from '../sim/types.js';
 import type { Snail } from '../state/types.js';
+import { SHELL_FALL_DAMAGE } from '../turn/stance.js';
 
 /** Why a snail was hurt or killed by the environment. */
 export type HazardCause = 'fall' | 'drown' | 'void';
@@ -77,7 +78,8 @@ function applyPendingLanding(ctx: SimContext, snail: Snail, cfg: HazardConfig): 
   if (landing.fallDistance < cfg.minFallDistance) return;
   const base = computeFallDamage(landing.fallDistance, cfg);
   const mul = teamStat(ctx.state, ctx.techs, snail.teamId, 'fallDamageTaken', 1);
-  const amount = Math.round(base * mul);
+  const stance = snail.shelled === true ? SHELL_FALL_DAMAGE : 1;
+  const amount = Math.round(base * mul * stance);
   if (amount <= 0) return;
   const result = applyDamage(snail, amount);
   if (result.dealt > 0) {

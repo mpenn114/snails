@@ -10,7 +10,7 @@ function arg(name: string): string | undefined {
 }
 
 /**
- * Headless balance runner: `pnpm sim:balance [--matches 40] [--mode researchRace]
+ * Headless balance runner: `pnpm sim:balance [--matches 40] [--first-seed 1] [--mode researchRace]
  * [--snails 2] [--turns 60] [--style island|...] [--out file.json]`. Dashboard goes to stderr, JSON to stdout or
  * `--out`.
  */
@@ -21,6 +21,7 @@ if (arg('style') !== undefined && style === undefined) {
 const options: BalanceOptions = {
   registries: loadContentPacks([basePack]).registries,
   matches: Number(arg('matches') ?? 40),
+  firstSeed: Number(arg('first-seed') ?? 1),
   mode: arg('mode') === 'researchRace' ? 'researchRace' : 'elimination',
   snailsPerTeam: Number(arg('snails') ?? 2),
   turnCap: Number(arg('turns') ?? 60),

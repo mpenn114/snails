@@ -12,6 +12,8 @@ export const pepperSneeze = {
   launch: { minSpeed: 1, maxSpeed: 1, gravityScale: 0, windScale: 0, projectileRadius: 0.1 },
   fuseSeconds: 0,
   melee: { reach: 2.2 },
+  // The shove matters more than the sting.
+  aiHint: { radius: 2.2, maxDamage: 20, knockback: 14 },
   effects: [
     {
       type: 'damage',

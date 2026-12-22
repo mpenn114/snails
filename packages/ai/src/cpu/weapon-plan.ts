@@ -61,7 +61,7 @@ const CATEGORY_ORDER: Readonly<Record<string, number>> = {
 
 /** Cost multiplier of spending one use of a weapon with `stock` left: infinite is 1, rare costs more. */
 export function stockCost(stock: number): number {
-  return Number.isFinite(stock) ? 1 + 2 / Math.max(1, stock) : 1;
+  return Number.isFinite(stock) ? 1 + 0.4 / Math.max(1, stock) : 1;
 }
 
 /** Score divided by cost for positive scores, multiplied for negative ones (costly = worse). */
@@ -182,8 +182,8 @@ export function budgetShape(samples: number): { weapons: number; targets: number
 }
 
 /**
- * The weapons to evaluate this turn: the best `n - 1` plus one rotating through the rest, so a
- * large arsenal still gets used without spending samples on everything.
+ * The weapons to evaluate this turn: the most preferred one plus a window that rotates through
+ * all the others, so the whole arsenal gets used without spending samples on everything.
  */
 export function chooseArsenal(
   usable: readonly WeaponDefinition[],
@@ -191,10 +191,9 @@ export function chooseArsenal(
   turnNumber: number,
 ): WeaponDefinition[] {
   if (usable.length <= n) return [...usable];
-  const best = usable.slice(0, n - 1);
-  const rest = usable.slice(n - 1);
-  const extra = rest[turnNumber % rest.length];
-  return extra ? [...best, extra] : best;
+  const [first, ...rest] = usable as [WeaponDefinition, ...WeaponDefinition[]];
+  const start = turnNumber * Math.max(1, n - 1);
+  return [first, ...Array.from({ length: n - 1 }, (_, i) => rest[(start + i) % rest.length]!)];
 }
 
 /**

@@ -9,12 +9,13 @@ import type { TechVisualLookup } from './research/shell-look.js';
 import { SplashEffects } from './effects/splash-effects.js';
 import { moodForSeed, moodSeedFromGrid, type MoodName } from './environment/mood.js';
 import { createWindParticles, type WindParticles } from './environment/wind-particles.js';
-import { ScheduledLayer } from './effects/scheduled-layer.js';
-import { AreaLayer } from './effects/area-layer.js';
-import { ObjectLayer } from './effects/object-layer.js';
-import { HillLayer } from './effects/hill-layer.js';
+import type { ScheduledLayer } from './effects/scheduled-layer.js';
+import { makeItemLayers } from './effects/item-layers.js';
+import type { AreaLayer } from './effects/area-layer.js';
+import type { ObjectLayer } from './effects/object-layer.js';
+import type { HillLayer } from './effects/hill-layer.js';
 import { StrandEffects } from './effects/strand-effects.js';
-import { CrateLayer } from './effects/crate-layer.js';
+import type { CrateLayer } from './effects/crate-layer.js';
 import { ProjectileLayer } from './effects/projectile-layer.js';
 import { SnapshotBuffer } from './interpolation.js';
 import { createGltfModelLoader, type ModelLoader } from './props/model-loader.js';
@@ -123,17 +124,6 @@ interface Built {
 
 function aoMode(detail: boolean): 'full' | 'cheap' {
   return detail ? 'full' : 'cheap';
-}
-
-/** The layers that draw the items lying in the world. */
-function makeItemLayers() {
-  return {
-    areas: new AreaLayer(),
-    scheduled: new ScheduledLayer(),
-    crates: new CrateLayer(),
-    objects: new ObjectLayer(),
-    hill: new HillLayer(),
-  };
 }
 
 /**

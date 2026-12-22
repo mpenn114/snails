@@ -52,3 +52,20 @@ export function wireHill(s: GameState): { hill?: NonNullable<DecodedSnapshot['hi
     },
   };
 }
+
+/** Every snail of the match, in roster order, with its stance flags. */
+export function wireSnails(s: GameState): DecodedSnapshot['snails'] {
+  return s.teams.flatMap((t) =>
+    t.snails.map((n) => ({
+      id: n.id,
+      position: n.position,
+      velocity: n.velocity,
+      facing: n.facing,
+      health: n.health,
+      state: snailWireState(n),
+      aim: n.aim ?? { angle: 0, power: 0 },
+      ...(n.shelled ? { shelled: true } : {}),
+      ...(n.hatchling ? { hatchling: true } : {}),
+    })),
+  );
+}
