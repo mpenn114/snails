@@ -1,10 +1,6 @@
 import type { MatchRenderer } from '@snails/render';
-import type { Vec3 } from '@snails/core';
 import { Presentation } from './presentation';
 import { injectHudStyles } from './styles';
-
-/** Victory orbit: close enough to read the winners, slow enough to enjoy. */
-const ORBIT = { distance: 8, pitch: 0.34, rate: 0.3 };
 
 /**
  * Builds the presentation on top of a renderer: styles, camera celebration and the per-frame
@@ -19,13 +15,7 @@ export function createBroadcast(
   const presentation = new Presentation(
     root,
     {
-      celebrate: (centre: Vec3) => {
-        const rig = renderer.cameraRig;
-        if (!rig) return;
-        const still = document.body.classList.contains('reduced-motion');
-        rig.setShot({ kind: 'orbit', center: centre, ...ORBIT, rate: still ? 0 : ORBIT.rate });
-        rig.setMode('cinematic');
-      },
+      celebrate: (ids) => renderer.celebrate(ids),
     },
     random,
   );
