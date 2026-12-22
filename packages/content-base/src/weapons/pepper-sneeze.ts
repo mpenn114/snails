@@ -24,5 +24,5 @@ export const pepperSneeze = {
       announce: false,
     },
   ],
-  ammo: 2,
+  ammo: 1,
 } satisfies WeaponDefinition;
