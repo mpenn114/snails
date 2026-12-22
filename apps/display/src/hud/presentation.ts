@@ -1,4 +1,4 @@
-import type { GameSnapshot, SimEvent, Vec3 } from '@snails/core';
+import type { GameSnapshot, SimEvent } from '@snails/core';
 import type { HudModel } from '../match/hud-model';
 import { Announcer, topAnnouncement } from './announcer';
 import { computeAwards, pickMvp } from './awards';
@@ -16,8 +16,8 @@ import type { Winner } from './victory-html';
 
 /** Camera actions the presentation asks the app for. */
 export interface PresentationPorts {
-  /** Orbit the winners for the victory moment. */
-  celebrate: (centre: Vec3) => void;
+  /** Cut to the winners for the victory moment (their living snails). */
+  celebrate: (snailIds: string[]) => void;
 }
 
 /** Match facts needed by the presentation. */
@@ -255,18 +255,7 @@ export class Presentation {
     const team = this.facts.roster.teams.find((t) => t.colour === winner.colour);
     const winners = stats.filter((s) => s.teamId === team?.id);
     const roll = winners.map((s) => ({ name: s.name, alive: s.deaths === 0 }));
-    const alive = winners
-      .filter((s) => s.deaths === 0)
-      .flatMap((s) => this.tracker.position(s.snailId) ?? []);
-    if (alive.length) {
-      const sum = alive.reduce((a, p) => ({ x: a.x + p.x, y: a.y + p.y, z: a.z + p.z }), {
-        x: 0,
-        y: 0,
-        z: 0,
-      });
-      const n = alive.length;
-      this.ports.celebrate({ x: sum.x / n, y: sum.y / n + 0.5, z: sum.z / n });
-    }
+    this.ports.celebrate(winners.filter((s) => s.deaths === 0).map((s) => s.snailId));
     this.el.classList.add('over');
     this.victory.start({
       winner,

@@ -33,9 +33,10 @@ export function titleHtml(winner: Winner, roll: readonly RollSnail[]): string {
     )
     .join('');
   const size = Math.min(9, 112 / Math.max(10, name.length));
+  // Team names can be singular or plural, so the headline never needs a verb to agree with them.
   return (
-    `<div class="title"><span class="kicker">${winner.name ? 'Victory' : 'Game over'}</span><br>` +
-    `<span class="winner display" style="font-size:${size.toFixed(1)}vw">${winner.name ? `${esc(name)} wins!` : esc(name)}</span><br>` +
+    `<div class="title"><span class="kicker">${winner.name ? 'Victory for' : 'Game over'}</span><br>` +
+    `<span class="winner display" style="font-size:${size.toFixed(1)}vw">${esc(name)}</span><br>` +
     `<span class="sub display">${sub}</span></div><div class="roll">${snails}</div>`
   );
 }

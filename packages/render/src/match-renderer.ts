@@ -1,26 +1,38 @@
 import * as THREE from 'three';
 import { SdfGrid } from '@snails/core';
 import type { GameSnapshot, SimEvent, TerrainStyle } from '@snails/core';
-import { CameraRig, type CameraMode, type CameraRigOptions } from './camera/camera-rig.js';
-import { ExplosionEffects } from './effects/explosion-effects.js';
+import { createCinema, type Cinema, type CinemaOptions } from './camera/cinema.js';
+import type { CameraMode, CameraRig, CameraRigOptions } from './camera/camera-rig.js';
+import { createMatchRig, wantsStillCamera } from './camera/rig-setup.js';
+import type { Point3 } from './camera/camera-pose.js';
+import type { ExplosionEffects } from './effects/explosion-effects.js';
 import { TechUnlockBurst } from './effects/tech-unlock-burst.js';
 import { ResearchVisuals, type TeamResearchInput } from './research/research-visuals.js';
 import type { TechVisualLookup } from './research/shell-look.js';
-import { SplashEffects } from './effects/splash-effects.js';
+import type { SplashEffects } from './effects/splash-effects.js';
 import { moodForSeed, moodSeedFromGrid, type MoodName } from './environment/mood.js';
-import { createWindParticles, type WindParticles } from './environment/wind-particles.js';
+import type { WindParticles } from './environment/wind-particles.js';
+import {
+  cloneGrid,
+  makeExplosions,
+  makeProjectiles,
+  makeProps,
+  makeSplashes,
+  makeStrands,
+  makeWind,
+} from './match-factories.js';
 import type { ScheduledLayer } from './effects/scheduled-layer.js';
-import { makeItemLayers } from './effects/item-layers.js';
 import type { AreaLayer } from './effects/area-layer.js';
 import type { ObjectLayer } from './effects/object-layer.js';
 import type { HillLayer } from './effects/hill-layer.js';
-import { StrandEffects } from './effects/strand-effects.js';
+import type { StrandEffects } from './effects/strand-effects.js';
 import type { CrateLayer } from './effects/crate-layer.js';
-import { ProjectileLayer } from './effects/projectile-layer.js';
+import type { ProjectileLayer } from './effects/projectile-layer.js';
+import { makeItemLayers } from './effects/item-layers.js';
 import { SnapshotBuffer } from './interpolation.js';
 import { createGltfModelLoader, type ModelLoader } from './props/model-loader.js';
-import { PropLayer } from './props/prop-layer.js';
-import type { QualityTier, TierProfile } from './quality.js';
+import type { PropLayer } from './props/prop-layer.js';
+import type { QualityTier } from './quality.js';
 import type { FrameUpdater, RenderState } from './render-loop.js';
 import type { LabelTextureFactory } from './snail-assets.js';
 import { SnailLayer } from './snail-layer.js';
@@ -77,6 +89,8 @@ export interface MatchRendererDeps {
   terrainTextures?: TerrainTextureSources;
   /** Camera rig overrides (the phone uses a three-quarter follow yaw offset). */
   rigOptions?: Partial<CameraRigOptions>;
+  /** Broadcast extras (replay, slow motion); the TV display turns them on. */
+  cinema?: CinemaOptions;
 }
 
 /** An extra per-frame layer plugged in via {@link MatchRenderer.addLayer}. */
@@ -87,16 +101,6 @@ export interface ExtraLayer {
   group?: THREE.Object3D;
   /** Per-frame updater. */
   updater?: FrameUpdater;
-}
-
-/** Wind mote count at particleScale 1. */
-const WIND_PARTICLE_BASE_COUNT = 600;
-
-function cloneGrid(g: SdfGrid): SdfGrid {
-  const c = new SdfGrid(g.nx, g.ny, g.nz, g.cellSize, 1, g.chunkSize);
-  c.data.set(g.data);
-  c.takeDirtyChunks();
-  return c;
 }
 
 /** Layers and managers that exist only between `init` and teardown. */
@@ -118,12 +122,9 @@ interface Built {
   unlock: TechUnlockBurst;
   rig: CameraRig;
   wind: WindParticles;
+  cinema: Cinema;
   material: TerrainMaterial;
   removers: (() => void)[];
-}
-
-function aoMode(detail: boolean): 'full' | 'cheap' {
-  return detail ? 'full' : 'cheap';
 }
 
 /**
@@ -141,7 +142,10 @@ export class MatchRenderer {
 
   /** Creates an idle renderer; nothing is built until `init`. */
   constructor(private readonly deps: MatchRendererDeps) {
-    this.buffer = new SnapshotBuffer({ now: deps.now });
+    this.buffer = new SnapshotBuffer({
+      now: deps.now,
+      lagMs: () => (this.built?.cinema.warp.lag ?? 0) * 1000,
+    });
   }
 
   /** The game view (null before `init`). */
@@ -198,38 +202,32 @@ export class MatchRenderer {
     const { grid: source, waterLevel, mapStyle = 'island' } = init;
     const q = view.quality;
     const grid = cloneGrid(source);
-    const transport = this.deps.makeTransport?.() ?? createWorkerPool(2);
-    const material = createMatchTerrainMaterial(
-      view.tier,
-      { grid: source, waterLevel, mapStyle },
-      this.deps.terrainTextures,
-    );
-    const terrain = new TerrainMeshManager({
-      ...{ grid, transport, material },
-      budgetMs: q.chunkBudgetMs,
-      lodDistance: q.terrainLodDistance,
-      shadows: q.shadows,
-      ambientOcclusion: aoMode(q.terrainDetail),
-    });
-    terrain.markAllDirty();
-    view.roots.terrain.add(terrain.group);
+    const { material, terrain } = this.makeTerrain(view, grid, { source, waterLevel, mapStyle });
     const snails = this.makeSnails(view, grid);
     snails.setWaterLevel(waterLevel);
-    const projectiles = this.makeProjectiles(q);
+    const projectiles = makeProjectiles(q);
     const items = makeItemLayers();
     const { areas, scheduled, crates, objects, hill } = items;
-    const strands = this.makeStrands(q.particleScale);
-    const explosions = this.makeExplosions(q.particleScale, q.maxDynamicLights);
-    const props = this.makeProps(grid, waterLevel, q, mapStyle);
+    const strands = makeStrands(q.particleScale, this.deps.random);
+    const explosions = makeExplosions(q.particleScale, q.maxDynamicLights, this.deps.random);
+    const loader = () => this.deps.modelLoader ?? (this.ownedLoader ??= createGltfModelLoader());
+    const base = this.deps.modelBaseUrl;
+    const props = makeProps(grid, waterLevel, q, mapStyle, base, loader);
     view.roots.entities.add(snails.group, snails.debrisGroup, ...(props ? [props.group] : []));
-    const splashes = this.makeSplashes(view, source, waterLevel);
-    const wind = this.makeWind(grid, q.particleScale);
+    const splashes = makeSplashes(view, source, waterLevel, this.deps.random);
+    const wind = makeWind(grid, q.particleScale, this.deps.random);
     const unlock = this.makeUnlock(view, snails);
     const effects = [projectiles, areas, scheduled, explosions, splashes, strands, crates].map(
       (l) => l.group,
     );
     view.roots.effects.add(...effects, objects.group, hill.group, wind.object);
-    const rig = createRig(view.camera, grid, this.deps.rigOptions);
+    const rig = createMatchRig(view.camera, grid, this.deps.rigOptions);
+    const cinema = createCinema(
+      { view, rig, grid, terrain, material, live: this.buffer },
+      [explosions, snails, objects],
+      this.deps.cinema,
+      wantsStillCamera(this.deps.rigOptions),
+    );
     const built: Built = {
       view,
       terrain,
@@ -244,11 +242,36 @@ export class MatchRenderer {
       unlock,
       rig,
       wind,
+      cinema,
       material,
       removers: [],
     };
     this.registerUpdaters(built);
     return built;
+  }
+
+  private makeTerrain(
+    view: GameView,
+    grid: SdfGrid,
+    look: { source: SdfGrid; waterLevel: number; mapStyle: TerrainStyle },
+  ): { material: TerrainMaterial; terrain: TerrainMeshManager } {
+    const q = view.quality;
+    const transport = this.deps.makeTransport?.() ?? createWorkerPool(2);
+    const material = createMatchTerrainMaterial(
+      view.tier,
+      { grid: look.source, waterLevel: look.waterLevel, mapStyle: look.mapStyle },
+      this.deps.terrainTextures,
+    );
+    const terrain = new TerrainMeshManager({
+      ...{ grid, transport, material },
+      budgetMs: q.chunkBudgetMs,
+      lodDistance: q.terrainLodDistance,
+      shadows: q.shadows,
+      ambientOcclusion: q.terrainDetail ? 'full' : 'cheap',
+    });
+    terrain.markAllDirty();
+    view.roots.terrain.add(terrain.group);
+    return { material, terrain };
   }
 
   private makeUnlock(view: GameView, snails: SnailLayer): TechUnlockBurst {
@@ -274,52 +297,16 @@ export class MatchRenderer {
     return layer;
   }
 
-  private makeStrands(quality: number): StrandEffects {
-    return new StrandEffects({
-      quality,
-      ...(this.deps.random ? { random: this.deps.random } : {}),
-    });
-  }
-
-  private makeProjectiles(q: TierProfile): ProjectileLayer {
-    return new ProjectileLayer({
-      shadows: q.shadows,
-      quality: q.particleScale,
-      maxLights: Math.min(1, q.maxDynamicLights),
-    });
-  }
-
-  private makeExplosions(quality: number, maxLights: number): ExplosionEffects {
-    return new ExplosionEffects({
-      quality,
-      maxLights,
-      ...(this.deps.random ? { random: this.deps.random } : {}),
-    });
-  }
-
-  private makeWind(grid: SdfGrid, particleScale: number): WindParticles {
-    const ws = grid.worldSize();
-    return createWindParticles({
-      bounds: { min: new THREE.Vector3(0, 0, 0), max: new THREE.Vector3(ws.x, ws.y, ws.z) },
-      count: Math.round(WIND_PARTICLE_BASE_COUNT * particleScale),
-      ...(this.deps.random ? { random: this.deps.random } : {}),
-    });
-  }
-
-  private makeSplashes(view: GameView, source: SdfGrid, waterLevel: number): SplashEffects {
-    view.water?.setTerrain(source);
-    return new SplashEffects({
-      level: waterLevel,
-      quality: view.quality.particleScale,
-      ...(this.deps.random ? { random: this.deps.random } : {}),
-    });
-  }
-
   private registerUpdaters(b: Built): void {
     const add = (fn: FrameUpdater): void => {
       b.removers.push(b.view.addUpdater(fn));
     };
-    add((dt, s) => b.rig.update(dt, s));
+    b.view.loop.setTimeScale((dt) => b.cinema.warp.advance(dt));
+    add((dt, s, real = dt) => {
+      b.cinema.update(real);
+      // The director sees the replayed state once a replay has swapped the source.
+      b.rig.update(real, s);
+    });
     add(() => {
       const t = b.rig.pose().target;
       b.terrain.setFocus(new THREE.Vector3(t.x, t.y, t.z));
@@ -352,7 +339,9 @@ export class MatchRenderer {
 
   /** Feeds a server snapshot into the interpolation buffer; false if it was dropped. */
   pushSnapshot(snapshot: GameSnapshot): boolean {
-    return this.buffer.push(snapshot);
+    const added = this.buffer.push(snapshot);
+    if (added) this.built?.cinema.snapshot(snapshot);
+    return added;
   }
 
   /** Sets where tech `visual` payloads come from (the content registry's technologies). */
@@ -375,6 +364,10 @@ export class MatchRenderer {
 
   /** Fans events out to the terrain replica and explosion effects. */
   handleEvents(events: readonly SimEvent[]): void {
+    // Before the carve: ends a replay the match has moved past and remembers the ground.
+    this.built?.cinema.before(events);
+    const live = this.buffer.getState()?.snapshot ?? null;
+    this.built?.rig.director?.events(events, live);
     this.built?.replica.applyEvents(events);
     this.built?.explosions.handleEvents(events);
     this.built?.strands.handleEvents(events);
@@ -388,6 +381,33 @@ export class MatchRenderer {
     for (const e of events) {
       if (e.type === 'explosion') scorch.add(e.position.x, e.position.y, e.position.z, e.radius);
     }
+    this.built?.cinema.after(events);
+  }
+
+  /** Shows the likely flight path of the current aim to the camera director (null clears it). */
+  setAimPath(path: readonly Point3[] | null): void {
+    this.built?.rig.director?.setAim(path);
+  }
+
+  /** Cuts to the heroic victory shot of these snails. */
+  celebrate(snailIds: readonly string[]): void {
+    this.built?.cinema.stop();
+    this.built?.rig.setMode('follow');
+    this.built?.rig.director?.celebrate(snailIds);
+  }
+
+  /** Ends an instant replay early. */
+  skipReplay(): boolean {
+    const replaying = this.built?.cinema.replaying ?? false;
+    this.built?.cinema.stop();
+    return replaying;
+  }
+
+  /** Applies the reduced-motion choice to shake, hit-stop, punch and slow motion. */
+  setReducedMotion(reduced: boolean): void {
+    this.built?.rig.shake.setScale(reduced ? 0 : 1);
+    this.built?.cinema.setReducedMotion(reduced);
+    this.built?.rig.director?.setReducedMotion(reduced);
   }
 
   /** Adds camera shake for each explosion, scaled by blast size and distance from the camera. */
@@ -462,35 +482,10 @@ export class MatchRenderer {
     b.view.dispose();
   }
 
-  /** Builds the cosmetic prop layer when a model URL prefix is configured. */
-  private makeProps(grid: SdfGrid, waterLevel: number, q: TierProfile, style: TerrainStyle) {
-    const { propCount: count, shadows } = q;
-    const baseUrl = this.deps.modelBaseUrl;
-    if (!baseUrl || count <= 0) return null;
-    const loader = this.deps.modelLoader ?? (this.ownedLoader ??= createGltfModelLoader());
-    return new PropLayer({ grid, waterLevel, count, baseUrl, loader, shadows, garden: style });
-  }
-
   /** Disposes everything. */
   dispose(): void {
     this.teardown();
     this.ownedLoader?.dispose();
     this.ownedLoader = null;
   }
-}
-
-/** Camera rig framing the island (overview extent 0.8 x map span) with terrain-aware clamping. */
-function createRig(
-  camera: THREE.PerspectiveCamera,
-  grid: SdfGrid,
-  extra: Partial<CameraRigOptions> = {},
-): CameraRig {
-  const ws = grid.worldSize();
-  return new CameraRig(camera, {
-    mode: 'follow',
-    shot: { kind: 'overview', rate: 0.05, extent: Math.max(ws.x, ws.z) * 0.8 },
-    bounds: { min: { x: -20, y: 0, z: -20 }, max: { x: ws.x + 20, y: ws.y + 40, z: ws.z + 20 } },
-    sdf: (x, y, z) => grid.sampleLinear({ x, y, z }),
-    ...extra,
-  });
 }

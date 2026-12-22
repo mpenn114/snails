@@ -10,6 +10,9 @@ import {
   injectTheme,
 } from '@snails/render';
 import type { QualityTier } from '@snails/render';
+import type { GameSnapshot } from '@snails/core';
+import { aimWithCamera, mountManualCamera } from './match/camera-controls';
+import { mountReplayTag } from './hud/replay-tag';
 import { createDisplayAudio } from './audio/display-audio';
 import { DisplayClient, relativeWsUrl } from './net/client';
 import { fetchInfo, buildJoinUrl } from './lobby/lobby-logic';
@@ -59,6 +62,7 @@ const renderer = new MatchRenderer({
   rigOptions: { panSlowdown: motion.panSlowdown, shakeScale: motion.shakeScale },
   makeView: ({ bounds, waterLevel }) =>
     createGameView(canvas, { tier, terrainBounds: bounds, waterLevel, postProcessing: true }),
+  cinema: { broadcast: true, onReplay: (reason) => replayTag.show(reason) },
 });
 renderer.setTier(tier);
 const onResize = (): void => renderer.resize(window.innerWidth, window.innerHeight);
@@ -73,6 +77,9 @@ const root = document.getElementById('lobby-root') as HTMLElement;
 const lobby = mountLobbyScreen(root);
 const help = mountHelpPanel(root);
 const banner = mountBanner(root);
+const replayTag = mountReplayTag(root);
+mountManualCamera(canvas, renderer);
+let latest: GameSnapshot | null = null;
 const techs = new Map(technologies.map((t) => [t.id, t]));
 renderer.setTechVisuals((id) => techs.get(id)?.visual);
 const broadcast = createBroadcast(renderer, root);
@@ -83,15 +90,21 @@ const adapter = new MatchAdapter({
       text: bannerText(r.teamName, techs.get(r.techId)?.name ?? r.techId),
       colour: r.colour,
     }),
-  aim: aimHint,
+  aim: aimWithCamera(aimHint, renderer, () => latest),
   buildInit: buildTerrainInit,
   onHud: (m) => broadcast.update(m),
   onMatchStart: (m) => broadcast.start(rosterFacts(m)),
-  onSnapshot: (s) => broadcast.snapshot(s),
+  onSnapshot: (s) => {
+    latest = s;
+    broadcast.snapshot(s);
+  },
   onEvents: (e) => broadcast.events(e),
   onMatchVisible: (visible) => {
     broadcast.setVisible(visible);
-    if (!visible) banner.clear();
+    if (!visible) {
+      banner.clear();
+      replayTag.show(null);
+    }
   },
 });
 (window as unknown as { __snailsTerrain: unknown }).__snailsTerrain = createTerrainProbe(
@@ -120,7 +133,10 @@ client.onMessage = (m) => {
   }
 };
 const demo = params.get('demo');
-if (demo) {
+if (demo === 'reel') {
+  lobby.hide();
+  void import('./harness/reel').then((d) => d.runReel(root, params));
+} else if (demo) {
   // Screenshot and design harness: a scripted match instead of a server connection.
   void import('./harness/hud-demo').then((d) =>
     d.runDemo(demo, { renderer, broadcast, root, hideLobby: () => lobby.hide() }),
@@ -136,7 +152,9 @@ mountHostControls({
   renderer,
   tier,
   reducedMotion: motion.reduced,
-  skip: () => broadcast.skip(),
+  skip: () => {
+    if (!renderer.skipReplay()) broadcast.skip();
+  },
 });
 setInterval(() => displayAudio.tick(performance.now()), 100);
 const prevOnMessage = client.onMessage;

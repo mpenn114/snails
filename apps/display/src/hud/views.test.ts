@@ -60,7 +60,8 @@ describe('broadcast views', () => {
   it('titles winners, draws and hill wins', () => {
     const roll = [{ name: 'Al', alive: false }];
     const win = titleHtml({ name: 'Red', colour: '#f00', reason: 'hill' }, roll);
-    expect(win).toContain('Red wins!');
+    expect(win).toContain('Victory for');
+    expect(win).toContain('>Red</span>');
     expect(win).toContain('King of the hill');
     expect(win).toContain('fallen');
     expect(titleHtml({ name: null, colour: null }, [])).toContain('Draw!');
