@@ -1,0 +1,340 @@
+import type { GameSnapshot, SimEvent } from '@snails/core';
+import type { CameraPose, Point3 } from './camera-pose.js';
+import * as shots from './director-shots.js';
+import type { ShotContext } from './director-shots.js';
+import { fitPoints, keepAboveWater, sideYaw } from './shot-math.js';
+
+/** The kind of shot on screen. */
+export type ShotKind =
+  | 'follow'
+  | 'establish'
+  | 'intro'
+  | 'aim'
+  | 'chase'
+  | 'impact'
+  | 'reaction'
+  | 'drown'
+  | 'crate'
+  | 'sudden'
+  | 'replay'
+  | 'victory';
+
+/** What the director wants the camera to do this frame. */
+export interface DirectorFrame {
+  kind: ShotKind;
+  pose: CameraPose;
+  /** Jump straight there instead of easing. */
+  cut: boolean;
+  /** Smoothing time in seconds. */
+  smooth: number;
+}
+
+/** Director tuning. */
+export interface DirectorOptions {
+  /** No swoops: intros cut straight to the snail. */
+  reducedMotion?: boolean;
+}
+
+/** Seconds each held shot lasts. */
+export const IMPACT_HOLD = 1.2;
+const DURATIONS = { establish: 2.4, intro: 2.2, reaction: 1.5, drown: 2.2, sudden: 3 } as const;
+
+interface Held {
+  kind: 'establish' | 'intro' | 'impact' | 'reaction' | 'drown' | 'sudden';
+  t: number;
+  dur: number;
+  at?: Point3;
+  radius?: number;
+  victims?: string[];
+  snailId?: string;
+}
+
+const SMOOTH: Record<ShotKind, number> = {
+  follow: 0.5,
+  establish: 0.8,
+  intro: 0.55,
+  aim: 0.6,
+  chase: 0.28,
+  impact: 0.35,
+  reaction: 0.5,
+  drown: 0.45,
+  crate: 0.4,
+  sudden: 0.9,
+  replay: 0.3,
+  victory: 0.9,
+};
+
+/**
+ * A television-style director: picks a shot from the match's snapshots and events and describes
+ * it as a camera pose. Pure apart from its own clock; it never moves the camera itself.
+ */
+export class Director {
+  private held: Held | null = null;
+  private queue: Held[] = [];
+  private aimPath: readonly Point3[] | null = null;
+  private winners: string[] | null = null;
+  private side = 1;
+  private axis: { from: Point3; to: Point3 } | null = null;
+  private activeId: string | null = null;
+  private turnStart: Point3 | null = null;
+  private clock = 0;
+  private lastYaw = 0;
+  private lastKind: ShotKind = 'follow';
+  private turns = 0;
+  private replay: { origin: Point3; impact: Point3; t: number } | null = null;
+
+  constructor(private readonly opts: DirectorOptions = {}) {}
+
+  /** The current shot kind. */
+  get kind(): ShotKind {
+    return this.lastKind;
+  }
+
+  /** True while an impact, reaction or drowning is still being shown. */
+  get busy(): boolean {
+    const k = this.held?.kind;
+    return k === 'impact' || k === 'reaction' || k === 'drown' || this.queue.length > 0;
+  }
+
+  /** The likely flight path of the current aim (null when nobody is aiming). */
+  setAim(path: readonly Point3[] | null): void {
+    this.aimPath = path && path.length > 1 ? path : null;
+  }
+
+  /** Switches to the heroic victory shot of these snails. */
+  celebrate(snailIds: readonly string[]): void {
+    this.winners = [...snailIds];
+    this.held = null;
+    this.queue = [];
+  }
+
+  /** Shows a replayed shot from a second, low angle until {@link endReplay}. */
+  startReplay(m: { origin: Point3; impact: Point3 }): void {
+    this.replay = { origin: { ...m.origin }, impact: { ...m.impact }, t: 0 };
+    this.held = null;
+    this.queue = [];
+    this.lastKind = 'replay';
+  }
+
+  /** Returns to the live match. */
+  endReplay(): void {
+    this.replay = null;
+  }
+
+  /** Forgets the match. */
+  reset(): void {
+    this.held = null;
+    this.queue = [];
+    this.aimPath = this.winners = this.axis = null;
+    this.replay = null;
+    this.activeId = null;
+    this.turns = 0;
+  }
+
+  /** Reacts to a live event batch. */
+  events(events: readonly SimEvent[], snapshot: GameSnapshot | null): void {
+    const hurt = new Map<string, number>();
+    for (const e of events) if (e.type === 'snailDamaged') hurt.set(e.snailId, e.amount);
+    const worst = [...hurt].sort((a, b) => b[1] - a[1])[0]?.[0];
+    let drowned: string | null = null;
+    let blast: { at: Point3; radius: number } | null = null;
+    for (const e of events) {
+      if (e.type === 'explosion') blast = { at: { ...e.position }, radius: e.radius };
+      else if (e.type === 'snailDrowned') drowned = e.snailId;
+      else if (e.type === 'suddenDeathStarted') this.interrupt('sudden', {});
+    }
+    if (blast) {
+      this.interrupt('impact', { at: blast.at, radius: blast.radius, victims: [...hurt.keys()] });
+      this.held!.dur = IMPACT_HOLD;
+    }
+    if (worst && !drowned) this.queue.push(this.make('reaction', { snailId: worst }));
+    if (drowned && snapshot) {
+      const at = shots.findSnail(snapshot, drowned)?.snail.position;
+      if (at) this.queue.push(this.make('drown', { at: { ...at }, snailId: drowned }));
+    }
+  }
+
+  private make(kind: Held['kind'], data: Partial<Held>): Held {
+    const dur = kind === 'impact' ? IMPACT_HOLD : DURATIONS[kind];
+    return { kind, t: 0, dur, ...data };
+  }
+
+  private interrupt(kind: Held['kind'], data: Partial<Held>): void {
+    this.held = this.make(kind, data);
+    this.queue = this.queue.filter((q) => q.kind === 'drown');
+  }
+
+  /** Advances by `dt` seconds and returns the shot, or null when there is nothing to frame. */
+  update(dt: number, s: GameSnapshot | null, ctx: ShotContext): DirectorFrame | null {
+    if (!s) return null;
+    this.clock += dt;
+    this.turnChange(s);
+    this.tickHeld(dt, s);
+    const prev = this.lastKind;
+    const shot = this.choose(s, ctx);
+    if (!shot) return null;
+    const [kind, pose] = shot;
+    keepAboveWater(pose, s.terrain?.waterLevel ?? 0);
+    this.lastKind = kind;
+    this.lastYaw = pose.yaw;
+    const still = this.opts.reducedMotion === true;
+    const cut = kind !== prev && (kind === 'reaction' || (still && kind !== 'follow'));
+    return { kind, pose, cut, smooth: SMOOTH[kind] };
+  }
+
+  private replayShot(
+    r: NonNullable<Director['replay']>,
+    s: GameSnapshot,
+    ctx: ShotContext,
+  ): CameraPose {
+    const flying = s.projectiles[0]?.position;
+    const points = [shots.headOf(r.impact, 0.6), shots.headOf(flying ?? r.impact, 0.4)];
+    if (flying) points.push(shots.headOf(r.impact, 3));
+    // Low and from beyond the target, looking back up the line of fire.
+    const yaw = sideYaw(r.origin, r.impact, -this.side, 1.15);
+    const pose = fitPoints(points, {
+      yaw,
+      pitch: 0.16,
+      lens: ctx.lens,
+      minDistance: 9,
+      maxDistance: 30,
+    });
+    return pose;
+  }
+
+  private turnChange(s: GameSnapshot): void {
+    const id = s.turn.activeSnailId;
+    if (id === this.activeId) return;
+    this.activeId = id;
+    this.aimPath = null;
+    this.axis = null;
+    const found = shots.findSnail(s, id);
+    this.turnStart = found ? { ...found.snail.position } : null;
+    if (!found) return;
+    // A new round opens on the whole garden.
+    if (this.turns % Math.max(1, s.teams.length) === 0) this.queue.push(this.make('establish', {}));
+    this.queue.push(this.make('intro', { snailId: found.snail.id }));
+    this.turns += 1;
+  }
+
+  private tickHeld(dt: number, s: GameSnapshot): void {
+    const h = this.held;
+    if (h) {
+      h.t += dt;
+      const flying = s.projectiles.length > 0;
+      const opening = h.kind === 'intro' || h.kind === 'establish';
+      // The player getting on with it (moving, aiming, firing) ends the opening shots.
+      if (h.t >= h.dur || (opening && (flying || this.aimPath !== null || this.hasMoved(s))))
+        this.held = null;
+    }
+    if (!this.held) this.held = this.queue.shift() ?? null;
+  }
+
+  private hasMoved(s: GameSnapshot): boolean {
+    const p = shots.findSnail(s, this.activeId)?.snail.position;
+    const o = this.turnStart;
+    return !!p && !!o && Math.hypot(p.x - o.x, p.z - o.z) > 0.7;
+  }
+
+  private choose(s: GameSnapshot, ctx: ShotContext): [ShotKind, CameraPose] | null {
+    const victory = this.victory(s, ctx);
+    if (victory) return ['victory', victory];
+    if (this.replay) return ['replay', this.replayShot(this.replay, s, ctx)];
+    const h = this.held;
+    if (h?.kind === 'drown' || h?.kind === 'sudden') return [h.kind, this.heldPose(h, s, ctx)];
+    if (s.projectiles.length > 0) return ['chase', this.chase(s, ctx)];
+    if (h && h.kind !== 'intro' && h.kind !== 'establish')
+      return [h.kind, this.heldPose(h, s, ctx)];
+    const crate = s.crates?.find((c) => !c.grounded);
+    if (crate && !this.aimPath) {
+      const p = shots.headOf(crate.position, 0);
+      return ['crate', { target: p, yaw: this.lastYaw, pitch: 0.12, distance: 12 }];
+    }
+    if (h) return [h.kind, this.heldPose(h, s, ctx)];
+    const active = shots.findSnail(s, this.activeId)?.snail;
+    if (!active) return ['establish', shots.widePose(s, this.clock * 0.06, ctx, 0.4)];
+    if (this.aimPath) return ['aim', this.aim(active.position, this.aimPath, ctx)];
+    return ['follow', shots.shoulderPose(active, 0.6 + Math.sin(this.clock * 0.12) * 0.25)];
+  }
+
+  private aim(shooter: Point3, path: readonly Point3[], ctx: ShotContext): CameraPose {
+    const landing = path[path.length - 1] as Point3;
+    if (this.lastKind !== 'aim') this.side = shots.pickSide(shooter, landing, ctx);
+    this.axis = { from: { ...shooter }, to: { ...landing } };
+    return shots.aimPose(shooter, path, this.side, ctx);
+  }
+
+  private chase(s: GameSnapshot, ctx: ShotContext): CameraPose {
+    let p = s.projectiles[0]!;
+    for (const q of s.projectiles) if (q.age > p.age) p = q;
+    const owner = shots.findSnail(s, p.ownerSnailId);
+    const ahead = {
+      x: p.position.x + p.velocity.x * 0.45,
+      y: Math.max(p.position.y + p.velocity.y * 0.45, s.terrain?.waterLevel ?? 0),
+      z: p.position.z + p.velocity.z * 0.45,
+    };
+    const target = owner ? shots.nearestEnemy(s, owner.teamId, ahead) : null;
+    if (this.lastKind !== 'chase') {
+      const from = owner ? { ...owner.snail.position } : { ...p.position };
+      const known = this.axis && Math.hypot(ahead.x - from.x, ahead.z - from.z) > 1;
+      const to = known ? this.axis!.to : (target ?? ahead);
+      // Keep the side the aim shot used so the line of fire is never crossed.
+      if (this.lastKind !== 'aim') this.side = shots.pickSide(from, to, ctx);
+      this.axis = { from, to: { ...to } };
+    }
+    const axis = this.axis ?? { from: p.position, to: ahead };
+    return shots.chasePose(p.position, ahead, target, axis, this.side, ctx);
+  }
+
+  private heldPose(h: Held, s: GameSnapshot, ctx: ShotContext): CameraPose {
+    const at = h.at ?? { x: 0, y: 0, z: 0 };
+    const snail = shots.findSnail(s, h.snailId)?.snail;
+    switch (h.kind) {
+      case 'impact': {
+        const victims = (h.victims ?? []).flatMap((id) => {
+          const p = shots.findSnail(s, id)?.snail.position;
+          return p && Math.hypot(p.x - at.x, p.z - at.z) < 14 ? [p] : [];
+        });
+        const yaw = this.axis ? sideYaw(this.axis.from, this.axis.to, this.side) : this.lastYaw;
+        return shots.impactPose(at, h.radius ?? 3, victims, yaw, ctx);
+      }
+      case 'reaction':
+        return snail
+          ? shots.facePose(snail, 5.2, 0.55, 0.2)
+          : shots.impactPose(at, 2, [], this.lastYaw, ctx);
+      case 'drown': {
+        const level = s.terrain?.waterLevel ?? at.y;
+        const target = { x: at.x, y: level + 0.5, z: at.z };
+        return { target, yaw: this.lastYaw, pitch: 0.2, distance: 9 - h.t };
+      }
+      case 'intro':
+        return this.introPose(h, snail ?? null, s, ctx);
+      case 'sudden':
+        return shots.widePose(s, this.lastYaw + h.t * 0.03, ctx, 0.22);
+      default:
+        return shots.widePose(s, this.clock * 0.08, ctx, 0.38);
+    }
+  }
+
+  private introPose(
+    h: Held,
+    snail: GameSnapshot['teams'][number]['snails'][number] | null,
+    s: GameSnapshot,
+    ctx: ShotContext,
+  ): CameraPose {
+    if (!snail) return shots.widePose(s, this.clock * 0.08, ctx, 0.38);
+    const still = this.opts.reducedMotion === true;
+    return !still && h.t < 0.7 ? shots.highPose(snail) : shots.facePose(snail);
+  }
+
+  private victory(s: GameSnapshot, ctx: ShotContext): CameraPose | null {
+    if (!this.winners) return null;
+    const winners = this.winners.flatMap((id) => {
+      const f = shots.findSnail(s, id);
+      return f?.snail.alive ? [f.snail] : [];
+    });
+    if (winners.length === 0) return shots.widePose(s, this.clock * 0.1, ctx, 0.3);
+    const swing = this.opts.reducedMotion ? 0 : Math.sin(this.clock * 0.25) * 0.35;
+    return shots.victoryPose(winners, swing, ctx);
+  }
+}

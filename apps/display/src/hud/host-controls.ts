@@ -38,7 +38,7 @@ export interface HostDeps {
 /** Applies the reduced-motion choice to the page and the live camera. */
 export function applyReducedMotion(renderer: MatchRenderer, reduced: boolean): void {
   document.body.classList.toggle('reduced-motion', reduced);
-  renderer.cameraRig?.shake.setScale(reduced ? 0 : 1);
+  renderer.setReducedMotion(reduced);
 }
 
 function controlsFor(deps: HostDeps): PauseControls {

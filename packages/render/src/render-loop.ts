@@ -15,8 +15,11 @@ export interface RenderStateSource {
   getState(): RenderState | null;
 }
 
-/** Per-frame system. `dt` is seconds since the previous frame. */
-export type FrameUpdater = (dt: number, state: RenderState | null) => void;
+/**
+ * Per-frame system. `dt` is render-clock seconds since the previous frame (slowed by hit-stop
+ * and slow motion); `realDt` is the true elapsed time, for cameras and interface.
+ */
+export type FrameUpdater = (dt: number, state: RenderState | null, realDt?: number) => void;
 
 /** Minimal renderer surface (WebGLRenderer satisfies it). */
 export interface RendererLike {
@@ -62,6 +65,8 @@ export interface RenderLoop {
   readonly timings: Readonly<LoopTimings>;
   /** Registers a per-frame updater; returns an unregister function. */
   addUpdater(fn: FrameUpdater): () => void;
+  /** Warps the render clock: maps real seconds to scene seconds (null restores real time). */
+  setTimeScale(warp: ((realDt: number) => number) | null): void;
   /** Replaces the state source. */
   setSource(source: RenderStateSource | null): void;
   /**
@@ -133,15 +138,20 @@ export function createRenderLoop(deps: RenderLoopDeps): RenderLoop {
   let last = 0;
   let disposed = false;
   const post = new PostSlot();
+  let warp: ((realDt: number) => number) | null = null;
   const timings: LoopTimings = { updateMs: 0, renderMs: 0, avgUpdateMs: 0, avgRenderMs: 0 };
   renderer.setPixelRatio(deps.pixelRatio);
   const frame = (): void => {
     handle = scheduler.request(frame);
     const t = now();
-    const dt = Math.min(MAX_FRAME_DT, Math.max(0, (t - last) / 1000));
+    const realDt = Math.min(MAX_FRAME_DT, Math.max(0, (t - last) / 1000));
     last = t;
+    const dt = warp ? warp(realDt) : realDt;
     const state = source?.getState() ?? null;
-    for (const u of updaters) u(dt, state);
+    for (const u of updaters) {
+      if (warp) u(dt, state, realDt);
+      else u(dt, state);
+    }
     const t1 = now();
     if (post.chain) post.chain.render(dt);
     else renderer.render(scene, camera);
@@ -159,6 +169,7 @@ export function createRenderLoop(deps: RenderLoopDeps): RenderLoop {
       return () => void updaters.delete(fn);
     },
     setSource: (s) => void (source = s),
+    setTimeScale: (fn) => void (warp = fn),
     start() {
       if (disposed || handle !== null) return;
       last = now();

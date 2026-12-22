@@ -1,0 +1,202 @@
+import type { GameSnapshot, Snail } from '@snails/core';
+import type { CameraPose, Point3 } from './camera-pose.js';
+import { yawBehindFacing } from './camera-pose.js';
+import { centreOf, chooseSide, fitPoints, sideYaw, type Lens } from './shot-math.js';
+import type { SdfSampler } from './camera-occlusion.js';
+import { clamp } from './damping.js';
+
+/** What the shot builders need to know about the frame. */
+export interface ShotContext {
+  lens: Lens;
+  currentYaw: number;
+  sdf?: SdfSampler | undefined;
+}
+
+/** A snail with its team. */
+export interface Found {
+  snail: Snail;
+  teamId: string;
+}
+
+/** Looks a snail up by id. */
+export function findSnail(s: GameSnapshot, id: string | null | undefined): Found | null {
+  if (!id) return null;
+  for (const t of s.teams) {
+    const snail = t.snails.find((n) => n.id === id);
+    if (snail) return { snail, teamId: t.id };
+  }
+  return null;
+}
+
+/** The point to look at on a snail (a bit above it, so the horizon sits high in frame). */
+export function headOf(p: Point3, lift = 0.9): Point3 {
+  return { x: p.x, y: p.y + lift, z: p.z };
+}
+
+/** The living enemy of `teamId` nearest to `at`. */
+export function nearestEnemy(s: GameSnapshot, teamId: string, at: Point3): Point3 | null {
+  let best: Point3 | null = null;
+  let d = Infinity;
+  for (const t of s.teams) {
+    if (t.id === teamId) continue;
+    for (const n of t.snails) {
+      if (!n.alive) continue;
+      const k = Math.hypot(n.position.x - at.x, n.position.z - at.z);
+      if (k < d) [best, d] = [n.position, k];
+    }
+  }
+  return best;
+}
+
+/** Close three-quarter view of a snail's face (`turn` radians off dead ahead). */
+export function facePose(s: Snail, distance = 4.4, turn = 0.5, pitch = 0.14): CameraPose {
+  return {
+    target: headOf(s.position, 0.75),
+    yaw: -s.facing + turn,
+    pitch,
+    distance,
+  };
+}
+
+/** Over-the-shell view: behind and slightly to the side, looking ahead of the snail. */
+export function shoulderPose(s: Snail, offset: number): CameraPose {
+  const ahead = {
+    x: s.position.x + Math.cos(s.facing) * 2.2,
+    y: s.position.y + 1.3,
+    z: s.position.z - Math.sin(s.facing) * 2.2,
+  };
+  return { target: ahead, yaw: yawBehindFacing(s.facing) + offset, pitch: 0.3, distance: 8.5 };
+}
+
+/** The higher overview that a turn intro swoops down from. */
+export function highPose(s: Snail): CameraPose {
+  return {
+    target: headOf(s.position, 2),
+    yaw: -s.facing + 1.4,
+    pitch: 0.46,
+    distance: 26,
+  };
+}
+
+/** Frames a set of points from the side of the axis `from` → `to`. */
+export function axisPose(
+  points: readonly Point3[],
+  from: Point3,
+  to: Point3,
+  side: number,
+  ctx: ShotContext,
+  limits: { pitch: number; min: number; max: number },
+): CameraPose {
+  return fitPoints(points, {
+    yaw: sideYaw(from, to, side),
+    pitch: limits.pitch,
+    lens: ctx.lens,
+    minDistance: limits.min,
+    maxDistance: limits.max,
+  });
+}
+
+/** Picks the unobstructed side of an axis nearest to the current view. */
+export function pickSide(from: Point3, to: Point3, ctx: ShotContext): number {
+  const points = [from, to];
+  return chooseSide(
+    (side) => axisPose(points, from, to, side, ctx, { pitch: 0.26, min: 10, max: 60 }),
+    ctx.currentYaw,
+    ctx.sdf,
+  );
+}
+
+/** Frames the shooter, the predicted arc's apex and the likely landing zone. */
+export function aimPose(
+  shooter: Point3,
+  path: readonly Point3[],
+  side: number,
+  ctx: ShotContext,
+): CameraPose {
+  const landing = path[path.length - 1] ?? shooter;
+  const apex = path.reduce((a, p) => (p.y > a.y ? p : a), landing);
+  const points = [headOf(shooter, 1.6), headOf(shooter, -0.4), headOf(landing, 0.3), apex];
+  return axisPose(points, shooter, landing, side, ctx, { pitch: 0.24, min: 11, max: 58 });
+}
+
+/** Keeps the projectile and its nearest target framed, pulling out for long flights. */
+export function chasePose(
+  shot: Point3,
+  ahead: Point3,
+  target: Point3 | null,
+  axis: { from: Point3; to: Point3 },
+  side: number,
+  ctx: ShotContext,
+): CameraPose {
+  const points = [shot, ahead];
+  if (target) {
+    const d = Math.hypot(target.x - shot.x, target.z - shot.z);
+    // A far target is only partly included, so the shell stays readable early in a long flight.
+    const k = clamp(28 / Math.max(d, 1), 0, 1);
+    points.push(
+      headOf(
+        { x: shot.x + (target.x - shot.x) * k, y: target.y, z: shot.z + (target.z - shot.z) * k },
+        0.4,
+      ),
+    );
+  }
+  return axisPose(points, axis.from, axis.to, side, ctx, { pitch: 0.2, min: 10, max: 48 });
+}
+
+/** Holds on a blast with the snails it hurt, so the damage numbers can be read. */
+export function impactPose(
+  blast: Point3,
+  radius: number,
+  victims: readonly Point3[],
+  yaw: number,
+  ctx: ShotContext,
+): CameraPose {
+  const r = Math.max(2, radius);
+  const points = [
+    headOf(blast, 0),
+    { x: blast.x - r, y: blast.y + r, z: blast.z },
+    { x: blast.x + r, y: blast.y, z: blast.z },
+    ...victims.map((v) => headOf(v, 1.8)),
+  ];
+  return fitPoints(points, { yaw, pitch: 0.3, lens: ctx.lens, minDistance: 11, maxDistance: 34 });
+}
+
+/** A wide shot of everything alive, turning slowly. */
+export function widePose(s: GameSnapshot, yaw: number, ctx: ShotContext, pitch: number): CameraPose {
+  const points = s.teams.flatMap((t) => t.snails.filter((n) => n.alive).map((n) => n.position));
+  const fit = fitPoints(points.length ? points : [{ x: 0, y: 0, z: 0 }], {
+    yaw,
+    pitch,
+    lens: ctx.lens,
+    minDistance: 30,
+    maxDistance: 90,
+    margin: 0.8,
+  });
+  fit.target = { ...centreOf(points), y: centreOf(points).y + 2 };
+  fit.distance *= 1.1;
+  return fit;
+}
+
+/** Low heroic view of the winners from in front of the hero, with sky above for the title card. */
+export function victoryPose(
+  winners: readonly Snail[],
+  swing: number,
+  ctx: ShotContext,
+): CameraPose {
+  const hero = winners[0] as Snail;
+  const near = winners.filter(
+    (w) => Math.hypot(w.position.x - hero.position.x, w.position.z - hero.position.z) < 9,
+  );
+  const points = near.flatMap((w) => [headOf(w.position, 1.4), headOf(w.position, 0)]);
+  const pose = fitPoints(points, {
+    yaw: -hero.facing + 0.35 + swing,
+    pitch: 0.1,
+    lens: ctx.lens,
+    minDistance: 5.5,
+    maxDistance: 16,
+    margin: 0.55,
+  });
+  // Looking above the group drops the snails into the lower half, clear of the title.
+  pose.target.y += pose.distance * 0.1;
+  return pose;
+}
