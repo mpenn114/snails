@@ -44,8 +44,12 @@ function enemiesOf(match: MatchSetup, teamId: string): Snail[] {
     .flatMap((t) => t.snails.filter((s) => s.alive));
 }
 
-/** Builds one script: turn toward heading `k` of 8, crawl `crawl` ticks (optionally jump), stop. */
-function buildScript(id: string, k: number, crawl: number, jump: boolean): PlannedCommand[] {
+/** How a movement script leaves the ground, if at all. */
+type Hop = 'none' | 'jump' | 'backflip';
+const HOPS: readonly Hop[] = ['none', 'jump', 'backflip'];
+
+/** Builds one script: turn toward heading `k` of 8, crawl `crawl` ticks (optionally hop), stop. */
+function buildScript(id: string, k: number, crawl: number, hop: Hop): PlannedCommand[] {
   const angle = (Math.min(k, HEADINGS - k) * 2 * Math.PI) / HEADINGS;
   const turnTicks = Math.round(angle / (DEFAULT_MOVEMENT_CONFIG.turnRate * FIXED_DT));
   const turn = k <= HEADINGS / 2 ? 1 : -1;
@@ -55,7 +59,14 @@ function buildScript(id: string, k: number, crawl: number, jump: boolean): Plann
   }
   out.push({
     atTick: turnTicks,
-    command: { type: 'move', snailId: id, direction: 1, turn: 0, jump },
+    command: {
+      type: 'move',
+      snailId: id,
+      direction: 1,
+      turn: 0,
+      jump: hop === 'jump',
+      backflip: hop === 'backflip',
+    },
   });
   out.push({ atTick: turnTicks + crawl, command: { type: 'move', snailId: id, direction: 0 } });
   return out;
@@ -66,7 +77,7 @@ function candidateScripts(id: string, maxTicks: number, count: number): PlannedC
   const lengths = [maxTicks, Math.round(maxTicks / 2), Math.round(maxTicks / 4)];
   for (const crawl of lengths) {
     for (let k = 0; k < HEADINGS; k++) {
-      for (const jump of [false, true]) all.push(buildScript(id, k, crawl, jump));
+      for (const hop of HOPS) all.push(buildScript(id, k, crawl, hop));
     }
   }
   const n = Math.max(0, count - 1);

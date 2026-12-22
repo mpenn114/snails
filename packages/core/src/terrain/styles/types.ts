@@ -39,9 +39,10 @@ export interface StyleField {
   add?(x: number, y: number, z: number, h: number): number;
   /**
    * Optional void (caves, tunnels): a signed distance (m, positive = void) subtracted from the
-   * solid, `v = max(v, carve)`. Applied after {@link add}.
+   * solid, `v = max(v, carve)`. Applied after {@link add}; `v` is the value so far, so a carve
+   * that cannot exceed it may return any value at or below it.
    */
-  carve?(x: number, y: number, z: number, h: number): number;
+  carve?(x: number, y: number, z: number, h: number, v: number): number;
   /**
    * Optional material override for a solid cell; return `undefined` to use the default strata
    * (`materialForCell` with surface height `h`).

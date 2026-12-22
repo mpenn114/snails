@@ -1,7 +1,9 @@
+import { EMOTE_ICONS } from './emotes.js';
+import { ITEM_ICONS } from './items.js';
 import { TECH_ICONS } from './techs.js';
 import { UI_ICONS } from './ui.js';
+import { GARDEN_WEAPON_ICONS } from './weapons-garden.js';
 import { WEAPON_ICONS } from './weapons.js';
-import { EXPANSION_ICONS } from './weapons-expansion.js';
 
 /** Options of {@link iconSvg}. */
 export interface IconOptions {
@@ -14,10 +16,12 @@ export interface IconOptions {
 }
 
 /** Icon namespaces. Weapon and technology ids overlap, so technologies use `tech:`. */
-export type IconKind = 'weapon' | 'tech' | 'ui';
+export type IconKind = 'weapon' | 'tech' | 'item' | 'emote' | 'ui';
 
 const SETS: Readonly<Record<IconKind, Readonly<Record<string, string>>>> = {
-  weapon: { ...WEAPON_ICONS, ...EXPANSION_ICONS },
+  weapon: { ...WEAPON_ICONS, ...GARDEN_WEAPON_ICONS },
+  item: ITEM_ICONS,
+  emote: EMOTE_ICONS,
   tech: TECH_ICONS,
   ui: UI_ICONS,
 };
@@ -31,8 +35,8 @@ const escape = (s: string): string =>
   s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c);
 
 /**
- * Looks up an icon body. `tech:x`, `ui:x` and `weapon:x` pick a set; a content-pack prefix such
- * as `base:x` means a weapon; a bare id is searched in weapons, technologies, then UI actions.
+ * Looks up an icon body. `tech:x`, `ui:x`, `item:x` (crates, barrel, mushroom, mine) pick a set; a content-pack prefix such
+ * as `base:x` means a weapon; a bare id is searched in weapons, technologies, items, then UI actions.
  * @returns the SVG inner markup, or null when unknown
  */
 function lookup(id: string): string | null {
@@ -40,11 +44,11 @@ function lookup(id: string): string | null {
   const prefix = colon < 0 ? '' : id.slice(0, colon);
   const name = id.slice(colon + 1);
   const kinds: IconKind[] =
-    prefix === 'tech' || prefix === 'ui'
+    prefix === 'tech' || prefix === 'ui' || prefix === 'item' || prefix === 'emote'
       ? [prefix]
       : prefix
         ? ['weapon']
-        : ['weapon', 'tech', 'ui'];
+        : ['weapon', 'tech', 'item', 'ui'];
   for (const k of kinds) {
     const body = Object.hasOwn(SETS[k], name) ? SETS[k][name] : undefined;
     if (body) return body;
@@ -59,7 +63,7 @@ export function hasIcon(id: string): boolean {
 
 /**
  * Inline SVG markup of an icon; unknown ids get a friendly question-mark fallback.
- * @param id weapon id, `tech:<id>` or `ui:<name>`
+ * @param id weapon id, `tech:<id>`, `item:<name>` or `ui:<name>`
  * @param opts size, accessible title and class
  */
 export function iconSvg(id: string, opts: IconOptions = {}): string {

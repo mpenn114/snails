@@ -16,7 +16,7 @@ any snail acts twice. A match ends when its mode's win condition is met.
 | Action | 30 s | Move, jump, aim, switch weapon, use utility. Timer shown on TV and phone. |
 | Fire | instant | Firing ends the free-action period (except for multi-shot weapons). |
 | Resolve | variable | Projectiles fly, terrain collapses, damage applies, effects settle. No input. |
-| Retreat | 5 s | Active snail may crawl or retreat into its shell; others frozen. Tech can extend. |
+| Retreat | 3 s | Active snail may crawl, hop or retreat into its shell; others frozen. Tech can extend. `endTurn` or a shell retreat cuts it short (CPUs always do). |
 | Settle | until still | Wait for all snails and debris to rest; then deaths, drowning and crate drops resolve. |
 
 Rules:
@@ -37,7 +37,7 @@ Snails are slow and committed.
   axis (-1..1, `turnRate` 2.5 rad/s at full input, grounded only, also standing still). Turning is
   its own input on `move`, not part of `aim` (aim's optional `facing` stays for the shot only). The
   sim only integrates the standing input each fixed step, so it is deterministic and replayable.
-- **Snail collision:** snails are 0.5 m-radius spheres that cannot overlap. Crawling into another
+- **Snail collision:** barrels are solid too; snails are 0.5 m-radius spheres that cannot overlap. Crawling into another
   snail is blocked (sliding along or backing away is fine); a jump landing on, knockback into, or a
   spawn overlapping another snail is resolved by a deterministic horizontal separation after
   movement (half each, pairs in team/snail order, ties broken by id).
@@ -47,14 +47,18 @@ Snails are slow and committed.
   degrees is a wall. Climbing speed scales down with slope. Overhangs are not climbable.
 - **Jump:** A "flop-hop": fixed forward arc of 2.5 m, 1 m high. Costs 1 jump charge; 2 jumps per
   turn base.
-- **Backflip:** Higher, shorter arc (1.2 m forward-reversed, 2.5 m high), 1 charge, longer recovery.
+- **Backflip:** Higher, shorter arc (1.2 m forward-reversed, 2.5 m high), 1 charge, longer recovery
+  (0.8 s without crawling or hopping). Sent as `move` with `backflip` (intent `backflip`).
 - **Move budget:** 8 s of crawling per turn (separate from the 45 s timer, so crawling is the real
   cost). Mobility techs extend this.
 - **Shell retreat (defensive stance):** Instead of acting further, a snail can draw into its shell.
   While retreated: takes 40% less direct and 60% less blast damage, cannot be knocked into
   the air as far, but cannot act on its next turn start for 2 s. Shell integrity matters:
   cracked shells reduce the benefit (see [snail-visuals.md](snail-visuals.md)). Pulling into the
-  shell is also the safe way to end a turn after firing.
+  shell is also the safe way to end a turn after firing. Command `shell` (intent
+  `shellRetreat`); melee damage counts as direct (x0.6), everything explosive as blast (x0.4),
+  knockback x0.5, fall damage x0.5. A cracked shell protects less: the
+  reduction is kept in full above 75% health, 85% of it above 50%, 60% above 25%, else 35%.
 
 ## Health, falling and drowning
 
@@ -170,7 +174,7 @@ unlocks, crates and match settings.
 | 1 | Pebble Toss | Projectile | Plain stone lobbed with power control. | 15 core, r=1.5 m | Infinite ammo; the default. |
 | 2 | Salt Shaker | Projectile | Cluster of 5 salt grains, spread by power. Salt is the snail's nemesis. | 8 each, r=1 m | Salt does an extra 4 damage per turn to the target for 2 turns (burn-like). |
 | 3 | Slime Grenade | Thrown | 3 s fuse; bursts into sticky goo. | 25, r=3 m | Goo slows snails in radius by 50% for 1 turn. |
-| 4 | Pebble Roller | Bouncing | Heavy round stone; rolls downhill and bounces; 4 s fuse. | 30, r=2.5 m | Great on slopes; terrain-dependent. Terrain never detonates it (bounce motion); only the fuse or a snail does. |
+| 4 | Pebble Roller | Bouncing | Heavy round stone; rolls downhill and bounces; 4 s fuse. | 25, r=2.5 m | 6 uses. Great on slopes; terrain-dependent. Terrain never detonates it (bounce motion); only the fuse or a snail does. |
 | 5 | Radula Missile | Guided | Launches; player steers left/right with the joystick for 4 s. | 35, r=2.5 m | Short guidance window; wind has a strong effect. |
 | 6 | Spore Cloud | Area | Mushroom spore canister. Cloud lingers 3 turns. | 6 per turn start, r=4 m | Ignores shell retreat. Blown by wind. |
 | 7 | Shell Drill | Digger | Spinning drill tunnels 8 m in the aimed direction. | 0 (10 if it hits a snail) | Escape and flank tool. Tube 1.6 m wide; rock stops it (carve power 20 < rock 30). |
@@ -181,8 +185,8 @@ unlocks, crates and match settings.
 | 12 | Snail Mail | Utility | Teleport your snail to a marked spot after a 1 turn delay. | 0 | Utility branch unlock; telegraphed arrival point. |
 | 13 | Lettuce Wall | Utility | Grows a 5 x 2 m soil bank where it lands, for cover or trapping; never buries a snail. | 0 | 2 uses; available from the start. |
 | 14 | Dew Whirl | Thrown | Yanks snails within 5 m to the impact (into water, mines, barrels), then pops. | 10, r=1.5 m | 1 use; Eye-Stalk Optics. |
-| 15 | Pepper Sneeze | Melee | Cone from the muzzle: little damage, huge shove, no crater. | 8 + knockback 14 | 2 uses; available from the start. |
-| 16 | Seed Pod Mine | Thrown | Stays where it lands, arms next turn, lasts 6 turns; beeps 1.5 s when a snail is within 1.5 m. | 30, r=2 m | 2 uses; Spiked Whorl. Blasts set it off. |
+| 15 | Pepper Sneeze | Melee | Burst at the muzzle that flings snails away: off ledges, into puddles. No crater. | 8, r=3 m + knockback 18 | 2 uses; available from the start. |
+| 16 | Seed Pod Mine | Thrown | Stays where it lands, arms next turn, lasts 6 turns; beeps 1.5 s when a snail is within 1.5 m. | 30, r=2 m | 1 use (Spiked Whorl grants 2 more). Blasts set it off. |
 | 17 | Conker Splitter | Bouncing | 2 s fuse, then 6 bouncing conkers. | 10 each, r=1.2 m | 2 uses; Heavy Pebbles. |
 | 18 | Acid Rain | Area | Cloud for 3 turns that nibbles the ground away. | 3 per turn, r=3 m | 1 use; Beetle Calls. |
 | 19 | Egg Timer | Thrown | Sticks to a snail or the ground and goes off after 2 turns (follows the snail). | 40, r=3 m | 1 use; Egg Hunt. |
@@ -254,7 +258,9 @@ start of every 3rd round, preferring at least 9 m from its previous spot). Scori
 the end of each turn for the team that just played: 1 point per living snail of that team in
 the zone, plus 2 when no other team has snails in it (so a lone snail scores 3). The first team
 to 30 wins (`matchEnded` reason `hill`); last-team-standing and the turn limit still apply.
-Events: `hillMoved`, `hillScored`. Hatchling respawns are not implemented yet.
+Events: `hillMoved`, `hillScored`. A wiped-out team gets its first snail back as a shell-less hatchling (20 health) two rounds later (`snailRespawned`); no new hatchlings are booked once sudden death has begun.
+
+Single-player [solo trials](solo-trials.md) sit beside the multiplayer modes.
 
 Modes are content definitions; custom modes are possible via the event bus.
 

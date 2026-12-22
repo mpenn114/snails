@@ -1,8 +1,8 @@
 import type { WeaponDefinition } from '@snails/core';
 
 /**
- * Pepper Sneeze: a cone of pepper from the muzzle (modelled as a 2.2 m sphere 2.2 m ahead).
- * Little damage, an enormous shove: ledges and water do the rest. Carves nothing.
+ * Pepper Sneeze: a blast of pepper right at the muzzle that barely stings but flings every snail
+ * within 3 m away. The finisher for anyone standing near water or a ledge. Carves nothing.
  */
 export const pepperSneeze = {
   id: 'base:pepper-sneeze',
@@ -11,13 +11,15 @@ export const pepperSneeze = {
   description: 'AH. AAH. AAACHOO. Point away from friends, towards ledges.',
   launch: { minSpeed: 1, maxSpeed: 1, gravityScale: 0, windScale: 0, projectileRadius: 0.1 },
   fuseSeconds: 0,
-  melee: { reach: 2.2 },
+  melee: { reach: 0.6 },
+  // The shove matters more than the sting.
+  aiHint: { radius: 3, maxDamage: 20, knockback: 18 },
   effects: [
     {
       type: 'damage',
-      radius: 2.2,
+      radius: 3,
       maxDamage: 8,
-      knockback: 14,
+      knockback: 18,
       falloff: 'flat',
       announce: false,
     },

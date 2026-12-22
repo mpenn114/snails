@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { MAX_SNAIL_NAMES } from './names.js';
 import { Colour, CpuDifficulty, CpuPersonality, MatchSettings, Role, TeamId } from './common.js';
+import { Emote, Predict } from './social.js';
 
 /**
  * First message after connecting. `protocolVersion` accepts any number so a mismatch is
@@ -108,6 +109,11 @@ export const CancelResearch = z.object({
   seq: IntentSeq,
 });
 
+/** A high hop backwards. */
+export const Backflip = z.object({ type: z.literal('backflip'), seq: IntentSeq });
+/** Draw into the shell, ending the turn. */
+export const ShellRetreat = z.object({ type: z.literal('shellRetreat'), seq: IntentSeq });
+
 /** Heartbeat; `t` is an opaque client timestamp echoed by `pong`. */
 export const Ping = z.object({ type: z.literal('ping'), t: z.number() });
 
@@ -131,6 +137,8 @@ export const ClientMessage = z.discriminatedUnion('type', [
   LeaveRoom,
   Move,
   Jump,
+  Backflip,
+  ShellRetreat,
   Aim,
   Steer,
   SelectWeapon,
@@ -138,6 +146,8 @@ export const ClientMessage = z.discriminatedUnion('type', [
   EndTurn,
   QueueResearch,
   CancelResearch,
+  Emote,
+  Predict,
   Ping,
 ]);
 

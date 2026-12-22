@@ -1,3 +1,4 @@
+import { peekNextActive } from '@snails/core';
 import type { GameState, Snail } from '@snails/core';
 import type { CrateState, ObjectState, DecodedSnapshot, ScheduledState } from '@snails/protocol';
 
@@ -51,4 +52,27 @@ export function wireHill(s: GameState): { hill?: NonNullable<DecodedSnapshot['hi
       scores: s.teams.map((t) => h.scores[t.id] ?? 0),
     },
   };
+}
+
+/** Every snail of the match, in roster order, with its stance flags. */
+export function wireSnails(s: GameState): DecodedSnapshot['snails'] {
+  return s.teams.flatMap((t) =>
+    t.snails.map((n) => ({
+      id: n.id,
+      position: n.position,
+      velocity: n.velocity,
+      facing: n.facing,
+      health: n.health,
+      state: snailWireState(n),
+      aim: n.aim ?? { angle: 0, power: 0 },
+      ...(n.shelled ? { shelled: true } : {}),
+      ...(n.hatchling ? { hatchling: true } : {}),
+    })),
+  );
+}
+
+/** The snapshot's "next up" snail, when there is one. */
+export function nextSnail(s: GameState): { nextSnailId?: string } {
+  const next = peekNextActive(s);
+  return next ? { nextSnailId: next.snailId } : {};
 }

@@ -92,10 +92,14 @@ export const Snapshot = z.object({
   nextWind: z.tuple([int, int]).optional(),
   /** `[activeTeamId, activeSnailId, phaseIndex, timeRemainingMs, turnNumber]`. */
   turn: z.tuple([z.string().nullable(), z.string().nullable(), int.nonnegative(), int, int]),
+  /** Id of the snail due to act after this turn (absent = unknown). */
+  next: z.string().optional(),
   snails: z.array(WireSnail),
   projectiles: z.array(WireProjectile),
   /** Active snail statuses (absent from older servers = none). */
   statuses: z.array(WireStatus).optional(),
+  /** Snails in a special state: `[id, bits]`, 1 = shelled, 2 = hatchling (absent = none). */
+  stances: z.array(z.tuple([z.string(), int])).optional(),
   /** Lingering areas (absent from older servers = none). */
   areas: z.array(WireArea).optional(),
   /** Telegraphed delayed effects (absent from older servers = none). */
@@ -132,6 +136,10 @@ export interface SnailState {
   health: number;
   state: SnailWireState;
   aim: { angle: number; power: number };
+  /** Drawn into its shell. */
+  shelled?: boolean;
+  /** Respawned King of the Hill hatchling. */
+  hatchling?: boolean;
 }
 
 /** Decoded projectile state. */
@@ -202,6 +210,8 @@ export interface DecodedSnapshot {
     timeRemaining: number;
     turnNumber: number;
   };
+  /** Snail due to act after this turn. */
+  nextSnailId?: string;
   snails: SnailState[];
   projectiles: ProjectileState[];
   statuses: StatusState[];
@@ -240,6 +250,7 @@ export function encodeSnapshot(s: DecodedSnapshot): Snapshot {
       q(s.turn.timeRemaining),
       s.turn.turnNumber,
     ],
+    ...(s.nextSnailId === undefined ? {} : { next: s.nextSnailId }),
     snails: s.snails.map((n) => [
       n.id,
       q(n.position.x),
@@ -264,6 +275,7 @@ export function encodeSnapshot(s: DecodedSnapshot): Snapshot {
       q(p.velocity.y),
       q(p.velocity.z),
     ]),
+    ...encodeStances(s.snails),
     statuses: s.statuses.map((t) => [t.snailId, t.statusId, t.turnsLeft, q(t.magnitude)]),
     areas: s.areas.map((a) => [
       a.id,
@@ -282,6 +294,18 @@ export function encodeSnapshot(s: DecodedSnapshot): Snapshot {
     ...(s.research === undefined ? {} : { research: s.research }),
     ...(s.teams === undefined ? {} : { teams: s.teams }),
   };
+}
+
+function encodeStances(snails: SnailState[]): { stances?: [string, number][] } {
+  const list = snails
+    .filter((n) => n.shelled || n.hatchling)
+    .map((n): [string, number] => [n.id, (n.shelled ? 1 : 0) + (n.hatchling ? 2 : 0)]);
+  return list.length ? { stances: list } : {};
+}
+
+function stanceOf(m: Snapshot, id: string): Pick<SnailState, 'shelled' | 'hatchling'> {
+  const bits = m.stances?.find(([snail]) => snail === id)?.[1] ?? 0;
+  return { ...(bits & 1 ? { shelled: true } : {}), ...(bits & 2 ? { hatchling: true } : {}) };
 }
 
 function encodeHill(h: NonNullable<DecodedSnapshot['hill']>): number[] {
@@ -358,6 +382,7 @@ export function decodeSnapshot(m: Snapshot): DecodedSnapshot {
     tick: m.tick,
     wind: { strength: dq(m.wind[0]), direction: dq(m.wind[1]) },
     ...decodeNextWind(m),
+    ...(m.next === undefined ? {} : { nextSnailId: m.next }),
     turn: {
       activeTeamId: team,
       activeSnailId: snail,
@@ -373,6 +398,7 @@ export function decodeSnapshot(m: Snapshot): DecodedSnapshot {
       health,
       state: SNAIL_STATES[state] ?? 'dead',
       aim: { angle: dq(angle), power: dq(power) },
+      ...stanceOf(m, id),
     })),
     projectiles: m.projectiles.map(([id, weaponId, px, py, pz, vx, vy, vz]) => ({
       id,

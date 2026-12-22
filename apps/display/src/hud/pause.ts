@@ -1,9 +1,12 @@
+import type { BusName } from '@snails/render';
 import { MENU_TIERS, type MenuTier } from './preferences';
 
 /** What the menu reads and changes. */
 export interface PauseControls {
   volume: () => number;
   setVolume: (v: number) => void;
+  busLevel: (bus: BusName) => number;
+  setBusLevel: (bus: BusName, v: number) => void;
   muted: () => boolean;
   setMuted: (m: boolean) => void;
   tier: () => MenuTier;
@@ -16,6 +19,16 @@ export interface PauseControls {
 const seg = (name: string, options: readonly (readonly [string, string])[]): string =>
   `<div class="seg" data-seg="${name}">${options.map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`).join('')}</div>`;
 
+const BUS_SLIDERS: readonly (readonly [BusName, string])[] = [
+  ['music', 'Music'],
+  ['sfx', 'Effects'],
+  ['voice', 'Voices'],
+  ['ambience', 'Ambience'],
+];
+
+const slider = (attr: string, label: string): string =>
+  `<label>${label} <input type="range" min="0" max="100" step="5" ${attr}></label>`;
+
 /** Menu markup. */
 export function pauseHtml(): string {
   const tiers = MENU_TIERS.map((t) => [t, t.toUpperCase()] as const);
@@ -26,7 +39,8 @@ export function pauseHtml(): string {
   return (
     `<div class="menu" role="dialog" aria-modal="true" aria-label="Menu"><h2>Menu</h2>` +
     `<p class="note">The match keeps running while this is open.</p>` +
-    `<label>Volume <input type="range" min="0" max="100" step="5" data-volume></label>` +
+    slider('data-volume', 'Volume') +
+    BUS_SLIDERS.map(([bus, label]) => slider(`data-bus="${bus}"`, label)).join('') +
     `<div class="opt">Mute ${seg('mute', onOff)}</div>` +
     `<div class="opt">Graphics ${seg('tier', tiers)}</div>` +
     `<div class="opt">Reduced motion ${seg('motion', onOff)}</div>` +
@@ -39,6 +53,9 @@ function paint(el: HTMLElement, c: PauseControls): void {
   (el.querySelector('[data-volume]') as HTMLInputElement).value = String(
     Math.round(c.volume() * 100),
   );
+  for (const i of el.querySelectorAll<HTMLInputElement>('[data-bus]')) {
+    i.value = String(Math.round(c.busLevel(i.dataset.bus as BusName) * 100));
+  }
   const current: Record<string, string> = {
     mute: c.muted() ? '1' : '0',
     tier: c.tier(),
@@ -83,5 +100,10 @@ export function mountPause(
   el.querySelector('[data-volume]')?.addEventListener('input', (e) => {
     controls.setVolume(Number((e.target as HTMLInputElement).value) / 100);
   });
+  for (const i of el.querySelectorAll<HTMLInputElement>('[data-bus]')) {
+    i.addEventListener('input', () =>
+      controls.setBusLevel(i.dataset.bus as BusName, Number(i.value) / 100),
+    );
+  }
   return { toggle, refresh: () => !el.hidden && paint(el, controls) };
 }

@@ -23,6 +23,8 @@ import {
 } from './camera-occlusion.js';
 import { clamp, dampStep, unwrapAngle, type DampState } from './damping.js';
 import { FollowTracker, type FollowFocus } from './follow-tracker.js';
+import type { Director } from './director.js';
+import { ViewSolver, type Occluder } from './viewpoint.js';
 
 /** Camera behaviour. */
 export type CameraMode = 'follow' | 'free' | 'cinematic' | 'eye';
@@ -83,6 +85,10 @@ export interface CameraRigOptions {
   panSlowdown?: number;
   /** Multiplies blast camera shake amplitude (reduced motion passes 0); default 1. */
   shakeScale?: number;
+  /** When given, follow mode shows the director's shots instead of a fixed follow view. */
+  director?: Director;
+  /** Scenery the director's shots should look around; asked once per new shot. */
+  occluders?: () => readonly Occluder[];
 }
 
 const DEFAULT_LIMITS: PoseLimits = {
@@ -97,6 +103,11 @@ const PLACEMENT_LIMITS: Partial<PoseLimits> = { minPitch: -0.5, minDistance: 0.4
 
 type Axis = 'tx' | 'ty' | 'tz' | 'yaw' | 'pitch' | 'dist';
 const AXES: readonly Axis[] = ['tx', 'ty', 'tz', 'yaw', 'pitch', 'dist'];
+
+/** A framed centre can fall inside a hill; lifts it out or the camera collapses onto it. */
+function liftOutOfRock(target: Point3, sdf: SdfSampler): void {
+  for (let i = 0; i < 24 && sdf(target.x, target.y, target.z) < 0.7; i++) target.y += 0.5;
+}
 
 /**
  * Drives a PerspectiveCamera through follow, free and cinematic modes with critically-damped
@@ -123,6 +134,12 @@ export class CameraRig {
   private needsSnap = true;
   private lastSnapshot: GameSnapshot | null = null;
   private enclosedFlag = false;
+  private directed: number | null = null;
+  private punchDeg = 0;
+  private readonly baseFov: number;
+  private readonly solver = new ViewSolver();
+  private scenery: readonly Occluder[] = [];
+  private shotKind = '';
   /** Blast shake; feed it with `addBlast`. Applied on top of the smoothed pose each frame. */
   readonly shake: CameraShake;
   private readonly shakeOut: ShakeOffset = { x: 0, y: 0, z: 0, roll: 0 };
@@ -132,6 +149,7 @@ export class CameraRig {
     private readonly opts: CameraRigOptions = {},
   ) {
     this.currentMode = opts.mode ?? 'follow';
+    this.baseFov = camera.fov;
     this.limits = { ...DEFAULT_LIMITS, ...opts.limits };
     this.bounds = opts.bounds ?? null;
     this.shake = new CameraShake(opts.shakeScale ?? 1);
@@ -182,6 +200,16 @@ export class CameraRig {
       pitch: s.pitch.value,
       distance: s.dist.value,
     };
+  }
+
+  /** The director driving follow mode, if any. */
+  get director(): Director | null {
+    return this.opts.director ?? null;
+  }
+
+  /** Briefly narrows the field of view by `degrees` (a blast's punch). */
+  punch(degrees: number): void {
+    this.punchDeg = Math.max(this.punchDeg, degrees);
   }
 
   /** Jumps to the desired pose on the next update, with no smoothing. */
@@ -235,7 +263,15 @@ export class CameraRig {
     this.advanceSprings(desired, dt);
     this.transitionLeft = Math.max(0, this.transitionLeft - dt);
     this.shake.update(dt);
+    this.applyPunch(dt);
     this.applyToCamera();
+  }
+
+  private applyPunch(dt: number): void {
+    if (this.punchDeg === 0 && this.camera.fov === this.baseFov) return;
+    this.punchDeg = this.punchDeg < 0.05 ? 0 : this.punchDeg * Math.exp(-7 * dt);
+    this.camera.fov = this.baseFov - this.punchDeg;
+    this.camera.updateProjectionMatrix();
   }
 
   private smoothTime(): number {
@@ -247,6 +283,7 @@ export class CameraRig {
     if (this.transitionLeft > 0) return o.transitionSmoothTime ?? 0.6;
     if (this.currentMode === 'free') return o.freeSmoothTime ?? 0.12;
     if (this.currentMode === 'cinematic') return o.cinematicSmoothTime ?? 0.8;
+    if (this.currentMode === 'follow' && this.directed !== null) return this.directed;
     return o.followSmoothTime ?? 0.35;
   }
 
@@ -258,7 +295,39 @@ export class CameraRig {
   }
 
   private followPose(dt: number, snapshot: GameSnapshot | null): CameraPose {
+    const shot = this.manualTarget ? null : this.directedPose(dt, snapshot);
+    if (shot) return shot;
+    this.directed = null;
     return this.followPoseFor(this.tracker.update(dt, snapshot));
+  }
+
+  private directedPose(dt: number, snapshot: GameSnapshot | null): CameraPose | null {
+    const sdf = this.opts.sdf;
+    const lens = { fov: this.baseFov, aspect: this.camera.aspect };
+    const currentYaw = this.springs.yaw.value;
+    const frame = this.opts.director?.update(dt, snapshot, { lens, currentYaw, sdf });
+    if (!frame) return null;
+    this.directed = frame.smooth;
+    if (frame.cut) this.needsSnap = true;
+    if (!sdf) return frame.pose;
+    liftOutOfRock(frame.pose.target, sdf);
+    let pose = frame.pose;
+    if (frame.turn > 0) {
+      if (frame.kind !== this.shotKind) this.scenery = this.opts.occluders?.() ?? [];
+      const query = { subjects: frame.subjects, sdf, occluders: this.scenery, lens };
+      pose = this.solver.solve(frame.kind, pose, query, frame.turn, dt).pose;
+    }
+    this.shotKind = frame.kind;
+    // Never tip steeply over to dodge rock: looking straight down at the grass is worse.
+    const occlusion = this.opts.occlusion;
+    let r = resolveOcclusion(pose, sdf, { ...occlusion, maxPitch: 0.85 });
+    // In a pit the gentle angles end up in the wall: a steeper view beats a face full of soil.
+    if (r.pose.distance < pose.distance * 0.6) {
+      const steep = resolveOcclusion(pose, sdf, { ...occlusion, maxPitch: 1.2, maxRaise: 1.2 });
+      if (steep.pose.distance > r.pose.distance) r = steep;
+    }
+    this.enclosedFlag = r.enclosed;
+    return r.pose;
   }
 
   private followPoseFor(focus: FollowFocus | null): CameraPose {

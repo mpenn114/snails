@@ -105,7 +105,7 @@ try {
     args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
 
-  const dctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const dctx = await browser.newContext({ viewport: { width: 640, height: 360 } });
   const display = await dctx.newPage();
   const dFrames = watch(display, 'display', errors);
   await display.goto(`${base}/display/`);
@@ -125,7 +125,7 @@ try {
     [0, 'A', 'Ann'],
     [1, 'B', 'Bob'],
   ]) {
-    const ctx = await browser.newContext({ ...devices['Pixel 7'] });
+    const ctx = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1 });
     const page = await ctx.newPage();
     const sentMsgs = [];
     const frames = watch(page, `phone${i + 1}`, errors, sentMsgs);
@@ -148,6 +148,8 @@ try {
   // turn expire before the test acts.
   await phones[0].page.click('.lobby .settings summary');
   await phones[0].page.check('.lobby .settings [data-key="lazyStart"]');
+  // No wind: a random gale can carry even a steep lob off the map, which leaves no crater.
+  await phones[0].page.selectOption('.lobby .settings [data-key="wind"]', 'off');
   await until('start enabled', () =>
     phones[0].page.locator('.lobby .start:not([disabled])').count(),
   );
@@ -202,9 +204,10 @@ try {
     );
   await drag('.ctl-stick', 0, -40);
   // Aim mapping is camera-relative: in the follow view (camera behind the snail) dragging up is
-  // steeper, so a short upward drag is a mid-power lob regardless of facing.
+  // steeper. A steep lob lands on the island at any power, so a stalled page that overcharges
+  // cannot throw the shot into the sea (which makes no explosion or crater).
   const lastAim = () => active.sent.filter((m) => m.type === 'aim').at(-1);
-  await drag('.ctl-aim', 0, -25); // low power: a short lob that lands on terrain, never out of bounds
+  await drag('.ctl-aim', 0, -240);
   step(`aim sent: ${JSON.stringify(lastAim())}`);
   await holdFire(pg, 600);
   step('moved, aimed, fired');

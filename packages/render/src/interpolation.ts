@@ -94,7 +94,9 @@ export interface SnapshotBufferOptions {
   now: () => number;
   /** Interpolation delay in ticks (default 2). */
   delayTicks?: number;
-  /** Max snapshots kept (default 8). */
+  /** How far behind the render clock is, in ms (hit-stop and slow motion). */
+  lagMs?: () => number;
+  /** Max snapshots kept (default 48). */
   capacity?: number;
   /** Duration of one tick in ms (default FIXED_DT). */
   tickMs?: number;
@@ -112,10 +114,13 @@ export class SnapshotBuffer implements RenderStateSource {
   private readonly tickMs: number;
   private readonly snapGapTicks: number;
 
+  private readonly lagMs: () => number;
+
   constructor(options: SnapshotBufferOptions) {
+    this.lagMs = options.lagMs ?? (() => 0);
     this.now = options.now;
     this.delayTicks = options.delayTicks ?? 2;
-    this.capacity = Math.max(2, options.capacity ?? 8);
+    this.capacity = Math.max(2, options.capacity ?? 48);
     this.tickMs = options.tickMs ?? FIXED_DT * 1000;
     this.snapGapTicks = options.snapGapTicks ?? 30;
   }
@@ -144,8 +149,8 @@ export class SnapshotBuffer implements RenderStateSource {
   getView(): InterpolatedView | null {
     const newest = this.snaps[this.snaps.length - 1];
     if (!newest) return null;
-    const renderTick =
-      newest.tick + (this.now() - this.newestArrival) / this.tickMs - this.delayTicks;
+    const age = this.now() - this.newestArrival - this.lagMs();
+    const renderTick = newest.tick + age / this.tickMs - this.delayTicks;
     const first = this.snaps[0] as GameSnapshot;
     if (renderTick >= newest.tick) return hold(newest);
     if (renderTick <= first.tick) return hold(first);

@@ -1,7 +1,8 @@
-import type { GameSnapshot, SimEvent, Vec3 } from '@snails/core';
+import type { GameSnapshot, SimEvent } from '@snails/core';
 import type { HudModel } from '../match/hud-model';
 import { Announcer, topAnnouncement } from './announcer';
 import { computeAwards, pickMvp } from './awards';
+import type { Award } from './awards';
 import { calloutHtml, createSlot, suddenDeathHtml, turnBannerHtml } from './banners';
 import { damageSize, mountCombatText, type Projector } from './combat-text';
 import { mountFeed, type FeedName } from './feed';
@@ -15,8 +16,8 @@ import type { Winner } from './victory-html';
 
 /** Camera actions the presentation asks the app for. */
 export interface PresentationPorts {
-  /** Orbit the winners for the victory moment. */
-  celebrate: (centre: Vec3) => void;
+  /** Cut to the winners for the victory moment (their living snails). */
+  celebrate: (snailIds: string[]) => void;
 }
 
 /** Match facts needed by the presentation. */
@@ -56,6 +57,8 @@ export class Presentation {
   private turnKey = '';
   private model: HudModel | null = null;
   private ended = false;
+  private readonly extraAwards = new Map<string, Award>();
+  private awardList: Award[] = [];
   private timeScale = 1;
 
   constructor(
@@ -95,6 +98,8 @@ export class Presentation {
 
   /** A new match: fresh statistics and a clean screen. */
   start(facts: MatchFacts): void {
+    this.extraAwards.clear();
+    this.awardList = [];
     this.facts = facts;
     this.tracker = new MatchTracker(facts.roster);
     this.turnKey = '';
@@ -119,6 +124,14 @@ export class Presentation {
   /** Whether the end sequence is showing. */
   get celebrating(): boolean {
     return this.victory.active;
+  }
+
+  /** Adds a card from outside the match tracker (or replaces the one with the same id). */
+  addAward(award: Award): void {
+    this.extraAwards.set(award.id, award);
+    const i = this.awardList.findIndex((a) => a.id === award.id);
+    if (i >= 0) this.awardList[i] = award;
+    else if (this.ended) this.awardList.push(award);
   }
 
   /** Skips to the awards, then to the lobby. */
@@ -242,24 +255,13 @@ export class Presentation {
     const team = this.facts.roster.teams.find((t) => t.colour === winner.colour);
     const winners = stats.filter((s) => s.teamId === team?.id);
     const roll = winners.map((s) => ({ name: s.name, alive: s.deaths === 0 }));
-    const alive = winners
-      .filter((s) => s.deaths === 0)
-      .flatMap((s) => this.tracker.position(s.snailId) ?? []);
-    if (alive.length) {
-      const sum = alive.reduce((a, p) => ({ x: a.x + p.x, y: a.y + p.y, z: a.z + p.z }), {
-        x: 0,
-        y: 0,
-        z: 0,
-      });
-      const n = alive.length;
-      this.ports.celebrate({ x: sum.x / n, y: sum.y / n + 0.5, z: sum.z / n });
-    }
+    this.ports.celebrate(winners.filter((s) => s.deaths === 0).map((s) => s.snailId));
     this.el.classList.add('over');
     this.victory.start({
       winner,
       roll,
       mvp: pickMvp(stats),
-      awards: computeAwards(stats),
+      awards: (this.awardList = [...computeAwards(stats), ...this.extraAwards.values()]),
       colourOf: this.colourOf,
     });
   }

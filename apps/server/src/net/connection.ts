@@ -31,6 +31,8 @@ export type IntentMessage = Extract<
     type:
       | 'move'
       | 'jump'
+      | 'backflip'
+      | 'shellRetreat'
       | 'aim'
       | 'steer'
       | 'selectWeapon'
@@ -40,6 +42,8 @@ export type IntentMessage = Extract<
       | 'cancelResearch';
   }
 >;
+/** Emotes and predictions of waiting players. */
+export type SocialMessage = Extract<ClientMessage, { type: 'emote' | 'predict' }>;
 /** Heartbeat message. */
 export type PingMessage = Extract<ClientMessage, { type: 'ping' }>;
 
@@ -48,6 +52,7 @@ export interface ConnectionHandler {
   onLobbyAction(ctx: ClientContext, action: LobbyAction): void;
   onIntent(ctx: ClientContext, intent: IntentMessage): void;
   onPing(ctx: ClientContext, ping: PingMessage): void;
+  onSocial?(ctx: ClientContext, msg: SocialMessage): void;
 }
 
 /** Options for {@link Connection}. */
@@ -87,6 +92,8 @@ const LOBBY_TYPES = new Set([
 const INTENT_TYPES = new Set([
   'move',
   'jump',
+  'backflip',
+  'shellRetreat',
   'aim',
   'steer',
   'selectWeapon',
@@ -196,6 +203,8 @@ export class Connection {
       handler.onLobbyAction(ctx, msg as LobbyAction);
     } else if (INTENT_TYPES.has(msg.type)) {
       if (this.allowIntent()) handler.onIntent(ctx, msg as IntentMessage);
+    } else if (msg.type === 'emote' || msg.type === 'predict') {
+      if (this.allowIntent()) handler.onSocial?.(ctx, msg);
     } else {
       this.strike();
     }

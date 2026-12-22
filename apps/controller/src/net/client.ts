@@ -48,6 +48,8 @@ const PING_MS = 3000;
 const INTENT_TYPES = new Set([
   'move',
   'jump',
+  'backflip',
+  'shellRetreat',
   'aim',
   'steer',
   'selectWeapon',

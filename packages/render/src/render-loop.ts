@@ -15,8 +15,11 @@ export interface RenderStateSource {
   getState(): RenderState | null;
 }
 
-/** Per-frame system. `dt` is seconds since the previous frame. */
-export type FrameUpdater = (dt: number, state: RenderState | null) => void;
+/**
+ * Per-frame system. `dt` is render-clock seconds since the previous frame (slowed by hit-stop
+ * and slow motion); `realDt` is the true elapsed time, for cameras and interface.
+ */
+export type FrameUpdater = (dt: number, state: RenderState | null, realDt?: number) => void;
 
 /** Minimal renderer surface (WebGLRenderer satisfies it). */
 export interface RendererLike {
@@ -62,6 +65,8 @@ export interface RenderLoop {
   readonly timings: Readonly<LoopTimings>;
   /** Registers a per-frame updater; returns an unregister function. */
   addUpdater(fn: FrameUpdater): () => void;
+  /** Warps the render clock: maps real seconds to scene seconds (null restores real time). */
+  setTimeScale(warp: ((realDt: number) => number) | null): void;
   /** Replaces the state source. */
   setSource(source: RenderStateSource | null): void;
   /**
@@ -112,6 +117,12 @@ class PostSlot {
     if (next && this.size) next.setSize(this.size[0], this.size[1]);
   }
 
+  /** Draws a frame through the chain, or directly without one. */
+  draw(to: Pick<RenderLoopDeps, 'renderer' | 'scene' | 'camera'>, dt: number): void {
+    if (this.chain) this.chain.render(dt);
+    else to.renderer.render(to.scene, to.camera);
+  }
+
   resize(width: number, height: number): void {
     this.size = [width, height];
     this.chain?.setSize(width, height);
@@ -124,27 +135,47 @@ class PostSlot {
   }
 }
 
+function resizeFrame(deps: RenderLoopDeps, post: PostSlot, width: number, height: number): void {
+  deps.renderer.setSize(width, height, false);
+  post.resize(width, height);
+  fitCamera(deps.camera, width, height);
+}
+
+/** Runs every updater; the true frame time is passed only when the clock is warped. */
+function runUpdaters(
+  updaters: ReadonlySet<FrameUpdater>,
+  dt: number,
+  state: RenderState | null,
+  realDt: number | null,
+): void {
+  for (const u of updaters) {
+    if (realDt === null) u(dt, state);
+    else u(dt, state, realDt);
+  }
+}
+
 /** Creates a render loop; call start() to begin pulling frames. */
 export function createRenderLoop(deps: RenderLoopDeps): RenderLoop {
-  const { renderer, scene, camera, scheduler, now } = deps;
+  const { renderer, scheduler, now } = deps;
   const updaters = new Set<FrameUpdater>();
   let source: RenderStateSource | null = deps.source ?? null;
   let handle: number | null = null;
   let last = 0;
   let disposed = false;
   const post = new PostSlot();
+  let warp: ((realDt: number) => number) | null = null;
   const timings: LoopTimings = { updateMs: 0, renderMs: 0, avgUpdateMs: 0, avgRenderMs: 0 };
   renderer.setPixelRatio(deps.pixelRatio);
   const frame = (): void => {
     handle = scheduler.request(frame);
     const t = now();
-    const dt = Math.min(MAX_FRAME_DT, Math.max(0, (t - last) / 1000));
+    const realDt = Math.min(MAX_FRAME_DT, Math.max(0, (t - last) / 1000));
     last = t;
+    const dt = warp ? warp(realDt) : realDt;
     const state = source?.getState() ?? null;
-    for (const u of updaters) u(dt, state);
+    runUpdaters(updaters, dt, state, warp ? realDt : null);
     const t1 = now();
-    if (post.chain) post.chain.render(dt);
-    else renderer.render(scene, camera);
+    post.draw(deps, dt);
     const t2 = now();
     recordTimings(timings, t1 - t, t2 - t1);
   };
@@ -159,6 +190,7 @@ export function createRenderLoop(deps: RenderLoopDeps): RenderLoop {
       return () => void updaters.delete(fn);
     },
     setSource: (s) => void (source = s),
+    setTimeScale: (fn) => void (warp = fn),
     start() {
       if (disposed || handle !== null) return;
       last = now();
@@ -169,11 +201,7 @@ export function createRenderLoop(deps: RenderLoopDeps): RenderLoop {
     get running() {
       return handle !== null;
     },
-    resize(width, height) {
-      renderer.setSize(width, height, false);
-      post.resize(width, height);
-      fitCamera(camera, width, height);
-    },
+    resize: (width, height) => resizeFrame(deps, post, width, height),
     dispose() {
       if (disposed) return;
       disposed = true;

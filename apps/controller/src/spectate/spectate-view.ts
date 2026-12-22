@@ -3,6 +3,7 @@ import { iconSvg, teamGlyphForColour } from '@snails/render';
 import type { ControllerClient } from '../net/client';
 import { deriveView, initialSpectate, reduceSpectate } from './spectate-model';
 import { SLOT_LEFT, SLOT_TOP } from '../shell/layers';
+import { mountReactions } from './reactions';
 import { SPECTATE_CSS } from './spectate.css';
 import type { SpectateState, SpectateView } from './spectate-model';
 
@@ -103,6 +104,7 @@ export function mountSpectate(
   root.innerHTML = HTML;
   parent.append(style, root);
   const q = adoptParts(root);
+  const offReactions = playerId ? mountReactions(q('.spec-wait'), client, playerId) : null;
   let state: SpectateState = initialSpectate(playerId);
   let timer: ReturnType<typeof setTimeout> | undefined;
   // Highest health seen (health bars are relative to it).
@@ -132,6 +134,7 @@ export function mountSpectate(
   return () => {
     offs.forEach((off) => off());
     clearTimeout(timer);
+    offReactions?.();
     q('.spec-banner').remove();
     q('.spec-hp').remove();
     root.remove();

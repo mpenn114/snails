@@ -29,14 +29,25 @@ import { snailNamesFor } from './snail-names.js';
 import { terrainParamsFor } from './terrain-params.js';
 import {
   intentToCommand,
+  RETREAT_INTENTS,
   type GameIntent,
   type IntentResult,
   type ResearchIntent,
   type TeamControlState,
   type TurnIntent,
 } from './intent.js';
+import { turnFacts } from './social.js';
+import type { TurnFacts } from './social.js';
+
 import { loadServerContent } from './server-content.js';
-import { snailWireState, wireCrates, wireHill, wireObjects, wireScheduled } from './wire-views.js';
+import {
+  wireCrates,
+  wireHill,
+  wireObjects,
+  wireScheduled,
+  nextSnail,
+  wireSnails,
+} from './wire-views.js';
 import { hatFields, type HatChoice, type RosterTeam } from './team-hats.js';
 import { researchFields } from './privacy.js';
 import { mayCommandTurn, researchTeamFor, pickActivePlayer } from './rotation.js';
@@ -259,6 +270,11 @@ export class GameSession {
     return this.match.sim.state.turn.activeTeamId ?? null;
   }
 
+  /** What the waiting-player features need to know about the turn. */
+  turnView(): TurnFacts {
+    return turnFacts(this.match.sim.state);
+  }
+
   /**
    * The turn currently in progress for late joiners: the `turnStart` info plus the remaining
    * action time in ms (null outside the action phase). Null when no turn is active.
@@ -339,7 +355,9 @@ export class GameSession {
     if (!teamId || !mayCommandTurn(mode, roster, this.activePlayer, playerId))
       return { ok: false, reason: 'not_your_turn' };
     const guiding = intent.type === 'steer' && ['fire', 'resolve'].includes(state.turn.phase);
-    if (state.turn.phase !== 'action' && !guiding) return { ok: false, reason: 'wrong_phase' };
+    const retreating = state.turn.phase === 'retreat' && RETREAT_INTENTS.has(intent.type);
+    if (state.turn.phase !== 'action' && !guiding && !retreating)
+      return { ok: false, reason: 'wrong_phase' };
     const control = this.control.get(teamId) as TeamControlState;
     this.fallBackIfUnavailable(teamId, control);
     if (intent.type === 'selectWeapon') return this.selectWeapon(control, intent.weaponId);
@@ -454,17 +472,8 @@ export class GameSession {
         timeRemaining: s.turn.timeRemaining,
         turnNumber: s.turn.turnNumber,
       },
-      snails: s.teams.flatMap((t) =>
-        t.snails.map((n) => ({
-          id: n.id,
-          position: n.position,
-          velocity: n.velocity,
-          facing: n.facing,
-          health: n.health,
-          state: snailWireState(n),
-          aim: n.aim ?? { angle: 0, power: 0 },
-        })),
-      ),
+      ...nextSnail(s),
+      snails: wireSnails(s),
       ...researchFields(s, this.match.content.technologies),
       projectiles: s.projectiles.map((p) => ({
         id: p.id,

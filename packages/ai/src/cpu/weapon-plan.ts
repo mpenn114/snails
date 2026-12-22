@@ -17,6 +17,7 @@ import {
   scoreImpact,
   type ScoreWeights,
 } from '../targeting/index.js';
+import { scoreStrike } from './strike.js';
 import type { ThinkMeter } from './budget.js';
 import type { PersonalityProfile } from './personalities.js';
 
@@ -49,6 +50,8 @@ export interface WeaponPlanOptions {
 export const ATTACK_THRESHOLD = 15;
 
 const MAX_WEAPONS = 4;
+/** Melee weapons this shoving are judged by playing them out (falls and puddles count). */
+const SHOVE_KNOCKBACK = 12;
 /** Generic preference used only to order weapons when the sample budget is too small for all. */
 const CATEGORY_ORDER: Readonly<Record<string, number>> = {
   projectile: 5,
@@ -61,7 +64,7 @@ const CATEGORY_ORDER: Readonly<Record<string, number>> = {
 
 /** Cost multiplier of spending one use of a weapon with `stock` left: infinite is 1, rare costs more. */
 export function stockCost(stock: number): number {
-  return Number.isFinite(stock) ? 1 + 2 / Math.max(1, stock) : 1;
+  return Number.isFinite(stock) ? 1 + 0.4 / Math.max(1, stock) : 1;
 }
 
 /** Score divided by cost for positive scores, multiplied for negative ones (costly = worse). */
@@ -149,11 +152,14 @@ function meleeCandidates(
         y: shooter.position.y,
         z: shooter.position.z + f.z * w.melee.reach,
       };
-      const raw = scoreImpact(state, shooter.teamId, w, at, opts.weights);
+      const shove = damageSpecs(w).some((d) => d.knockback >= SHOVE_KNOCKBACK);
+      const raw = shove
+        ? scoreStrike(match, shooter, w, facing, opts.weights)
+        : scoreImpact(state, shooter.teamId, w, at, opts.weights);
       // Melee never hurts the attacker, so undo the self-damage penalty scoreImpact applied.
       const s = {
         ...raw,
-        score: raw.score + raw.selfDamage * SELF_RISK * opts.weights.caution,
+        score: raw.score + (shove ? 0 : raw.selfDamage * SELF_RISK * opts.weights.caution),
         selfDamage: 0,
       };
       if (s.score <= 0) continue;
@@ -182,8 +188,8 @@ export function budgetShape(samples: number): { weapons: number; targets: number
 }
 
 /**
- * The weapons to evaluate this turn: the best `n - 1` plus one rotating through the rest, so a
- * large arsenal still gets used without spending samples on everything.
+ * The weapons to evaluate this turn: the most preferred one plus a window that rotates through
+ * all the others, so the whole arsenal gets used without spending samples on everything.
  */
 export function chooseArsenal(
   usable: readonly WeaponDefinition[],
@@ -191,10 +197,9 @@ export function chooseArsenal(
   turnNumber: number,
 ): WeaponDefinition[] {
   if (usable.length <= n) return [...usable];
-  const best = usable.slice(0, n - 1);
-  const rest = usable.slice(n - 1);
-  const extra = rest[turnNumber % rest.length];
-  return extra ? [...best, extra] : best;
+  const [first, ...rest] = usable as [WeaponDefinition, ...WeaponDefinition[]];
+  const start = turnNumber * Math.max(1, n - 1);
+  return [first, ...Array.from({ length: n - 1 }, (_, i) => rest[(start + i) % rest.length]!)];
 }
 
 /**

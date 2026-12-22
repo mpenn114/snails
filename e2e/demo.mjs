@@ -21,7 +21,7 @@ try {
   browser = await chromium.launch({
     args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
-  const dctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const dctx = await browser.newContext({ viewport: { width: 640, height: 360 } });
   const display = await dctx.newPage();
   const dFrames = watch(display, 'display', errors);
   await display.goto(`${base}/display/`);
@@ -40,7 +40,7 @@ try {
     [0, 'A', 'Ann'],
     [1, 'B', 'Bob'],
   ]) {
-    const ctx = await browser.newContext({ ...devices['Pixel 7'] });
+    const ctx = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1 });
     const page = await ctx.newPage();
     const frames = watch(page, `phone${i + 1}`, errors);
     await page.goto(`${base}/?room=${code}`);

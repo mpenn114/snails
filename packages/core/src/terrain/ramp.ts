@@ -26,7 +26,7 @@ const smooth = (a: number, b: number, v: number): number => {
 };
 
 /** Cell box (inclusive) a ramp can touch, clipped to a grid whose cell (0, 0) sits at world cell (ox, oz). */
-function rampBox(
+export function rampBox(
   g: SdfGrid,
   r: RampSpec,
   ox: number,

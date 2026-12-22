@@ -1,11 +1,12 @@
 import {
   audioContextFactory,
   createSynth,
+  DEFAULT_LEVELS,
   loadAudioSettings,
   muteFromQuery,
   saveAudioSettings,
 } from '@snails/render';
-import type { AudioWindow, MatchRenderer, QualityTier, Synth } from '@snails/render';
+import type { AudioWindow, BusName, MatchRenderer, QualityTier, Synth } from '@snails/render';
 import { mountPause, type PauseControls } from './pause';
 import { loadPrefs, MENU_TIERS, safeStorage, savePrefs, type MenuTier } from './preferences';
 
@@ -16,6 +17,7 @@ export function createDisplaySynth(search: string): Synth {
     createContext: audioContextFactory(window as unknown as AudioWindow),
     muted: settings.muted || muteFromQuery(search),
     volume: settings.volume,
+    levels: settings.levels,
   });
   for (const g of ['pointerdown', 'keydown', 'click'] as const) {
     window.addEventListener(g, () => synth.unlock(), { once: false, capture: true });
@@ -38,16 +40,27 @@ export interface HostDeps {
 /** Applies the reduced-motion choice to the page and the live camera. */
 export function applyReducedMotion(renderer: MatchRenderer, reduced: boolean): void {
   document.body.classList.toggle('reduced-motion', reduced);
-  renderer.cameraRig?.shake.setScale(reduced ? 0 : 1);
+  renderer.setReducedMotion(reduced);
 }
 
 function controlsFor(deps: HostDeps): PauseControls {
   const { synth, renderer } = deps;
   let tier: MenuTier = MENU_TIERS.find((t) => t === deps.tier) ?? 'low';
   let reduced = deps.reducedMotion;
+  const levels = { ...DEFAULT_LEVELS, ...loadAudioSettings(safeStorage()).levels };
   const saveSound = (): void =>
-    saveAudioSettings(safeStorage(), { muted: synth.isMuted(), volume: synth.getVolume() });
+    saveAudioSettings(safeStorage(), {
+      muted: synth.isMuted(),
+      volume: synth.getVolume(),
+      levels: { ...levels },
+    });
   return {
+    busLevel: (bus: BusName) => levels[bus],
+    setBusLevel: (bus: BusName, v: number) => {
+      levels[bus] = Math.min(1, Math.max(0, v));
+      synth.setBusLevel(bus, levels[bus]);
+      saveSound();
+    },
     volume: () => synth.getVolume(),
     setVolume: (v) => {
       synth.setVolume(Math.min(1, Math.max(0, v)));
@@ -79,7 +92,7 @@ function controlsFor(deps: HostDeps): PauseControls {
   };
 }
 
-/** Host keys: Esc menu, M mute, [ ] volume, F fullscreen, Space/Enter skip the awards. */
+/** Host keys: Esc menu, M mute, N music on/off, [ ] volume, F fullscreen, Space/Enter skip the awards. */
 export function mountHostControls(deps: HostDeps): { openMenu: () => void } {
   const controls = controlsFor(deps);
   const menu = mountPause(deps.root, controls);
@@ -91,6 +104,8 @@ export function mountHostControls(deps: HostDeps): { openMenu: () => void } {
     if (key === 'escape') {
       if (!playing || deps.root.querySelector('.pause:not([hidden])')) menu.toggle();
     } else if (key === 'm') controls.setMuted(!controls.muted());
+    else if (key === 'n')
+      controls.setBusLevel('music', controls.busLevel('music') > 0 ? 0 : DEFAULT_LEVELS.music);
     else if (key === ']' || key === '[')
       controls.setVolume(controls.volume() + (key === ']' ? 0.1 : -0.1));
     else if (key === 'f') controls.toggleFullscreen();

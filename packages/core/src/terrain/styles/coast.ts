@@ -34,6 +34,24 @@ export interface Arch {
   phase: number;
 }
 
+/**
+ * True when the pillar is certainly at least `limit` metres away from the cell: it is above the
+ * top, or outside the widest the outline can get (wobble at most 1.25 times the base radius).
+ */
+export function stackBeyond(
+  s: Stack,
+  cs: number,
+  x: number,
+  y: number,
+  z: number,
+  limit: number,
+): boolean {
+  const yy = y * cs;
+  if (yy - s.top >= limit) return true;
+  const wide = s.r * 1.26 + limit / cs;
+  return Math.abs(x - s.x - s.leanX * yy) >= wide || Math.abs(z - s.z - s.leanZ * yy) >= wide;
+}
+
 /** Signed distance (m, negative inside) to an irregular, tapering, leaning pillar. */
 export function stackDistance(s: Stack, cs: number, x: number, y: number, z: number): number {
   const reach = s.r * 1.7 + 0.1 * s.top;
@@ -50,9 +68,10 @@ export function stackDistance(s: Stack, cs: number, x: number, y: number, z: num
   const l1 = 1 - 0.3 * smoothstep(s.ledge1 - 0.4, s.ledge1 + 0.4, yy);
   const l2 = 1 - 0.22 * smoothstep(s.ledge2 - 0.4, s.ledge2 + 0.4, yy);
   const rad = s.r * (1 - 0.35 * t) * wob * l1 * l2;
-  const side = (Math.hypot(dx, dz) - rad) * cs;
+  const out = Math.hypot(dx, dz);
+  const side = (out - rad) * cs;
   // Rounded, slightly sloping top.
-  return Math.max(side, yy - s.top + 0.6 * smoothstep(0, 1, Math.hypot(dx, dz) / (rad + 1e-6)));
+  return Math.max(side, yy - s.top + 0.6 * smoothstep(0, 1, out / (rad + 1e-6)));
 }
 
 /** Signed distance (m, negative inside) to the arch: a warped torus half, cut below the sea floor. */
@@ -79,6 +98,10 @@ export function nearRock(
   y: number,
   z: number,
 ): boolean {
-  for (const s of stacks) if (stackDistance(s, cs, x, y, z) < 1.5) return true;
+  const yy = y * cs;
+  for (const s of stacks) {
+    if (!stackBeyond(s, cs, x, y, z, 1.5) && stackDistance(s, cs, x, y, z) < 1.5) return true;
+  }
+  if (Math.abs(yy - arch.y0) > arch.ring + arch.tube * 1.23 + 1.2) return false;
   return archDistance(arch, cs, x, y, z) < 1.2;
 }

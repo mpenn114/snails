@@ -1,7 +1,14 @@
 import type { Rng } from '../../rng.js';
 import { MATERIAL_ROCK, MATERIAL_SAND } from '../materials.js';
 import type { ValueNoise } from '../noise.js';
-import { archDistance, nearRock, stackDistance, type Arch, type Stack } from './coast.js';
+import {
+  archDistance,
+  nearRock,
+  stackBeyond,
+  stackDistance,
+  type Arch,
+  type Stack,
+} from './coast.js';
 import { extraFeatures, smoothstep as smooth } from './shared.js';
 import type { StyleConfig, StyleField, TerrainStyleImpl } from './types.js';
 
@@ -222,8 +229,17 @@ export const archipelagoStyle: TerrainStyleImpl = {
     return {
       surface: (x, z) => cols.height[col(x, z)] as number,
       add(x, y, z) {
-        let v = archDistance(arch, cs, x, y, z);
-        for (const s of stacks) v = Math.min(v, stackDistance(s, cs, x, y, z));
+        // A distance of `band` or more is clamped away by the generator, so features that are
+        // certainly that far above are not measured.
+        const yy = y * cs;
+        const band = 4 * cs;
+        const overArch = Math.abs(yy - arch.y0) - arch.ring - arch.tube * 1.23 >= band;
+        let v = overArch ? 1e3 : archDistance(arch, cs, x, y, z);
+        for (const s of stacks) {
+          if (!stackBeyond(s, cs, x, y, z, band)) {
+            v = Math.min(v, stackDistance(s, cs, x, y, z));
+          }
+        }
         return v;
       },
       material(x, y, z, h) {

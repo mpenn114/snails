@@ -13,6 +13,8 @@ export interface PhoneViewLike {
   cameraYaw?(): number | null;
   /** Shared aim state driving the aim camera and the 3D aim view (set before `mount`). */
   setAimStore?(store: AimStore): void;
+  /** Whose phone this is (for the ghost of my own last shot). */
+  setPlayer?(playerId: string): void;
 }
 
 /** Loads the view module; the default is a dynamic import so three.js stays out of the entry chunk. */
@@ -40,6 +42,8 @@ const VIEW_TYPES = [
   'eventBatch',
   'turnStart',
   'aimPreview',
+  'emoteShown',
+  'lobbyState',
 ] as const;
 
 const loadPhoneView: PhoneViewFactory = async () => {
@@ -56,6 +60,7 @@ export function attachPhoneView(
   container: HTMLElement,
   factory: PhoneViewFactory = loadPhoneView,
   aimStore?: AimStore,
+  playerId?: string,
 ): PhoneViewHandle {
   let view: PhoneViewLike | null = null;
   let disposed = false;
@@ -76,6 +81,7 @@ export function attachPhoneView(
       return;
     }
     if (aimStore) v.setAimStore?.(aimStore);
+    if (playerId) v.setPlayer?.(playerId);
     v.mount(container);
     if (saver !== null) v.setBatterySaver?.(saver);
     view = v;

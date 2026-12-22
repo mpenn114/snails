@@ -37,8 +37,38 @@ function gauss(rng: Rng): number {
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 }
 
-function endTurnPlan(teamId: string, from: PlannedCommand[], tick: number): TurnPlan {
-  return { commands: [...from, { atTick: tick, command: { type: 'endTurn', teamId } }] };
+/** Health fraction at or below which a CPU may finish its turn inside its shell. */
+const SHELL_HEALTH = 0.3;
+
+/** The turn's last command: shell up sometimes when badly hurt (by temperament), else simply end. */
+function closingCommand(
+  teamId: string,
+  snail: Snail,
+  profile: PersonalityProfile,
+  rng: Rng,
+): PlannedCommand['command'] {
+  const roll = rng.next();
+  const hurt = snail.health <= snail.maxHealth * SHELL_HEALTH;
+  return hurt && roll < 0.35 * profile.caution
+    ? { type: 'shell', snailId: snail.id }
+    : { type: 'endTurn', teamId };
+}
+
+/** Retreat crawl followed by the closing command, so no CPU waits out the retreat window. */
+function retreatScript(
+  moves: PlannedCommand[],
+  close: PlannedCommand['command'],
+): PlannedCommand[] {
+  const last = moves[moves.length - 1];
+  return [...moves, { atTick: last ? last.atTick + SETTLE_TICKS : 0, command: close }];
+}
+
+function endTurnPlan(
+  from: PlannedCommand[],
+  tick: number,
+  close: PlannedCommand['command'],
+): TurnPlan {
+  return { commands: [...from, { atTick: tick, command: close }] };
 }
 
 /** Personality weights; revenge targets the team that last hit one of `teamId`'s snails. */
@@ -207,7 +237,7 @@ export function planTurnFor(
 ): TurnPlan {
   const { state } = match.sim;
   const snail = livingSnails(state).find((s) => s.id === state.turn.activeSnailId);
-  if (!snail || snail.teamId !== teamId) return endTurnPlan(teamId, [], 0);
+  if (!snail || snail.teamId !== teamId) return endTurnPlan([], 0, { type: 'endTurn', teamId });
   const diff = DIFFICULTY_PROFILES[config.difficulty];
   const profile = PERSONALITY_PROFILES[config.personality];
   const meter = new ThinkMeter(diff.thinkBudget, options.deadlineMs);
@@ -226,9 +256,11 @@ export function planTurnFor(
   }
   const pick = ranked.length > 1 && rng.next() < diff.epsilon ? ranked[1] : ranked[0];
   if (!pick || pick.value < 0) {
-    return { ...endTurnPlan(teamId, pos.moves, pos.ticks), work: meter.used };
+    const close = closingCommand(teamId, snail, profile, rng);
+    return { ...endTurnPlan(pos.moves, pos.ticks, close), work: meter.used };
   }
   const commands = [...pos.moves, ...shotCommands(snail.id, pick, pos.ticks, diff, rng)];
-  const retreat = planPostShotRetreat(match, teamId, commands, profile, rng, meter);
-  return retreat ? { commands, retreat, work: meter.used } : { commands, work: meter.used };
+  const moves = planPostShotRetreat(match, teamId, commands, profile, rng, meter) ?? [];
+  const retreat = retreatScript(moves, closingCommand(teamId, snail, profile, rng));
+  return { commands, retreat, work: meter.used };
 }

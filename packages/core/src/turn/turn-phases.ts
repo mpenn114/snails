@@ -1,3 +1,4 @@
+import { findSnail } from '../entities/snail.js';
 import { objectsBusy } from '../objects/object-rules.js';
 import { teamStat } from '../research/tech-effects.js';
 import type { GameState, MatchStatus, Snail, Team, TurnPhase } from '../state/types.js';
@@ -11,7 +12,8 @@ import {
   evaluateTurnLimit,
   resolveDraw,
 } from '../rules/win.js';
-import { evaluateHill, scoreHill } from '../rules/hill.js';
+import { evaluateHill, scheduleRespawns, scoreHill } from '../rules/hill.js';
+import { SHELL_EMERGE_SECONDS } from './stance.js';
 
 /** Durations (seconds) and thresholds for the turn state machine. */
 export interface TurnConfig {
@@ -31,9 +33,9 @@ export interface TurnConfig {
 
 /** Default turn configuration. */
 export const DEFAULT_TURN_CONFIG: TurnConfig = {
-  introDuration: 2,
+  introDuration: 1.2,
   actionDuration: 45,
-  resolveDelay: 1,
+  resolveDelay: 0.6,
   retreatDuration: 3,
   settleTimeout: 10,
   restEpsilon: 0.05,
@@ -64,18 +66,40 @@ export function selectNextActive(state: GameState): { teamId: string; snailId: s
   return null;
 }
 
-/** Returns the next living snail of `team` from its cursor, advancing the cursor past it. */
-function takeNextLivingSnail(team: Team): Snail | undefined {
+/**
+ * Who {@link selectNextActive} would pick after the current turn, without advancing any cursor.
+ * For displays ("next up"); a death in the meantime can still change the answer.
+ */
+export function peekNextActive(state: {
+  teams: readonly Team[];
+  turn: { activeTeamId: string | null };
+}): { teamId: string; snailId: string } | null {
+  const teams = state.teams;
+  const cur = teams.findIndex((t) => t.id === state.turn.activeTeamId);
+  for (let i = 1; i <= teams.length; i++) {
+    const team = teams[(cur + i + teams.length) % teams.length];
+    const idx = team ? nextLivingIndex(team) : -1;
+    if (team && idx >= 0) return { teamId: team.id, snailId: (team.snails[idx] as Snail).id };
+  }
+  return null;
+}
+
+/** Index of the next living snail from the team's cursor, or -1. */
+function nextLivingIndex(team: Team): number {
   const n = team.snails.length;
   for (let j = 0; j < n; j++) {
     const idx = (team.nextSnailIndex + j) % n;
-    const snail = team.snails[idx];
-    if (snail?.alive) {
-      team.nextSnailIndex = (idx + 1) % n;
-      return snail;
-    }
+    if (team.snails[idx]?.alive) return idx;
   }
-  return undefined;
+  return -1;
+}
+
+/** Returns the next living snail of `team` from its cursor, advancing the cursor past it. */
+function takeNextLivingSnail(team: Team): Snail | undefined {
+  const idx = nextLivingIndex(team);
+  if (idx < 0) return undefined;
+  team.nextSnailIndex = (idx + 1) % team.snails.length;
+  return team.snails[idx];
 }
 
 /** Changes phase, resetting the phase timer, and emits `phaseChanged`. */
@@ -129,11 +153,12 @@ export function notifyFired(state: GameState, emit: Emit = () => undefined): voi
 
 /**
  * Ends the turn early from action. After a shot this goes to retreat (the snail may pull into
- * its shell); before any shot it goes straight to settle. No-op outside action.
+ * its shell); before any shot it goes straight to settle. In retreat it cuts the retreat short.
  */
 export function requestEndTurn(state: GameState, emit: Emit = () => undefined): void {
-  if (state.turn.phase !== 'action') return;
-  setPhase(state, state.turn.fired ? 'retreat' : 'settle', emit);
+  const { phase } = state.turn;
+  if (phase !== 'action' && phase !== 'retreat') return;
+  setPhase(state, phase === 'action' && state.turn.fired ? 'retreat' : 'settle', emit);
 }
 
 function allAtRest(state: GameState, eps: number): boolean {
@@ -164,6 +189,7 @@ function endMatch(state: GameState, status: MatchStatus, emit: Emit): void {
 function endTurn(state: GameState, config: TurnConfig, emit: Emit, wind?: TurnWind): void {
   emit({ type: 'turnEnded', teamId: state.turn.activeTeamId, turnNumber: state.turn.turnNumber });
   scoreHill(state, state.turn.activeTeamId, emit);
+  scheduleRespawns(state);
   const elimination = resolveDraw(state, evaluateMatch(state));
   const hill = evaluateHill(state);
   const outcome =
@@ -183,6 +209,15 @@ function endTurn(state: GameState, config: TurnConfig, emit: Emit, wind?: TurnWi
   state.turn.turnNumber += 1;
   emit({ type: 'phaseChanged', from: state.turn.phase, to: 'intro' });
   startTurn(state, config, emit, wind);
+}
+
+/** Intro to action; a shelled snail takes longer because it has to come out first. */
+function advanceIntro(state: GameState, config: TurnConfig, emit: Emit): void {
+  const snail = findSnail(state, state.turn.activeSnailId ?? '');
+  const extra = snail?.shelled === true ? SHELL_EMERGE_SECONDS : 0;
+  if (state.turn.phaseTime < config.introDuration + extra) return;
+  if (snail) delete snail.shelled;
+  setPhase(state, 'action', emit);
 }
 
 /**
@@ -206,7 +241,7 @@ export function advanceTurn(
   t.phaseTime += dt;
   switch (t.phase) {
     case 'intro':
-      if (t.phaseTime >= config.introDuration) setPhase(state, 'action', emit);
+      advanceIntro(state, config, emit);
       break;
     case 'action':
       if (config.lazyStart === true && t.inputStarted !== true) break;

@@ -13,6 +13,7 @@ import type { SimEvent } from './events.js';
 import { RngStreams } from '../rng-streams.js';
 import { FIXED_DT } from '../physics/ballistics.js';
 import type { TurnStartHook } from '../turn/turn-hooks.js';
+import { shellCommandHandler } from '../turn/stance.js';
 import { requestEndTurn } from '../turn/turn-phases.js';
 import { validateCommand, type ValidationContext, type ValidationResult } from './validation.js';
 
@@ -83,6 +84,7 @@ export class Simulation {
     this.weapons = options.weapons;
     this.technologies = options.technologies;
     this.registerCommandHandler('endTurn', (c) => requestEndTurn(c.state, c.emit));
+    this.registerCommandHandler('shell', shellCommandHandler);
   }
 
   /** Queues a command for the next step (FIFO). */

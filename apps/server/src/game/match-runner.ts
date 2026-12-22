@@ -4,7 +4,7 @@ import {
   type ServerMessage,
   type WireEvent,
 } from '@snails/protocol';
-import type { IntentMessage } from '../net/connection.js';
+import type { IntentMessage, SocialMessage } from '../net/connection.js';
 import { sanitiseName } from '@snails/protocol';
 import { createCpuPlayer, type CpuPlayer } from '@snails/ai';
 import type { CpuTeam } from '../rooms/cpu-teams.js';
@@ -14,6 +14,7 @@ import { GameSession, type SessionClock, type SessionTeam } from './game-session
 import { clamp, HALF_PI } from './intent.js';
 import { TEAM_COLOUR_PALETTE } from './palette.js';
 import { filterMessage } from './privacy.js';
+import { Social } from './social.js';
 
 export { TEAM_COLOUR_PALETTE } from './palette.js';
 
@@ -150,6 +151,7 @@ export class MatchRunner implements ActiveMatch {
   private endTimer: unknown = null;
   private readonly teamPlayers = new Map<string, string[]>();
   private readonly now: () => number;
+  private readonly fans: Social;
 
   constructor(
     private readonly room: Room,
@@ -158,6 +160,11 @@ export class MatchRunner implements ActiveMatch {
     private readonly opts: MatchRunnerOptions = {},
   ) {
     this.now = opts.now ?? Date.now;
+    this.fans = new Social(
+      () => this.session.turnView(),
+      (msg) => this.broadcast(msg),
+      this.now,
+    );
     const cpus = room.cpuTeams;
     const teams = buildTeams(members, cpus);
     for (const t of teams) this.teamPlayers.set(t.id, t.playerIds);
@@ -176,13 +183,18 @@ export class MatchRunner implements ActiveMatch {
       onEvents: (b) => {
         for (const e of b.events) if (isTerrainEvent(e)) this.terrainLog.push(e);
         this.broadcast(b);
+        this.fans.observe(b.events);
       },
       onTurnStart: (i) => {
+        this.fans.turnStarted();
         this.broadcast({ type: 'turnStart', ...i });
         this.membersChanged();
       },
       onTurnTimer: (remainingMs) => this.broadcast({ type: 'turnTimer', remainingMs }),
-      onMatchEnd: () => this.scheduleEnd(),
+      onMatchEnd: () => {
+        this.fans.settle();
+        this.scheduleEnd();
+      },
     });
     this.latest = this.session.snapshot();
     this.broadcast(this.session.matchStartedMessage());
@@ -242,6 +254,13 @@ export class MatchRunner implements ActiveMatch {
   private clearSkip(): void {
     if (this.skipTimer !== null) (this.opts.clearTimeout ?? clearTimeout)(this.skipTimer as never);
     this.skipTimer = null;
+  }
+
+  /** Takes an emote or prediction from a playing phone. */
+  social(member: Member, msg: SocialMessage): void {
+    if (this.stopped) return;
+    if (msg.type === 'emote') this.fans.emote(member, msg.emote);
+    else this.fans.predict(member, msg.call);
   }
 
   /** Authorises and applies an intent; relays aim previews. */
