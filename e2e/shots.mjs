@@ -33,6 +33,12 @@ const DISPLAY_SHOTS = [
     'Display, High: close-up from the landward side so the contact shadow and slope grounding read',
     '&az=2.4&dist=2.8',
   ],
+  ...['turntable', 'expressions', 'actions', 'hats'].map((sheet) => [
+    `snail-${sheet}`,
+    'close',
+    `Snail studio: ${sheet} sheet`,
+    `&studio=${sheet}`,
+  ]),
   ['display-wide', 'wide', 'Display 1920x1080, High: wide overview of the island'],
   ['display-crater', 'crater', 'Display 1920x1080, High: fresh explosion crater'],
   [

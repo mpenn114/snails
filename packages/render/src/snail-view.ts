@@ -1,6 +1,7 @@
 import { TEAM_COLORS } from './style/palette.js';
 import { Color } from 'three';
 import type { GameSnapshot } from '@snails/core';
+import type { HatId } from './snail/hats/index.js';
 import type { TeamResearchView } from './research/shell-look.js';
 
 /** Everything the renderer needs to draw one snail (possibly interpolated). */
@@ -25,6 +26,10 @@ export interface SnailView {
   aiming?: boolean;
   /** Aim elevation in radians above the facing direction (absent = 0). */
   aimAngle?: number;
+  /** Aim power 0..1 (absent = 0); a changing value shows the snail straining. */
+  aimPower?: number;
+  /** Cosmetic hat (absent = a default picked from the snail's identity). */
+  hat?: HatId;
   /** Active snail retreating after its shot (animation). */
   retreating?: boolean;
   /** Research feedback of the snail's team (shimmer flag and persistent shell look). */
@@ -75,6 +80,7 @@ export function snailViewsFromSnapshot(snapshot: GameSnapshot): SnailView[] {
         grounded: s.grounded !== false,
         aiming: active && s.alive && phase === 'action' && !snapshot.turn.fired,
         aimAngle: s.aim?.angle ?? 0,
+        aimPower: s.aim?.power ?? 0,
         retreating: active && s.alive && phase === 'retreat',
       });
     }
