@@ -7,6 +7,8 @@ import {
   TERRAIN_STYLES,
   type MatchOptions,
   type SimEvent,
+  type Simulation,
+  type TerrainStyle,
   type Vec3,
 } from '@snails/core';
 import {
@@ -326,6 +328,22 @@ function shotMatchOptions(
   );
 }
 
+/** Initialises the renderer for the scene, forwarding the forced mood and the map style. */
+function initShotMatch(
+  renderer: MatchRenderer,
+  sim: Simulation,
+  params: URLSearchParams,
+  mapStyle: TerrainStyle | undefined,
+): void {
+  const mood = parseMood(params.get('mood'));
+  renderer.init({
+    grid: sim.terrain,
+    waterLevel: sim.state.terrain.waterLevel,
+    ...(mood ? { mood } : {}),
+    ...(mapStyle ? { mapStyle } : {}),
+  });
+}
+
 /**
  * Deterministic capture mode (`?shot=1&cam=close|wide|crater|flight|aim&seed=&quality=`). Time is
  * simulated (fixed dt per frame, manual scheduler), randomness is seeded, so repeated loads
@@ -344,9 +362,7 @@ export async function runShot(canvas: HTMLCanvasElement, params: URLSearchParams
   const review = reviewKind(params);
   const options = shotMatchOptions(params, seed, review);
   const sim = createMatch(options).sim;
-  const mood = parseMood(params.get('mood'));
-  const waterLevel = sim.state.terrain.waterLevel;
-  renderer.init({ grid: sim.terrain, waterLevel, ...(mood ? { mood } : {}) });
+  initShotMatch(renderer, sim, params, options.terrain?.style);
   await Promise.all([renderer.terrainTexturesReady, renderer.view?.postReady]);
   const bots = options.teams.map((t) => createScriptedBot(t.id, HARNESS_WEAPON));
   const fl = cam === 'flight' ? stepFlight(sim, bots) : null;

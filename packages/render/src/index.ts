@@ -50,3 +50,6 @@ export * from './research/shell-look.js';
 export * from './research/research-visuals.js';
 export * from './effects/tech-unlock-burst.js';
 export * from './audio/index.js';
+export * from './snail/hats/index.js';
+export * from './snail/snail-expression.js';
+export { runStudio } from './snail-studio.js';

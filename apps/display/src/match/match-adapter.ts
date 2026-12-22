@@ -46,6 +46,12 @@ export interface MatchAdapterDeps {
   onMatchVisible: (visible: boolean) => void;
   /** A team completed a tech (live event only; never fired for catch-up snapshots). */
   onResearchRevealed?: (reveal: { teamName: string; colour: string; techId: string }) => void;
+  /** A match began; carries the roster for names and statistics. */
+  onMatchStart?: (m: MatchStarted) => void;
+  /** Each renderable snapshot, for positions and statistics. */
+  onSnapshot?: (snapshot: GameSnapshot) => void;
+  /** Each live event batch (never catch-up history). */
+  onEvents?: (events: readonly SimEvent[]) => void;
 }
 
 /**
@@ -57,6 +63,8 @@ export class MatchAdapter {
   private mapper: WireSnapshotMapper | null = null;
   private last: GameSnapshot | null = null;
   private timerMs: number | null = null;
+  private turnMs = 0;
+  private research: DecodedSnapshot['teams'];
   private winner: HudModel['winner'] = null;
   private notice: string | null = null;
   private inMatch = false;
@@ -83,6 +91,7 @@ export class MatchAdapter {
         return;
       case 'turnStart':
         this.timerMs = m.durationMs;
+        this.turnMs = m.durationMs;
         this.deps.aim.set(null);
         return this.refresh();
       case 'turnTimer':
@@ -107,9 +116,12 @@ export class MatchAdapter {
     });
     this.last = null;
     this.timerMs = null;
+    this.turnMs = m.settings.turnTimeSeconds * 1000;
+    this.research = undefined;
     this.winner = null;
     this.notice = null;
     this.inMatch = true;
+    this.deps.onMatchStart?.(m);
     this.deps.aim.set(null);
     this.deps.renderer.init(this.deps.buildInit(m));
     this.deps.onHud(EMPTY_HUD);
@@ -122,6 +134,8 @@ export class MatchAdapter {
     this.last = this.mapper.map(decoded);
     this.deps.renderer.setResearchTeams?.(decoded.teams);
     this.timerMs = null;
+    this.research = decoded.teams;
+    this.deps.onSnapshot?.(this.last);
     this.deps.renderer.pushSnapshot(this.last);
     this.refresh();
   }
@@ -142,6 +156,7 @@ export class MatchAdapter {
       else if (e.type === 'suddenDeathStarted') this.notice = suddenDeathNotice(e.kind);
     }
     this.refresh();
+    this.deps.onEvents?.(events);
   }
 
   private revealed(teamId: string, techId: string): void {
@@ -164,6 +179,11 @@ export class MatchAdapter {
 
   private refresh(): void {
     if (this.last)
-      this.deps.onHud(hudFromSnapshot(this.last, this.timerMs, this.winner, this.notice));
+      this.deps.onHud(
+        hudFromSnapshot(this.last, this.timerMs, this.winner, this.notice, {
+          research: this.research,
+          turnMs: this.turnMs,
+        }),
+      );
   }
 }

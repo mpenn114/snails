@@ -81,10 +81,12 @@ sequenceDiagram
 
 The terrain shader (`terrain-shader.ts`) colours by the per-cell core material first and by slope second. `materialWeights` (`terrain-mesh-manager.ts`) writes a one-hot `aMatW` vertex attribute (sand, clay, rock; all zero for soil) from the cell just inside each vertex, on the main thread, so the worker transport is unchanged and LOD chunks get it too.
 
-- Rock cells are grey stone, clay is reddish banded earth, sand is pale; all three get horizontal strata bands by world height. Soil turns to stone on steep faces. Grass needs soil, an upward normal and uncarved ground, so it never appears on walls, overhang undersides, sand, clay or rock.
+- The ground is painted procedurally (the CC0 textures only add a very faint grain): clean turf colour fields with soft patches and flecks, rippled sand, and layered warm strata with lit ledges, dark seams and cracks on cliffs.
+- Grass lip: the original height map tells how far a steep face is below its cliff top; turf hangs over it with a scalloped, dripping edge and a shadow band underneath.
+- Craters and tunnels show a soil profile by depth under the original surface (humus, soil, clay, sand, deep earth, pebbles) with a charred rim.
+- Map style themes the ground colours (`TERRAIN_THEMES` in `palette.ts`, passed via `MatchInit.mapStyle`); canyon also has more bare sand.
 - Snow caps need a narrow, genuinely high summit: `snowStartFor` (original-height.ts) enables them only when the map peaks at 16 m or more and under 3% of the land is within 2.5 m of the top (highlands yes; caverns mesas, canyon and islands no). Snow needs an upward normal and stops at the carved ground.
-- Macro variation (wide shots): two low-frequency noise fields (about 30 m and 17 m features, a third octave on full tiers) tint grass between lush (cool, deep) and dry (golden-olive), cut bare-earth patches into gentle slopes and push the beach line inland in places. Purely shader-side noise in world space, so it never touches the simulation or the chunk meshes.
-- Cliff strata are noise-warped layers of uneven thickness: each layer cell gets a hashed brightness and a cool-to-warm tint, some joints get thin dark seams, and the warp tilts layers across the map. This replaced a regular sine stripe that looked banded on caverns.
+- Macro variation (wide shots): low-frequency noise fields tint grass between lush and dry and cut bare sandy patches into gentle ground. Shader-side only.
 - Ambient occlusion is baked per vertex (`terrain-ao.ts`) into `aMatW.w`: two or three probes along the vertex normal compare `d` with the SDF at that point, so craters, ravines, tunnels and overhang roots darken. It runs on the main thread beside `materialWeights` (a handful of trilinear samples per vertex), leaving the worker and dirty-chunk re-meshing untouched. High and medium use three probes, low/mobile and coarse-LOD chunks two (`ambientOcclusion` option of `TerrainMeshManager`).
 - Flower props gather in meadow drifts (a dedicated cluster field in `prop-plan.ts`) instead of a uniform sprinkle.
 - Pale beach on gentle ground just above the waterline, and a darker wet band at it (`waterLevel` option).
@@ -116,6 +118,10 @@ A single large plane at the map's water level (`environment/water.ts`, `water-sh
 Cosmetic scenery (rocks, mushrooms, grass, flowers, plants, a log and a stump) are CC0 Quaternius models kept in `packages/content-base/assets/models/` (credits in `assets/CREDITS.md`). Vite copies them to `models/` in the display and controller builds (`scripts/vite-content-assets.mjs`), so the server serves them with the bundles. `scripts/prepare-models.mjs` documents how the committed files were recoloured to the palette and rescaled from the original packs.
 
 In `@snails/render`, `CachedModelLoader` (`props/model-loader.ts`) loads each URL once with `GLTFLoader` and converts it to world-baked geometry plus shared flat toon materials. `PropLayer` scatters a seeded plan (`props/prop-plan.ts`: surface above water, normal.y at least 0.72, clear of snails) as one `InstancedMesh` per model part, with `propCount` instances per quality tier. It loads asynchronously (the first frame never waits), builds on the first snapshot, drops props whose ground is carved away (re-checked every few frames) and never feeds the simulation. `MatchRenderer` enables it when given `modelBaseUrl`.
+
+### Garden dressing (`props/garden-layer.ts`)
+
+When `PropLayer` gets a `garden` map style, the greenery is code-built and the model files only supply stones, logs and stumps. Grass tufts and clover are instanced (about 22 per unit of the tier's `propCount`), gathered in drifts with a fringe along cliff tops, and sway in the vertex shader (off under reduced motion). Hero pieces (mushrooms, daisies, dandelions, flowerpots, a gnome, watering can, trowel, plant label, fence, bottle caps, crystals, succulents) are placed as composed vignettes per style (`dressing-catalog.ts`). Pieces whose ground is carved tumble away; tall ones dither out when they would hide a snail. All of it is cosmetic.
 
 ## Particles and VFX
 
@@ -163,7 +169,7 @@ Used by `apps/controller` by default; selected from a device probe (GPU string, 
 | Setting | Mobile |
 | --- | --- |
 | Target | 30-60 fps on mid-range Android (Snapdragon 6/7-series class); 30 fps cap while idle/between turns |
-| Resolution | Adaptive DPR: start at min(devicePixelRatio, 1.5), scale 0.6-1.5 to hold frame time |
+| Resolution | Adaptive DPR: start at min(devicePixelRatio, 2) (native, not upscaled), step down to 0.55x of that to hold frame time |
 | Shadows | Single 1024 map, hard/PCF 2x2, short range around active snail (or blob shadows when thermally throttled) |
 | Post | No SSAO, no DOF; optional cheap bloom off; tone mapping + FXAA only |
 | Terrain | Lower LOD: coarser marching-cubes step (2 cells) beyond ~40 m, 1 mesher worker, no triplanar on far chunks (single albedo + normal) |

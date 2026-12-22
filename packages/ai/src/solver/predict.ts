@@ -2,6 +2,7 @@ import {
   FIXED_DT,
   computeLaunch,
   findContact,
+  mushroomBounce,
   outOfBounds,
   stepMotion,
   type GameState,
@@ -80,6 +81,14 @@ export function predictImpact(
     const next = stepMotion(p, state.wind, FIXED_DT);
     ticks += 1;
     const contact = findContact(ctx, p, next.position);
+    if (contact?.mushroomId !== undefined) {
+      const b = mushroomBounce({ ...p, velocity: next.velocity }, contact);
+      p.position = b.position;
+      p.velocity = b.velocity;
+      p.age += FIXED_DT;
+      if (p.age >= p.maxAge) return { position: p.position, ticks, hitTerrain: false };
+      continue;
+    }
     if (contact) {
       return { position: contact.position, ticks, hitTerrain: contact.snailId === undefined };
     }

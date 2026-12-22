@@ -7,3 +7,4 @@ export * from './team-glyphs.js';
 export * from './logo.js';
 export * from './cpu-characters.js';
 export * from './map-art.js';
+export * from './icons/index.js';

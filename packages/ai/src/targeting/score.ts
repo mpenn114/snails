@@ -1,5 +1,7 @@
 import {
+  BARREL_EFFECTS,
   blastEffect,
+  distance,
   livingSnails,
   type GameState,
   type Snail,
@@ -40,6 +42,26 @@ function pushedIntoWater(
   return s.position.y - state.terrain.waterLevel < 1 + speed * PUSH_PER_SPEED;
 }
 
+/** Positions of the barrels a blast at `impact` would set off. */
+function litBarrels(state: GameState, weapon: WeaponDefinition, impact: Vec3): Vec3[] {
+  const radius = Math.max(0, ...damageSpecs(weapon).map((d) => d.radius));
+  return (state.objects ?? [])
+    .filter((o) => o.kind === 'barrel' && distance(o.position, impact) <= radius + 0.3)
+    .map((o) => o.position);
+}
+
+const BARREL_SPEC = BARREL_EFFECTS.flatMap((e) =>
+  e.type === 'damage'
+    ? [{ radius: e.radius, maxDamage: e.maxDamage, knockback: 0, falloff: 'linear' as const }]
+    : [],
+)[0];
+
+/** Damage the set-off barrels would add to `snail`. */
+function barrelDamage(barrels: readonly Vec3[], snail: Snail): number {
+  if (!BARREL_SPEC) return 0;
+  return barrels.reduce((n, at) => n + blastEffect(BARREL_SPEC, at, snail.position).damage, 0);
+}
+
 /**
  * Scores detonating `weapon` at `impact` for `shooterTeamId` per docs/ai.md: expected damage
  * times value (enemies positive; allies x1.0 and self x1.5 negative), plus a kill bonus and a
@@ -62,8 +84,9 @@ export function scoreImpact(
   const shooterId = state.turn.activeSnailId;
   const dctx = { dealerTeamId: shooterTeamId, ...ctx };
   const r: ImpactScore = { score: 0, enemyDamage: 0, allyDamage: 0, selfDamage: 0, kills: 0 };
+  const barrels = litBarrels(state, weapon, impact);
   for (const s of livingSnails(state)) {
-    const dmg = expectedDamage(state, weapon, impact, s, dctx);
+    const dmg = expectedDamage(state, weapon, impact, s, dctx) + barrelDamage(barrels, s);
     const wet = pushedIntoWater(state, weapon, impact, s);
     if (s.teamId === shooterTeamId) {
       const isSelf = s.id === shooterId;

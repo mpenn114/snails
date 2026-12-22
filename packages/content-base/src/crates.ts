@@ -39,6 +39,31 @@ export const crates: CrateDefinition[] = [
     },
   },
   {
+    id: 'base:gadget-crate',
+    name: 'Gadget Crate',
+    kind: 'supply',
+    weight: 3,
+    contents: {
+      weapons: [
+        { weaponId: 'base:conker-splitter', count: 1 },
+        { weaponId: 'base:seed-pod-mine', count: 1 },
+      ],
+    },
+  },
+  {
+    id: 'base:party-crate',
+    name: 'Party Crate',
+    kind: 'utility',
+    weight: 2,
+    contents: {
+      weapons: [
+        { weaponId: 'base:dew-whirl', count: 1 },
+        { weaponId: 'base:swap-slug', count: 1 },
+        { weaponId: 'base:egg-timer', count: 1 },
+      ],
+    },
+  },
+  {
     id: 'base:mystery-crate',
     name: 'Mystery Crate',
     kind: 'mystery',

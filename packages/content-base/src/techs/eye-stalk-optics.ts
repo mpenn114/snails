@@ -9,8 +9,9 @@ export const eyeStalkOptics: TechnologyDefinition = {
   cost: 20,
   researchTurns: 1,
   prerequisites: [],
-  description: 'Aim preview shows the full arc with wind.',
+  description: 'Aim preview shows the full arc with wind. Unlocks Dew Whirl.',
   effects: [
+    { type: 'unlockWeapon', weaponId: 'base:dew-whirl' },
     {
       type: 'setFlag',
       flag: 'fullAimPreview',

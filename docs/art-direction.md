@@ -21,18 +21,22 @@ Terrain is muted and earthy; shells and UI accents are the saturated things on s
 | Sun light | `sunLight` | `#fff0d4` |
 | Fill | `hemiSky` | `#c6e0ff` |
 | Fill | `hemiGround` | `#9c8c78` |
-| Grass top | `grassTop` | `#86b04a` |
-| Grass edge (dark rim, undersides) | `grassEdge` | `#5c8a34` |
-| Soil | `soil` | `#946a48` |
-| Deep soil | `deepSoil` | `#5e4230` |
-| Clay (terrain material) | `clay` | `#b4684a` |
-| Sand (terrain material) | `sand` | `#d8c27a` |
-| Rock | `rock` | `#9a968c` |
-| Scorch (craters, burn) | `scorch` | `#2e2622` |
+| Grass top | `grassTop` | `#7dbb3c` |
+| Grass edge (dark rim, undersides) | `grassEdge` | `#4e9234` |
+| Soil | `soil` | `#96603f` |
+| Deep soil | `deepSoil` | `#5a3a44` |
+| Clay (terrain material) | `clay` | `#b9694a` |
+| Sand (terrain material) | `sand` | `#e6cd8c` |
+| Rock | `rock` | `#af8068` |
+| Rock, second strata | `rockAlt` | `#d3ab80` |
+| Scorch (craters, burn) | `scorch` | `#2a201e` |
 | Water shallow | `waterShallow` | `#48ddd0` |
 | Water deep | `waterDeep` | `#1563b4` |
 | Water foam | `waterFoam` | `#f6fffc` |
-| Snail body skin | `snailSkin` | `#f0c9a0` |
+| Snail body skin (honey) | `snailSkin` | `#ffc43d` |
+| Snail back | `snailBack` | `#f09a1a` |
+| Snail belly and skirt | `snailRim` | `#fff0bd` |
+| Snail rosy cheeks | `snailBlush` | `#ff5f6e` |
 | UI ink | `uiInk` | `#2b2438` |
 | UI paper | `uiPaper` | `#fff6e4` |
 | UI accent | `uiAccent` | `#ff8a3d` |
@@ -87,12 +91,10 @@ sun, ambient, fill and water colours. The mood is a pure cosmetic function of th
 - Flat facets are welcome; do not smooth-shade away low-poly character on props. Terrain uses
   smoothed normals quantised through the toon ramp.
 - Low roughness (0.25 to 0.4) only for shells and water. Everything else is matte (roughness 1).
-- Terrain only: three CC0 tileable textures (grass, dirt, rock; `packages/content-base/assets/textures/`)
-  sampled triplanar in world space. They are neutralised to mean grey, so the palette above
-  supplies the hue and the texture only adds low-contrast detail. Grass on up-facing surfaces
-  with a soft noisy edge, dirt on slopes and below the cap, rock on steep walls and deep down.
-  Terrain uses smooth normals with a softened toon ramp. Phones: one projected sample per
-  layer, 512 px, no normal maps. Everything else stays untextured (procedural or flat colour).
+- Terrain is painted procedurally in the shader: clean colour fields with soft patches. The three
+  CC0 textures (`packages/content-base/assets/textures/`) only add a very faint grain. Terrain uses
+  smooth normals with a softened toon ramp. Phones: one projected sample per layer, no normal
+  maps. Map styles override the ground colours (`TERRAIN_THEMES`).
 - Post (TV display only): High tier runs N8AO ambient occlusion (violet tinted), soft bloom, a
   slight grade (more saturation, blue-violet shadows), a barely-there vignette, neutral tone
   mapping and SMAA through the pmndrs `postprocessing` composer; Medium runs neutral tone mapping +
@@ -107,29 +109,29 @@ sun, ambient, fill and water colours. The mood is a pure cosmetic function of th
 - Shell is about 60% of snail height ([snail-visuals.md](snail-visuals.md) `SHELL_HEIGHT_FRACTION`).
 - Round every silhouette corner: bevel or radius of at least 8% of the object's smallest
   dimension. No sharp thin spikes except cosmetic weapon upgrades, and keep those chunky.
-- Triangle budgets (LOD0, per instance): snail 2800 (shell 1300 of that; raised from 2000/700 in M9-07 so the shell can be a smooth multi-whorl spiral with a rolled lip, body is about 1500), prop 200, projectile 120,
+- Triangle budgets (LOD0, per instance): snail 12000 (shell 2400 of that; the mascot body is a smooth meshed surface with glossy eyes; LOD1 stays under 3000 per snail), prop 200, projectile 120,
   particle sprite or mesh 40. Reuse via instancing for props and debris.
 - Scale reference: snail is about 0.5 m long; clover leaf about 0.35 m; mushroom 0.4 to 1.2 m;
   pebble 0.15 to 0.6 m; leaf 0.8 m. Garden objects are larger than life to read at TV distance.
 
 ## 5. Per-element guidance
 
-**Terrain.** Grass cap: thin (about 0.25 m) `grassTop` layer on surfaces whose normal faces up
-(normal.y above 0.6), blending to `grassEdge` over the last 0.1 m of the rim. Below the cap, soil
-strata alternate `soil` and `deepSoil` in horizontal bands about 1 m thick with wobbly (low
-frequency noise) boundaries; rock patches (`rock`) appear in deeper strata and on steep walls
-(normal.y below 0.3). Craters expose whatever strata they cut and get a 0.3 m `scorch` ring that
-fades over 10 s of play to 40% strength (not fully, so history remains).
+**Terrain.** Turf on up-facing soil with a scalloped, dripping lip hanging over cliff tops and a
+shadow under it. Cliffs are warm layered strata (`rock` / `rockAlt`) with lit ledges and dark
+seams. Craters show a soil profile (humus, soil, `clay`, sand, `deepSoil`) with a `scorch` ring
+that fades over 10 s of play to 40% strength (not fully, so history remains).
 
-**Props.** Instanced, purely cosmetic, never block aim or collision. Mushrooms (red cap with
-cream dots, tan cap, white stalk), pebbles (`rock` with 10% value jitter), clover (three round
-leaves, `grassEdge`), leaves (curled, autumn tints from `uiAccent`, `soil`), grass tufts (3 tris
-blades). Keep props at least 1 m from spawn points and off steep walls. Spawn deterministic from
-the map seed; cosmetic RNG only.
+**Props.** Instanced, purely cosmetic, never block aim or collision. Swaying grass tufts and
+clover, plus composed vignettes of oversized garden things (toadstools, daisies, dandelions,
+flowerpots, a gnome, watering can, trowel, plant label, fence, bottle caps, leaves, pebbles;
+crystals and glowing mushrooms in caverns, succulents and twigs in canyon). Hero pieces may use up
+to 2500 triangles (`TRIANGLE_BUDGETS.hero`), a tuft 60. Keep tall pieces away from spawns; they
+dither out when they would hide a snail. Spawn deterministic from the map seed; cosmetic RNG only.
 
-**Snails.** Body `snailSkin` with a warm lighter belly; big round eyes on stalks with white
-sclera and `uiInk` pupils; tiny blush. Shell in the team colour with a lighter spiral ridge. Idle
-bob and blink, squash and stretch on move and fire. Damage cracks stay cartoon (zig-zag lines),
+**Snails.** The mascot: a plump honey-yellow body with a cream belly, wavy foot skirt, rosy
+cheeks, big round head with a charming mouth, curved eye stalks with large glossy eyes (iris,
+pupil, two highlights, eyelids), small feelers and a cosmetic hat. A big lacquered spiral shell in
+the team colour. Idle breathing, blinking and fidgets; squash and stretch on move and fire. Damage cracks stay cartoon (zig-zag lines),
 no gore; defeated snails pop out of the shell with a puff and a gravestone flower.
 
 **Water.** `waterShallow` near edges to `waterDeep` by depth, soft specular, 2 to 3 band toon

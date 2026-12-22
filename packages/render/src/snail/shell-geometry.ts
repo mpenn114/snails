@@ -24,25 +24,27 @@ export type ShellLod = 0 | 1;
 
 /** Rings along the spiral and vertices around the cross-section, per LOD. */
 export const SHELL_LOD_DETAIL: Readonly<Record<ShellLod, { rings: number; around: number }>> = {
-  0: { rings: 46, around: 12 },
-  1: { rings: 20, around: 6 },
+  0: { rings: 60, around: 18 },
+  1: { rings: 22, around: 8 },
 };
 
 /** Triangle ceiling per LOD (LOD0 uses the art-direction shell budget). */
 export const SHELL_LOD_BUDGET: Readonly<Record<ShellLod, number>> = {
   0: TRIANGLE_BUDGETS.shell,
-  1: 360,
+  1: 500,
 };
 
 /** Normalised shell height (bounding box Y extent). The aperture centre sits at the origin. */
 export const SHELL_HEIGHT = 1;
 
 /** Tube radius as a fraction of the spiral radius (whorls overlap, forming the sutures). */
-const TUBE = 0.5;
+const TUBE = 0.56;
+/** Extra breadth of the tube along the coil axis, so the shell reads from front and back. */
+const WIDTH = 1.34;
 /** Scales `b` so whorls grow about 1.9x to 2.4x per turn. */
 const GROWTH = 0.5;
 /** Spire height per unit of spiral radius (conical, not a flat disc). */
-const SLOPE = 0.22;
+const SLOPE = 0.16;
 /** How far the coil axis leans towards the head (+X), so the spiral face shows from the front. */
 export const SHELL_LEAN = (26 * Math.PI) / 180;
 /** Lip flare of the last whorl (fraction of the tube radius). */
@@ -160,7 +162,7 @@ function buildRings(p: ShellParams, count: number, rnd: () => number): Ring[] {
 
 function ringPoint(p: ShellParams, ring: Ring, phi: number): V3 {
   const out = Math.cos(phi) * ring.rho;
-  const z = Math.sin(phi) * ring.rho * p.ellipse;
+  const z = Math.sin(phi) * ring.rho * p.ellipse * WIDTH;
   return [ring.c[0] + ring.nx * out, ring.c[1] + ring.ny * out, ring.c[2] + z];
 }
 

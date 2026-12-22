@@ -19,9 +19,11 @@ import {
   needsCharge,
   resolveSelection,
 } from './weapon-list';
-import type { InventoryView, WeaponLike } from './weapon-list';
-import { createInfoButton, showInfoPopover } from './info-popover';
-import { weaponInfo } from './weapon-info';
+import type { InventoryView, WeaponLike, WeaponTile } from './weapon-list';
+import { SHEET_CSS } from './sheet.css';
+import { SHEET_HTML, renderCards, wireSheet } from './weapon-sheet';
+import { createEndTurn } from './end-turn';
+import { iconSvg } from '@snails/render';
 import { aimSource, trackServerAim, wireFireButton } from './fire-button';
 
 /** Options for `mountControls`. */
@@ -41,64 +43,42 @@ export interface ControlsOptions {
 }
 
 const OWN_HTML = `
-  <div class="ctl-stick"><div class="ctl-knob"></div></div>
+  <div class="ctl-stick" aria-label="Move joystick">${iconSvg('ui:move')}<div class="ctl-knob"></div></div>
   <div class="ctl-aim"><div class="ctl-aimvis"></div></div>
-  <button type="button" class="ctl-btn ctl-jump">Jump</button>
-  <button type="button" class="ctl-btn ctl-wbtn">Arms</button>
-  <button type="button" class="ctl-btn ctl-aimbtn">Aim</button>
+  <button type="button" class="ctl-btn ctl-jump">${iconSvg('ui:jump')}<span>Jump</span></button>
+  <button type="button" class="ctl-btn ctl-wbtn" aria-haspopup="dialog"><span class="ctl-wicon"></span><span class="ctl-badge"></span></button>
+  <button type="button" class="ctl-btn ctl-aimbtn">${iconSvg('ui:aim')}<span class="ctl-btn-label">Aim</span></button>
   <div class="ctl-gauge" role="progressbar" aria-label="Shot power" aria-valuemin="0" aria-valuemax="100">
     <div class="ctl-gauge-fill"></div><span class="ctl-gauge-pct">0%</span>
     <span class="ctl-gauge-hint">Hold Fire to charge, release to shoot</span></div>
-  <button type="button" class="ctl-btn ctl-fire" aria-label="Fire: hold to charge power, release to shoot">Fire</button>
-  <div class="ctl-sheet"><div class="ctl-grid"></div></div>`;
+  <button type="button" class="ctl-btn ctl-fire" aria-label="Fire: hold to charge power, release to shoot">${iconSvg('ui:fire')}<span class="ctl-fire-label">Fire</span></button>
+  ${SHEET_HTML}`;
 
 function q<T extends HTMLElement>(root: HTMLElement, sel: string): T {
   return root.querySelector<T>(sel) as T;
 }
 
-/** Renders the weapon tiles into the sheet grid. */
-function renderTiles(
-  grid: HTMLElement,
-  weapons: readonly WeaponLike[],
-  selected: string | null,
-  myTurn: boolean,
-  inv: InventoryView | null,
-  pick: (id: string) => void,
-  techName?: (id: string) => string,
+/** Updates the timer ring and the own-turn visibility from the tracker. */
+function updateHud(
+  root: HTMLElement,
+  hud: HTMLElement,
+  tracker: TurnTracker,
+  total: { last: number; ms: number },
 ): void {
-  grid.replaceChildren();
-  for (const t of buildWeaponTiles(weapons, selected, myTurn, inv)) {
-    const wrap = document.createElement('div');
-    wrap.className = 'ctl-tilewrap';
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = `ctl-tile${t.selected ? ' sel' : ''}`;
-    b.disabled = t.disabled;
-    b.innerHTML = `<span class="ctl-icon"></span><span class="n"></span><span class="a"></span>`;
-    q(b, '.ctl-icon').textContent = t.icon;
-    q(b, '.n').textContent = t.name;
-    q(b, '.a').textContent = t.ammoLabel;
-    b.title = t.reason;
-    if (t.block) b.dataset.block = t.block;
-    b.addEventListener('click', () => pick(t.id));
-    const w = weapons.find((x) => x.id === t.id);
-    wrap.append(b);
-    if (w) {
-      wrap.append(createInfoButton(t.name, () => showInfoPopover(weaponInfo(w, techName))));
-    }
-    grid.appendChild(wrap);
-  }
-}
-
-/** Updates the HUD (timer + whose turn) and the own-turn visibility from the tracker. */
-function updateHud(root: HTMLElement, hud: HTMLElement, tracker: TurnTracker): void {
   const v = tracker.view;
   root.classList.toggle('mine', v.myTurn);
   const ms = v.timer ? remainingAt(v.timer, Date.now()) : 0;
   hud.style.display = v.timer ? '' : 'none';
   const t = q(hud, '.ctl-time');
   t.textContent = v.timer ? formatTimer(ms) : '--';
-  t.classList.toggle('warn', v.timer !== null && isWarning(ms));
+  const warn = v.timer !== null && isWarning(ms);
+  t.classList.toggle('warn', warn);
+  hud.classList.toggle('warn', warn);
+  // A jump upwards is a new turn: it sets the full length of the ring.
+  total.ms = ms > total.last + 2000 ? ms : Math.max(total.ms, ms);
+  total.last = ms;
+  const ring = hud.querySelector<SVGElement>('.ctl-ring');
+  if (ring) ring.style.strokeDashoffset = String(100 - (100 * ms) / Math.max(total.ms, ms, 1));
 }
 
 /** Wires buttons plus blur/visibility release; returns a disposer that also releases and disposes gestures. */
@@ -110,6 +90,7 @@ function wireButtons(
 ): () => void {
   q(root, '.ctl-jump').addEventListener('click', () => client.send({ type: 'jump' }));
   q(root, '.ctl-wbtn').addEventListener('click', () => sheet.classList.toggle('open'));
+  wireSheet(sheet);
   const release = (): void => gestures.forEach((g) => g.release());
   const onVisibility = (): void => {
     if (document.visibilityState === 'hidden') release();
@@ -182,10 +163,12 @@ function buildRoot(parent: HTMLElement): {
   hud: HTMLElement;
 } {
   const style = document.createElement('style');
-  style.textContent = CONTROLS_CSS;
+  style.textContent = CONTROLS_CSS + SHEET_CSS;
   const root = document.createElement('div');
   root.className = 'ctl';
-  root.innerHTML = `<div class="ctl-hud"><span class="ctl-time">--</span></div>
+  root.innerHTML = `<div class="ctl-hud" role="timer" aria-label="Turn time left"><svg viewBox="0 0 36 36" aria-hidden="true">
+      <circle class="ctl-ring-bg" cx="18" cy="18" r="15.9"/><circle class="ctl-ring" cx="18" cy="18" r="15.9" pathLength="100"/></svg>
+      <span class="ctl-time">--</span></div>
     <div class="ctl-own">${OWN_HTML}</div>`;
   parent.append(style, root);
   const hud = q(root, '.ctl-hud');
@@ -193,7 +176,24 @@ function buildRoot(parent: HTMLElement): {
   return { style, root, hud };
 }
 
-/** The weapon picker: selection state plus the rebuild that syncs tiles, fire label and store. */
+/** Shows the chosen weapon on the weapon button and the fire button. */
+function paintSelected(
+  root: HTMLElement,
+  weapon: WeaponLike | undefined,
+  tile: WeaponTile | undefined,
+): void {
+  q(root, '.ctl-fire-label').textContent = fireLabel(weapon);
+  q(root, '.ctl-wicon').innerHTML = weapon ? iconSvg(weapon.id) : '';
+  q(root, '.ctl-wicon').style.cssText = 'display:contents';
+  const badge = q(root, '.ctl-badge');
+  badge.textContent = tile?.ammoLabel ?? '';
+  q(root, '.ctl-wbtn').setAttribute(
+    'aria-label',
+    weapon ? `Weapons: ${weapon.name}, ${tile?.ammoLabel ?? ''} left` : 'Weapons',
+  );
+}
+
+/** The weapon picker: selection state plus the rebuild that syncs cards, buttons and store. */
 function createPicker(
   root: HTMLElement,
   client: ControllerClient,
@@ -203,26 +203,26 @@ function createPicker(
   sheet: HTMLElement,
 ): { rebuild(): void; selected(): string | null } {
   let selected: string | null = defaultWeaponId(opts.weapons, null);
-  const fireBtn = q(root, '.ctl-fire');
   const rebuild = (): void => {
     const inv = inventory.of(tracker.view.myTeamId);
     selected = syncSelection(client, opts.weapons, selected, inv, tracker.view.myTurn);
     opts.aimStore?.setWeapon(selected);
-    fireBtn.textContent = fireLabel(opts.weapons.find((w) => w.id === selected));
-    renderTiles(
-      q(root, '.ctl-grid'),
-      opts.weapons,
-      selected,
-      tracker.view.myTurn,
-      inv,
-      (id) => {
-        selected = id;
-        client.send({ type: 'selectWeapon', weaponId: id });
-        sheet.classList.remove('open');
-        rebuild();
-      },
-      opts.techName,
+    const tiles = buildWeaponTiles(opts.weapons, selected, tracker.view.myTurn, inv);
+    paintSelected(
+      root,
+      opts.weapons.find((w) => w.id === selected),
+      tiles.find((t) => t.id === selected),
     );
+    const unlockName = (t: WeaponTile): string => {
+      const id = inv?.locked[t.id] ?? '';
+      return opts.techName?.(id) ?? id;
+    };
+    renderCards(sheet, tiles, opts.weapons, unlockName, (id) => {
+      selected = id;
+      client.send({ type: 'selectWeapon', weaponId: id });
+      sheet.classList.remove('open');
+      rebuild();
+    });
   };
   return { rebuild, selected: () => selected };
 }
@@ -286,23 +286,27 @@ export function mountControls(
   };
   const wired = wireButtons(root, client, sheet, gestures);
 
+  const endTurn = createEndTurn(q(root, '.ctl-own'), client);
+  const total = { last: 0, ms: 0 };
   const offAimButton = opts.aimStore ? wireAimButton(q(root, '.ctl-aimbtn'), opts.aimStore) : null;
-  const tick = setInterval(() => updateHud(root, hud, tracker), 250);
+  const tick = setInterval(() => updateHud(root, hud, tracker, total), 250);
   const off = tracker.onChange(() => {
     opts.aimStore?.setMyTurn(tracker.view.myTurn);
     if (!tracker.view.myTurn) {
       release();
       sheet.classList.remove('open');
+      endTurn.reset();
     }
-    updateHud(root, hud, tracker);
+    updateHud(root, hud, tracker, total);
     rebuild();
   });
   opts.aimStore?.setMyTurn(tracker.view.myTurn);
-  updateHud(root, hud, tracker);
+  updateHud(root, hud, tracker, total);
   rebuild();
 
   return () => {
     offAimButton?.();
+    endTurn.dispose();
     clearInterval(tick);
     steering.dispose();
     aimWiring.dispose();

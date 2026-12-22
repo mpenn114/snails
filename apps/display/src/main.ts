@@ -6,18 +6,10 @@ import {
   motionConfig,
   resolveReducedMotion,
   pickDefaultTier,
-  audioContextFactory,
-  createSynth,
-  loadAudioSettings,
-  saveAudioSettings,
-  muteFromQuery,
+  injectTheme,
 } from '@snails/render';
-import type { AudioWindow } from '@snails/render';
-import { createDisplayAudio } from './audio/display-audio';
-import { injectTheme } from '@snails/render';
 import type { QualityTier } from '@snails/render';
-
-injectTheme(document);
+import { createDisplayAudio } from './audio/display-audio';
 import { DisplayClient, relativeWsUrl } from './net/client';
 import { fetchInfo, buildJoinUrl } from './lobby/lobby-logic';
 import { mountHelpPanel } from './lobby/help-panel';
@@ -25,19 +17,24 @@ import { mountLobbyScreen } from './lobby/lobby-view';
 import { mountFrontDoor } from './lobby/front-door';
 import type { LobbyModel } from './lobby/lobby-view';
 import { MatchAdapter } from './match/match-adapter';
-import { mountHud } from './match/hud-view';
 import { bannerText, mountBanner } from './match/research-banner';
 import { technologies } from '@snails/content-base';
 import { buildTerrainInit } from './match/terrain-init';
 import { mountDebugOverlay } from './debug/debug-overlay';
 import { createTerrainProbe } from './debug/terrain-probe';
 import { TERRAIN_TEXTURES } from './terrain-textures';
+import { createBroadcast } from './hud/broadcast';
+import { createDisplaySynth, mountHostControls } from './hud/host-controls';
+import { loadPrefs } from './hud/preferences';
+import { rosterFacts } from './hud/roster';
+
+injectTheme(document);
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const params = new URLSearchParams(location.search);
 
 function chooseTier(): QualityTier {
-  const forced = QUALITY_TIERS.find((t) => t === params.get('tier'));
+  const forced = QUALITY_TIERS.find((t) => t === params.get('tier')) ?? loadPrefs().tier;
   if (forced) return forced;
   return pickDefaultTier({
     isMobile: /Android|iPhone|iPad/i.test(navigator.userAgent),
@@ -48,7 +45,10 @@ function chooseTier(): QualityTier {
 
 const tier = chooseTier();
 const motion = motionConfig(
-  resolveReducedMotion(location.search, matchMedia('(prefers-reduced-motion: reduce)').matches),
+  resolveReducedMotion(
+    location.search,
+    loadPrefs().reducedMotion ?? matchMedia('(prefers-reduced-motion: reduce)').matches,
+  ),
 );
 const renderer = new MatchRenderer({
   now: () => performance.now(),
@@ -67,12 +67,13 @@ const aimHint = createAimHint({
   isSolid: (p) => renderer.terrainReplica?.grid.isSolid(p) ?? false,
 });
 renderer.addLayer(aimHint.layer);
-const hud = mountHud(document.getElementById('lobby-root') as HTMLElement);
-const lobby = mountLobbyScreen(document.getElementById('lobby-root') as HTMLElement);
-const help = mountHelpPanel(document.getElementById('lobby-root') as HTMLElement);
-const banner = mountBanner(document.getElementById('lobby-root') as HTMLElement);
+const root = document.getElementById('lobby-root') as HTMLElement;
+const lobby = mountLobbyScreen(root);
+const help = mountHelpPanel(root);
+const banner = mountBanner(root);
 const techs = new Map(technologies.map((t) => [t.id, t]));
 renderer.setTechVisuals((id) => techs.get(id)?.visual);
+const broadcast = createBroadcast(renderer, root);
 const adapter = new MatchAdapter({
   renderer,
   onResearchRevealed: (r) =>
@@ -82,8 +83,14 @@ const adapter = new MatchAdapter({
     }),
   aim: aimHint,
   buildInit: buildTerrainInit,
-  onHud: hud.update,
-  onMatchVisible: (visible) => hud.setVisible(visible),
+  onHud: (m) => broadcast.update(m),
+  onMatchStart: (m) => broadcast.start(rosterFacts(m)),
+  onSnapshot: (s) => broadcast.snapshot(s),
+  onEvents: (e) => broadcast.events(e),
+  onMatchVisible: (visible) => {
+    broadcast.setVisible(visible);
+    if (!visible) banner.clear();
+  },
 });
 (window as unknown as { __snailsTerrain: unknown }).__snailsTerrain = createTerrainProbe(
   () => renderer.terrainReplica,
@@ -111,52 +118,34 @@ client.onMessage = (m) => {
   }
 };
 // Front door: title diorama, solo play on this computer and the rematch hook. Wraps onMessage.
-mountFrontDoor({
-  root: document.getElementById('lobby-root') as HTMLElement,
-  renderer,
-  client,
-  lobby,
-  wsUrl: relativeWsUrl(location),
-  still: motion.shakeScale === 0,
-});
-client.connect();
+if (!params.get('demo'))
+  mountFrontDoor({
+    root: document.getElementById('lobby-root') as HTMLElement,
+    renderer,
+    client,
+    lobby,
+    wsUrl: relativeWsUrl(location),
+    still: motion.shakeScale === 0,
+  });
+const demo = params.get('demo');
+if (demo) {
+  // Screenshot and design harness: a scripted match instead of a server connection.
+  void import('./harness/hud-demo').then((d) =>
+    d.runDemo(demo, { renderer, broadcast, root, hideLobby: () => lobby.hide() }),
+  );
+} else client.connect();
 
-// Audio: synthesised SFX and music bed; `?mute=1` silences it. Unlocks on the first gesture.
-const audioSettings = loadAudioSettings(
-  (() => {
-    try {
-      return window.localStorage;
-    } catch {
-      return undefined;
-    }
-  })(),
-);
-const synth = createSynth({
-  createContext: audioContextFactory(window as unknown as AudioWindow),
-  muted: audioSettings.muted || muteFromQuery(location.search),
-  volume: audioSettings.volume,
-});
+// Audio: synthesised SFX and music bed; `?mute=1` silences it.
+const synth = createDisplaySynth(location.search);
 const displayAudio = createDisplayAudio(synth);
-// Host shortcuts, remembered between launches: M toggles mute, [ and ] change the volume.
-let displayMuted = audioSettings.muted;
-window.addEventListener('keydown', (e) => {
-  const step = e.key === ']' ? 0.1 : e.key === '[' ? -0.1 : 0;
-  if (e.key.toLowerCase() !== 'm' && step === 0) return;
-  if (step !== 0) synth.setVolume(Math.min(1, Math.max(0, synth.getVolume() + step)));
-  else {
-    displayMuted = !displayMuted;
-    synth.setMuted(displayMuted);
-  }
-  try {
-    saveAudioSettings(window.localStorage, { muted: displayMuted, volume: synth.getVolume() });
-  } catch {
-    // Storage is a convenience only.
-  }
+mountHostControls({
+  root,
+  synth,
+  renderer,
+  tier,
+  reducedMotion: motion.reduced,
+  skip: () => broadcast.skip(),
 });
-for (const g of ['pointerdown', 'keydown', 'click'] as const) {
-  window.addEventListener(g, () => synth.unlock(), { once: false, capture: true });
-}
-synth.unlock();
 setInterval(() => displayAudio.tick(performance.now()), 100);
 const prevOnMessage = client.onMessage;
 client.onMessage = (m) => {

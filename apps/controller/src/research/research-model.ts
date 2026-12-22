@@ -1,4 +1,4 @@
-import { canResearch, techCost, techTurns } from '@snails/core';
+import { CALCIUM_INCOME, canResearch, techCost, techTurns } from '@snails/core';
 import type { GameState, ResearchSetting, Team, TechnologyDefinition } from '@snails/core';
 import type { WireTeamEntry } from '@snails/protocol';
 
@@ -18,6 +18,7 @@ export interface TechCard {
   reason?: string;
   capstone: boolean;
   description: string;
+  prerequisites: readonly string[];
 }
 
 /** One branch column of the tree, cards in tier order. */
@@ -38,6 +39,8 @@ export interface QueueSlot {
 /** Everything the research screen renders. */
 export interface ResearchModel {
   calcium: number;
+  /** Calcium earned at each turn start (base plus completed techs). */
+  income: number;
   active: QueueSlot | null;
   queue: QueueSlot[];
   columns: BranchColumn[];
@@ -56,6 +59,22 @@ export interface ModelInput {
   setting: ResearchSetting;
   entry: WireTeamEntry | undefined;
   techs: readonly TechnologyDefinition[];
+}
+
+/** Base turn income plus what completed techs add to `calciumPerTurn`. */
+export function calciumIncome(
+  researched: readonly string[],
+  byId: ReadonlyMap<string, TechnologyDefinition>,
+): number {
+  let income: number = CALCIUM_INCOME.perTurn;
+  for (const id of researched) {
+    for (const e of byId.get(id)?.effects ?? []) {
+      if (e.type === 'modifyStat' && e.stat === 'calciumPerTurn' && e.op === 'add') {
+        income += e.value;
+      }
+    }
+  }
+  return income;
 }
 
 /** Resolves the card state and lock reason of one tech via core's rules. */
@@ -108,11 +127,13 @@ export function buildResearchModel(input: ModelInput): ResearchModel | null {
         turns: techTurns(state, def),
         capstone: def.capstone === true,
         description: def.description,
+        prerequisites: def.prerequisites,
         ...cardState(state, team, def, byId),
       })),
   }));
   return {
     calcium: r.calcium,
+    income: calciumIncome(team.researched, byId),
     active: r.active ? slot(r.active.techId, r.active.turnsLeft) : null,
     queue: r.queue.map((id) => slot(id, turnsOf(id))),
     columns,

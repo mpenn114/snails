@@ -1,4 +1,5 @@
 import type { MatchStatus, TurnPhase, Vec3 } from '../state/types.js';
+import type { GadgetEvent } from './gadget-events.js';
 import type { ChunkId } from '../terrain/sdf-grid.js';
 import type { FallenCluster } from '../terrain/collapse.js';
 import type { RejectionReason } from './validation.js';
@@ -123,6 +124,8 @@ export interface TerrainCollapsedEvent {
   /** Final sample value per `cellIndices` entry; lets a replica reproduce the grid exactly. */
   cellValues: number[];
 }
+
+export type * from './gadget-events.js';
 
 /** Why a snail took damage. */
 export type DamageCause = 'explosion' | 'fall' | 'status' | 'area' | 'crate' | 'suddenDeath';
@@ -396,6 +399,7 @@ export type SimEvent =
   | ExplosionEvent
   | TerrainCarvedEvent
   | TerrainCollapsedEvent
+  | GadgetEvent
   | SnailDamagedEvent
   | SnailDiedEvent
   | SnailDrownedEvent
@@ -442,6 +446,12 @@ export const SIM_EVENT_TYPES: readonly SimEventType[] = [
   'explosion',
   'terrainCarved',
   'terrainCollapsed',
+  'terrainFilled',
+  'snailsPulled',
+  'objectAdded',
+  'objectTriggered',
+  'objectRemoved',
+  'mushroomBounced',
   'snailDamaged',
   'snailDied',
   'snailDrowned',

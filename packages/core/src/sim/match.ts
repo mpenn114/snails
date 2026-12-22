@@ -18,6 +18,8 @@ import { moveCommandHandler, movementSystem } from '../movement/movement.js';
 import { snailSeparationSystem } from '../movement/snail-collision.js';
 import { facingToward } from '../entities/snail.js';
 import { RngStreams } from '../rng-streams.js';
+import { registerObjects } from '../objects/object-system.js';
+import { placeHazards } from '../objects/placement.js';
 import { registerHazards } from '../rules/hazards.js';
 import {
   crateRulesFromSettings,
@@ -134,7 +136,8 @@ function demoLoadout(
   weapons: readonly WeaponDefinition[],
   s: MatchSettings,
 ): Record<string, number> {
-  const all = s.demo ? Object.fromEntries(weapons.map((w) => [w.id, DEMO_STOCK])) : {};
+  const offered = weapons.filter((w) => !w.hidden);
+  const all = s.demo ? Object.fromEntries(offered.map((w) => [w.id, DEMO_STOCK])) : {};
   return { ...all, ...s.startingLoadout };
 }
 
@@ -222,6 +225,7 @@ export function createMatch(options: MatchOptions): MatchSetup {
   sim.addSystem('movement', movementSystem(undefined, content.statuses));
   sim.addSystem('snailSeparation', snailSeparationSystem());
   registerCombat(sim, content);
+  registerObjects(sim, content);
   registerHazards(sim, hazardConfigFromSettings(settings));
   sim.addSystem('turns', turnSystem(turnConfig, windConfig));
   if (windConfig.changesMidFlight === true) sim.addSystem('wind', midFlightWindSystem(windConfig));
@@ -229,6 +233,7 @@ export function createMatch(options: MatchOptions): MatchSetup {
   registerMatchRules(sim, content, settings, options.crateRules);
   registerResearch(sim, content);
   if (settings.mode === 'kingOfTheHill') registerHill(sim);
+  if (settings.hazards === 'on') placeHazards(state, grid, settings.demo);
   faceEnemies(sim);
   startTurn(state, turnConfig, () => undefined, { rng: rng.wind, config: windConfig });
   return { sim, weapons, content, turnConfig };

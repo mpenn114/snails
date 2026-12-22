@@ -45,9 +45,12 @@ A small union discriminated on `type` (`content/effects/effect-schemas.ts`). Eac
 | `carve`  | `radius`, `collapse?`                                                                                                          | removes terrain, emits `terrainCarved` (and `terrainCollapsed`) |
 | `status` | `statusId`, `radius`, `turns?`, `magnitude?`                                                                                   | applies a status to snails in range                           |
 | `spawn`  | `spawn: { what: 'area', areaId, radius?, turns? }` or `{ what: 'projectiles', weaponId, count, speed, spread? }` | creates an area, or sub-projectiles of another weapon         |
-| `move`   | `mode: 'teleport'`, `lift?`                                                                                                    | moves the firer to the detonation point, emits `snailMoved`   |
+| `move`   | `mode: 'teleport'\|'swap'`, `lift?`, `radius?`                                                                                 | teleports the firer to the point, or swaps it with the nearest snail within `radius`; emits `snailMoved` |
+| `fill`   | `width`, `height`, `thickness`                                                                                                 | grows a soil wall across the firer's line (`terrain/fill.ts`), keeping snails clear; emits `terrainFilled`, replayed exactly by clients |
+| `pull`   | `radius`, `strength`                                                                                                           | yanks snails towards the point, emits `snailsPulled`          |
+| `mine`   | `triggerRadius`, `armTurns`, `turns`, `effects`                                                                                | drops a proximity mine (`GameState.objects`, `objects/object-system.ts`) |
 | `reel`   | `seconds`, `standoff`                                                                                                          | if the detonation point touches terrain, reels the firer along a strand to `standoff` m off the surface (`rope/rope-system.ts`), emits `ropeAttached`/`ropeReleased`; fizzles in open air |
-| `schedule` | `turns`, `effects` (any of the above except `schedule`), `telegraph: { radius, style? }`, `line?: { count, length }` | queues the effects to run at the detonation point after `turns` turn starts (see Scheduled effects) |
+| `schedule` | `turns`, `effects` (any of the above except `schedule`), `telegraph: { radius, style? }`, `line?: { count, length }`, `stick?` | queues the effects to run at the detonation point after `turns` turn starts (see Scheduled effects) |
 
 To add an effect type: add its schema to `EffectSchema`, add one entry to `effectHandlers` (the table type forces you to), and add a protocol event if clients must see it.
 
@@ -104,6 +107,14 @@ Views: `packages/render/src/effects/area-views.ts` has one `AreaViewFactory` per
 - **Lazy start:** with `TurnConfig.lazyStart` the action timer waits for the first non-`endTurn` command (`turn.inputStarted`).
 - **Draw:** a simultaneous elimination goes to the team with the most damage dealt to other teams in the final turn (`turn.damageDealt`, tallied from `snailDamaged` events in `Simulation.step`; `resolveDraw` in `rules/win.ts`); a tie or no damage is a draw.
 - **Sudden death** (`rules/sudden-death.ts`, the `sudden-death` hook, registered last): from round `suddenDeathRound` (round = one turn per team) it emits `suddenDeathStarted { round, kind }` once and sets `state.suddenDeath { startRound, drainStep }`. Water: each turn start raises `state.terrain.waterLevel` by `waterRise / teams` (capped at the world top) and emits `waterRose { level, delta }`; the hazard system then drowns whoever is below it (`snailDrowned`). Drain: at each round start every living snail's `maxHealth` falls by `drainStep = ceil((maxHealth - 1) / drainRounds)` (floor 1) and health is clamped, emitting `snailDamaged` with cause `suddenDeath`. The wire snapshot carries `water` (mm) so renderers follow the level (`Water.setLevel`).
+
+### Gadgets and map objects
+
+Barrels, bouncy mushrooms and mines live in `GameState.objects` (snapshot field `objects`, events
+`objectAdded`, `objectTriggered`, `objectRemoved`, `mushroomBounced`). Blasts light the fuse of
+barrels and mines (chains ripple 0.25 s apart) and the turn waits for fuses. Areas may `erode` the
+ground each turn, statuses may scale jumps (`jumpMultiplier`), and weapons may carry `hidden`
+(sub-munitions), `aiHint` (CPU valuation) and `description`.
 
 ### Scheduled effects (telegraphed delays)
 

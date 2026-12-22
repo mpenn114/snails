@@ -1,34 +1,33 @@
 import type * as THREE from 'three';
+import { HEAD_PIVOT } from './body-shape.js';
 import { deathPose, type DeathState, type FloatOffset } from './death-sequence.js';
-
-/** The rig parts the death pose touches (structurally a subset of `SnailRig`). */
-export interface DeathRigParts {
-  squash: THREE.Group;
-  body: THREE.Mesh;
-  stalks: [THREE.Group, THREE.Group];
-  pupils: [THREE.Mesh, THREE.Mesh];
-}
+import { poseHead } from './pose-rig.js';
+import type { SnailRig } from './rig.js';
 
 /**
  * Poses the rig for a death state: during the sequence the body shrinks and slides out of the
- * shell with X-ish eyes; once dead only the shell remains. Alive restores the parts.
+ * shell with cross eyes; once dead only the shell remains. Alive restores the parts.
  */
-export function poseDeathRig(rig: DeathRigParts, state: DeathState): void {
+export function poseDeathRig(rig: SnailRig, state: DeathState): void {
   const dead = state.phase === 'dead';
   const pose = deathPose(state.progress);
   const live = state.phase === 'alive';
   const s = live ? 1 : pose.bodyScale;
+  const slide = live ? 0 : pose.slide;
   rig.body.visible = !dead;
-  rig.body.scale.setScalar(s);
-  rig.body.position.x = live ? 0 : pose.slide;
-  for (let i = 0; i < 2; i++) {
-    const stalk = rig.stalks[i] as THREE.Group;
-    stalk.visible = !dead;
-    if (!live) stalk.scale.setScalar(Math.max(s, 1e-4));
-    const pupil = rig.pupils[i] as THREE.Mesh;
-    pupil.rotation.z = pose.xEyes ? Math.PI / 4 : 0;
-    if (pose.xEyes) pupil.scale.set(1.6, 0.3, 1.6);
+  rig.body.scale.setScalar(Math.max(s, 1e-4));
+  rig.body.position.x = slide;
+  poseHead(rig, 0, 0, 0, 0);
+  rig.head.visible = !dead;
+  rig.head.scale.setScalar(Math.max(s, 1e-4));
+  rig.head.position.set(HEAD_PIVOT[0] * s + slide, HEAD_PIVOT[1] * s, 0);
+  for (const i of [0, 1] as const) {
+    rig.crosses[i].visible = pose.xEyes;
+    rig.pupils[i].visible = !pose.xEyes;
+    rig.lowerLids[i].visible = false;
+    (rig.lids[i] as THREE.Mesh).visible = !pose.xEyes;
   }
+  rig.stars.visible = false;
 }
 
 /** Applies (or clears, with `null`) the drowned-shell float offset on the body group. */

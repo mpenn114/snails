@@ -12,20 +12,22 @@ export const PALETTE = {
   sunLight: 0xfff0d4,
   hemiSky: 0xc6e0ff,
   hemiGround: 0x9c8c78,
-  grassTop: 0x86b04a,
-  grassEdge: 0x5c8a34,
-  soil: 0x946a48,
-  deepSoil: 0x5e4230,
-  clay: 0xb4684a,
-  sand: 0xd8c27a,
-  rock: 0x9a968c,
-  scorch: 0x2e2622,
+  grassTop: 0x7dbb3c,
+  grassEdge: 0x4e9234,
+  soil: 0x96603f,
+  deepSoil: 0x5a3a44,
+  clay: 0xb9694a,
+  sand: 0xe6cd8c,
+  rock: 0xaf8068,
+  rockAlt: 0xd3ab80,
+  scorch: 0x2a201e,
   waterShallow: 0x48ddd0,
   waterDeep: 0x1563b4,
   waterFoam: 0xf6fffc,
-  snailSkin: 0xb3a98a,
-  snailBack: 0x8c8a68,
-  snailRim: 0xe2dac0,
+  snailSkin: 0xffc43d,
+  snailBack: 0xf09a1a,
+  snailRim: 0xfff0bd,
+  snailBlush: 0xff5f6e,
   uiInk: 0x2b2438,
   uiPaper: 0xfff6e4,
   uiAccent: 0xff8a3d,
@@ -43,8 +45,56 @@ export const TERRAIN_COLOR_NAMES: readonly PaletteName[] = [
   'clay',
   'sand',
   'rock',
+  'rockAlt',
   'scorch',
 ];
+
+/** Terrain colours a map style overrides (keys match the terrain material's palette). */
+export interface TerrainTheme {
+  grass: number;
+  grassEdge: number;
+  soil: number;
+  deepSoil: number;
+  clay: number;
+  sand: number;
+  rock: number;
+  rockAlt: number;
+}
+
+/** Ground colours per map style; `island` is the default {@link PALETTE} look. */
+export const TERRAIN_THEMES: Readonly<
+  Record<'island' | 'archipelago' | 'highlands' | 'caverns' | 'canyon', Partial<TerrainTheme>>
+> = {
+  island: {},
+  archipelago: { grass: 0x86c43e, sand: 0xf1dca0, rock: 0x9c7f78, rockAlt: 0xcdae8c },
+  highlands: {
+    grass: 0x74ab48,
+    grassEdge: 0x467f3e,
+    soil: 0x85604a,
+    rock: 0x7f7d92,
+    rockAlt: 0xaaa3a6,
+  },
+  caverns: {
+    grass: 0x5f9f63,
+    grassEdge: 0x357356,
+    soil: 0x6e4e5c,
+    deepSoil: 0x3c2e4e,
+    clay: 0x8d5a78,
+    rock: 0x695e86,
+    rockAlt: 0x8f7fa0,
+    sand: 0xc9b69a,
+  },
+  canyon: {
+    grass: 0x9fa650,
+    grassEdge: 0x6f8040,
+    soil: 0xa8603c,
+    deepSoil: 0x6b3438,
+    clay: 0xc96b45,
+    sand: 0xedc384,
+    rock: 0xb4603f,
+    rockAlt: 0xdc9a63,
+  },
+};
 
 /** The 8 team shell colours, index = team slot. Saturated, separated for colour-blind play. */
 export const TEAM_COLORS: readonly number[] = [
@@ -108,9 +158,12 @@ export const TOON = {
 
 /** Triangle budgets per object class (per instance, at LOD0). */
 export const TRIANGLE_BUDGETS = {
-  snail: 2800,
-  shell: 1300,
+  snail: 12000,
+  shell: 2400,
   prop: 200,
+  /** Code-built hero scenery (few instances each). */
+  hero: 2500,
+  tuft: 60,
   projectile: 120,
   particle: 40,
 } as const;

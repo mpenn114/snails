@@ -1,8 +1,9 @@
-import type { GameState, Projectile, Snail, Vec3 } from '../state/types.js';
+import type { GameState, MapObject, Projectile, Snail, Vec3 } from '../state/types.js';
 import type { SimContext } from '../sim/types.js';
 import { resolveMotion, stepMotion, type MotionSpec } from './motion.js';
 import { sphereSweep } from '../terrain/collision.js';
 import { add, distance, dot, normalize, scale, sub } from '../math/vec3.js';
+import { OBJECT_RADIUS } from '../objects/object-rules.js';
 
 /** Snail collision radius in metres. */
 export const SNAIL_RADIUS = 0.5;
@@ -51,6 +52,35 @@ export interface Contact {
   position: Vec3;
   normal: Vec3;
   snailId?: string;
+  /** Set when the thing touched is a mushroom cap: the projectile bounces off it. */
+  mushroomId?: string;
+}
+
+/** Share of speed a projectile keeps off a mushroom. */
+const MUSHROOM_RESTITUTION = 0.9;
+
+function sphereContact(p: Projectile, to: Vec3, centre: Vec3, radius: number): Contact | null {
+  const seg = sub(to, p.position);
+  const len2 = dot(seg, seg);
+  const raw = len2 === 0 ? 0 : dot(sub(centre, p.position), seg) / len2;
+  const t = Math.min(1, Math.max(0, raw));
+  const closest = add(p.position, scale(seg, t));
+  if (distance(closest, centre) > radius + p.radius) return null;
+  return { t, position: closest, normal: normalize(sub(closest, centre)) };
+}
+
+/** Barrel, mine or mushroom contact (mines only by their small body). */
+function objectContact(p: Projectile, to: Vec3, o: MapObject): Contact | null {
+  const c = sphereContact(p, to, o.position, OBJECT_RADIUS[o.kind]);
+  if (!c || o.kind !== 'mushroom') return c;
+  return dot(p.velocity, c.normal) < 0 ? { ...c, mushroomId: o.id } : null;
+}
+
+/** Position and velocity of a projectile just after bouncing off a mushroom at `c`. */
+export function mushroomBounce(p: Projectile, c: Contact): { position: Vec3; velocity: Vec3 } {
+  const vn = dot(p.velocity, c.normal);
+  const velocity = scale(sub(p.velocity, scale(c.normal, 2 * vn)), MUSHROOM_RESTITUTION);
+  return { position: add(c.position, scale(c.normal, 0.05)), velocity };
 }
 
 function snailContact(p: Projectile, to: Vec3, snail: Snail): Contact | null {
@@ -84,6 +114,10 @@ export function findContact(
       const c = snailContact(p, to, snail);
       if (c && (!best || c.t < best.t)) best = c;
     }
+  }
+  for (const o of ctx.state.objects ?? []) {
+    const c = objectContact(p, to, o);
+    if (c && (!best || c.t < best.t)) best = c;
   }
   return best;
 }
@@ -167,7 +201,12 @@ function stepOne(
   const next = stepMotion(p, ctx.state.wind, ctx.dt);
   strategy.prepare?.(ctx, p, motion, next);
   const contact = findContact(ctx, p, next.position);
-  if (contact) {
+  if (contact?.mushroomId !== undefined) {
+    const b = mushroomBounce({ ...p, velocity: next.velocity }, contact);
+    p.position = b.position;
+    p.velocity = b.velocity;
+    ctx.emit({ type: 'mushroomBounced', objectId: contact.mushroomId, position: contact.position });
+  } else if (contact) {
     const response =
       contact.snailId === undefined && strategy.onTerrainContact
         ? strategy.onTerrainContact(ctx, p, motion, contact, ctx.dt)

@@ -68,9 +68,32 @@ export const SpawnEffectSchema = z
   .object({ type: z.literal('spawn'), spawn: SpawnWhatSchema })
   .strict();
 
-/** Repositions the firer: `teleport` puts it at the detonation point (plus `lift` metres). */
+/**
+ * Repositions the firer: `teleport` puts it at the detonation point (plus `lift` metres);
+ * `swap` exchanges places with the living snail nearest the detonation point (within `radius`,
+ * never the firer), doing nothing if there is none.
+ */
 export const MoveEffectSchema = z
-  .object({ type: z.literal('move'), mode: z.enum(['teleport']), lift: nonNeg.optional() })
+  .object({
+    type: z.literal('move'),
+    mode: z.enum(['teleport', 'swap']),
+    lift: nonNeg.optional(),
+    radius: pos.optional(),
+  })
+  .strict();
+
+/**
+ * Grows a solid wall (terrain) centred on the detonation point, its long side across the line
+ * from the firer: `width` by `height` metres, `thickness` deep. Living snails and crates keep
+ * their space. Replicated by the `terrainFilled` event.
+ */
+export const FillEffectSchema = z
+  .object({ type: z.literal('fill'), width: pos, height: pos, thickness: pos })
+  .strict();
+
+/** Yanks living snails within `radius` towards the point at up to `strength` m/s. */
+export const PullEffectSchema = z
+  .object({ type: z.literal('pull'), radius: pos, strength: pos })
   .strict();
 
 /**
@@ -90,7 +113,24 @@ export const BasicEffectSchema = z.discriminatedUnion('type', [
   SpawnEffectSchema,
   MoveEffectSchema,
   ReelEffectSchema,
+  FillEffectSchema,
+  PullEffectSchema,
 ]);
+
+/**
+ * Drops a proximity mine at the detonation point (snapped to the ground). It arms after
+ * `armTurns` turn starts, stays `turns` turn starts, and runs `effects` shortly after a snail
+ * comes within `triggerRadius` (or a blast touches it).
+ */
+export const MineEffectSchema = z
+  .object({
+    type: z.literal('mine'),
+    triggerRadius: pos,
+    armTurns: z.number().int().nonnegative(),
+    turns: z.number().int().positive(),
+    effects: z.array(BasicEffectSchema).min(1),
+  })
+  .strict();
 
 /**
  * Runs `effects` at the detonation point after `turns` turn starts, with a warning marker
@@ -102,6 +142,8 @@ export const ScheduleEffectSchema = z
     type: z.literal('schedule'),
     turns: z.number().int().positive(),
     effects: z.array(BasicEffectSchema).min(1),
+    /** Stick to a snail within 1.1 m of the point and follow it until the effects run. */
+    stick: z.boolean().optional(),
     telegraph: z.object({ radius: pos, style: z.enum(['strike', 'arrival']).optional() }).strict(),
     line: z
       .object({ count: z.number().int().min(2).max(16), length: pos })
@@ -118,7 +160,10 @@ export const EffectSchema = z.discriminatedUnion('type', [
   SpawnEffectSchema,
   MoveEffectSchema,
   ReelEffectSchema,
+  FillEffectSchema,
+  PullEffectSchema,
   ScheduleEffectSchema,
+  MineEffectSchema,
 ]);
 
 /** One effect run when a weapon detonates. */
