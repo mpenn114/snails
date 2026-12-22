@@ -86,7 +86,7 @@ export function composeMood(i: MoodInput): Mood {
       i.idle.pitch +
       clamp(aim, -0.4, 1.2) * 0.22 +
       tPitch * 0.25 -
-      sad * 0.3 +
+      sad * 0.16 +
       i.face.kick * 0.2 +
       cheer * 0.12 -
       cower * 0.12 +

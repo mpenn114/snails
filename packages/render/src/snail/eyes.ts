@@ -45,22 +45,23 @@ export function buildIris(segs: number): THREE.BufferGeometry {
   const r = EYE_RADIUS;
   const n = Math.max(8, segs);
   return merge([
-    cap(r + 0.0015, 0.72, IRIS_RIM, n),
-    cap(r + 0.0035, 0.62, IRIS, n),
-    cap(r + 0.0055, 0.42, INK, n),
+    cap(r + 0.0015, 0.8, IRIS_RIM, n),
+    cap(r + 0.0035, 0.69, IRIS, n),
+    cap(r + 0.0055, 0.46, INK, n),
     cap(r + 0.0095, 0.19, GLINT, n, [-0.3, 0.3]),
     cap(r + 0.0095, 0.09, GLINT, Math.max(6, n >> 1), [0.28, -0.26]),
   ]);
 }
 
 /** Skin coloured hemisphere (pole +Y) with a darker lash rim; rotate about Z to close. */
-export function buildLid(segs: number): THREE.BufferGeometry {
+export function buildLid(segs: number, angle = Math.PI / 2): THREE.BufferGeometry {
   const n = Math.max(8, segs);
   const r = EYE_RADIUS * 1.075;
-  const dome = new THREE.SphereGeometry(r, n, Math.max(4, n >> 1), 0, Math.PI * 2, 0, Math.PI / 2);
+  const dome = new THREE.SphereGeometry(r, n, Math.max(4, n >> 1), 0, Math.PI * 2, 0, angle);
   dome.deleteAttribute('uv');
-  const rim = new THREE.TorusGeometry(r * 0.992, 0.006, 4, n * 2);
+  const rim = new THREE.TorusGeometry(r * Math.sin(angle) * 0.995, 0.006, 4, n * 2);
   rim.rotateX(Math.PI / 2);
+  rim.translate(0, r * Math.cos(angle), 0);
   rim.deleteAttribute('uv');
   const lash = new THREE.Color(PALETTE.snailBack).multiplyScalar(0.3);
   return merge([paint(dome, SKIN), paint(rim, lash)]);

@@ -41,10 +41,8 @@ export interface SnailRig {
 }
 
 /** Where a hat sits (body space) and how far it tips back. */
-export const HAT_ANCHOR: readonly [number, number, number] = [0.48, 0.875, 0];
+export const HAT_ANCHOR: readonly [number, number, number] = [0.46, 0.83, 0];
 const HAT_TILT = 0.17;
-/** Hats are drawn a touch oversized so they read on a TV. */
-const HAT_SCALE = 1.22;
 
 function mesh(name: string, g: THREE.BufferGeometry, m: THREE.Material): THREE.Mesh {
   const out = new THREE.Mesh(g, m);
@@ -113,12 +111,11 @@ export function buildRig(a: SnailAssets, shell: THREE.Mesh, seed: number): Snail
     HAT_ANCHOR[2] - HEAD_PIVOT[2],
   );
   hat.rotation.z = HAT_TILT;
-  hat.scale.setScalar(HAT_SCALE);
   mouth.position.set(-HEAD_PIVOT[0], -HEAD_PIVOT[1], -HEAD_PIVOT[2]);
   const mouthHolder = new THREE.Group();
   mouthHolder.add(mouth);
   const stars = mesh('dizzy-stars', a.stars, a.starMat);
-  stars.position.set(0.14, 1.2, 0);
+  stars.position.set(0.14, 1.55, 0);
   stars.visible = false;
   head.add(left.pivot, right.pivot, mouthHolder, hat, stars);
   squash.add(body, shell, head);

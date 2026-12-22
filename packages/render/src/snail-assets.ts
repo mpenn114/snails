@@ -18,9 +18,9 @@ import { createToonMaterial } from './style/materials.js';
 
 export * from './snail/label-assets.js';
 
-/** Snail level of detail for a quality tier: full on high/medium, cheap on low/mobile. */
+/** Snail level of detail for a quality tier: full on high, cheap on medium/low/mobile. */
 export function snailLodForTier(tier: QualityTier): ShellLod {
-  return tier === 'high' || tier === 'medium' ? 0 : 1;
+  return tier === 'high' ? 0 : 1;
 }
 
 /** Options of {@link SnailAssets}. */
@@ -99,7 +99,7 @@ export class SnailAssets {
   hat(id: HatId): HatModel {
     let h = this.hats.get(id);
     if (!h) {
-      h = buildHat(id);
+      h = buildHat(id, this.shellLod);
       this.hats.set(id, h);
     }
     return h;
@@ -151,8 +151,17 @@ export class SnailAssets {
 
   /** Frees all shared GPU resources. */
   dispose(): void {
-    const { stalks, pupil, lid } = this.parts;
-    const geos = [this.body, this.cross, this.stars, this.contactGeometry, ...stalks, pupil, lid];
+    const { stalks, pupil, lid, lidShut } = this.parts;
+    const geos = [
+      this.body,
+      this.cross,
+      this.stars,
+      this.contactGeometry,
+      ...stalks,
+      pupil,
+      lid,
+      lidShut,
+    ];
     for (const g of [...geos, ...this.shells.values(), ...this.mouths.values()]) g.dispose();
     for (const h of this.hats.values()) {
       h.body.dispose();

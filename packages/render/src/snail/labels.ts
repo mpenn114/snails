@@ -4,7 +4,6 @@ import {
   BAR_WIDTH,
   PIP_SHAPE_COUNT,
   barColourFor,
-  numberTexture,
   type LabelAssets,
   type LabelTextureFactory,
 } from './label-assets.js';
@@ -15,7 +14,7 @@ export const PLATE_H = 0.7;
 /** Half height of the bar stack incl. halo and pip (m at label scale 1). */
 export const LABEL_BAR_HALF_H = 0.3;
 /** Height (m) above the sole where the bar stack starts. */
-const LABEL_BASE_Y = 1.66;
+const LABEL_BASE_Y = 2.28;
 /** Seconds the white chunk waits before draining. */
 export const DRAIN_DELAY = 0.45;
 /** Drain speed, fraction of the bar per second. */
@@ -54,6 +53,7 @@ export class LabelStack {
   private nameKey = '';
   private texture: THREE.Texture | null = null;
   private numberValue = -1;
+  private numberWanted = true;
   private frac = 1;
   private chunk = 1;
   private wait = 0;
@@ -164,6 +164,12 @@ export class LabelStack {
     this.barGroup.position.x = Math.sin(this.shake * 40) * this.shake * 0.08;
   }
 
+  /** Hides the number on labels too small to read. */
+  setNumberShown(on: boolean): void {
+    this.numberWanted = on;
+    this.number.visible = on && this.numberMat.map !== null;
+  }
+
   /** Fraction shown by the white chunk (for tests). */
   get chunkFraction(): number {
     return this.chunk;
@@ -182,16 +188,14 @@ export class LabelStack {
   private setNumber(value: number): void {
     if (value === this.numberValue) return;
     this.numberValue = value;
-    const tex = numberTexture(value);
-    this.numberMat.map?.dispose();
+    const tex = this.assets.numberTexture(value);
     this.numberMat.map = tex;
-    this.number.visible = tex !== null;
+    this.number.visible = this.numberWanted && tex !== null;
     this.numberMat.needsUpdate = true;
   }
 
   dispose(): void {
     for (const m of [this.nameMaterial, this.fillMat, this.frameMat, this.pipMat]) m.dispose();
-    this.numberMat.map?.dispose();
     this.numberMat.dispose();
     this.texture?.dispose();
     this.texture = null;
