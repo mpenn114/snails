@@ -9,3 +9,5 @@ export * from './metrics.js';
 export * from './names.js';
 export * from './presets.js';
 export * from './social.js';
+export * from './fire-charge.js';
+export * from './weapon-list.js';

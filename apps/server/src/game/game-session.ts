@@ -8,7 +8,6 @@ import {
   type MotionSpec,
   type WeaponLaunchSpec,
   getAim,
-  isWeaponLocked,
   weaponAvailability,
 } from '@snails/core';
 import {
@@ -43,6 +42,7 @@ import { loadServerContent } from './server-content.js';
 import {
   wireCrates,
   wireHill,
+  wireInventory,
   wireObjects,
   wireScheduled,
   nextSnail,
@@ -210,19 +210,7 @@ export class GameSession {
 
   /** Every team's weapon stock and tech locks (the `inventory` wire message). */
   inventoryMessage(): Inventory {
-    const weapons = this.match.weapons.list();
-    return {
-      type: 'inventory',
-      teams: this.match.sim.state.teams.map((t) => ({
-        teamId: t.id,
-        stock: { ...t.inventory },
-        locked: Object.fromEntries(
-          weapons.flatMap((w) =>
-            w.requiresTech !== undefined && isWeaponLocked(t, w) ? [[w.id, w.requiresTech]] : [],
-          ),
-        ),
-      })),
-    };
+    return wireInventory(this.match.sim.state, this.match.weapons.list());
   }
 
   /** Current simulation tick. */

@@ -1,11 +1,6 @@
 import { decodeSnapshot, type ServerMessage, type WireTeamEntry } from '@snails/protocol';
 import { weapons } from '@snails/content-base';
-import {
-  defaultWeaponId,
-  stockFor,
-  weaponBlock,
-  type InventoryView,
-} from '../../../controller/src/controls/weapon-list';
+import { defaultWeaponId, stockFor, weaponBlock, type InventoryView } from '@snails/protocol';
 import type { Action } from './bindings';
 import { bindInput } from './input';
 import { createTurnControls } from './turn-controls';

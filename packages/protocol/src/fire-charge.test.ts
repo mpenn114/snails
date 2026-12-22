@@ -6,8 +6,8 @@ import {
   chargePower,
   createFireCharge,
   powerLabel,
-} from './fire-charge';
-import type { ChargeMessage } from './fire-charge';
+} from './fire-charge.js';
+import type { ChargeMessage } from './fire-charge.js';
 
 function rig(needs = true) {
   let t = 0;

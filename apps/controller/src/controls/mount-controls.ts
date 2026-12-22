@@ -18,8 +18,8 @@ import {
   fireLabel,
   needsCharge,
   resolveSelection,
-} from './weapon-list';
-import type { InventoryView, WeaponLike, WeaponTile } from './weapon-list';
+} from '@snails/protocol';
+import type { InventoryView, WeaponLike, WeaponTile } from '@snails/protocol';
 import { SHEET_CSS } from './sheet.css';
 import { SHEET_HTML, renderCards, wireSheet } from './weapon-sheet';
 import { createEndTurn } from './end-turn';

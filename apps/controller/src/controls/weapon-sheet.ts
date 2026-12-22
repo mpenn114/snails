@@ -2,7 +2,7 @@ import { iconSvg } from '@snails/render';
 import { weaponInfo } from './weapon-info';
 import { WEAPON_TABS, weaponStats, weaponTab } from './weapon-stats';
 import type { WeaponTab } from './weapon-stats';
-import type { WeaponLike, WeaponTile } from './weapon-list';
+import type { WeaponLike, WeaponTile } from '@snails/protocol';
 
 /** Markup of the (closed) arsenal sheet. */
 export const SHEET_HTML = `<div class="ctl-sheet" role="dialog" aria-label="Weapons"><div class="ctl-panel">

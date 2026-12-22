@@ -231,6 +231,16 @@ function sendNameEdit(
   return true;
 }
 
+/** Adds the empty lobby markup and its styles to `root`. */
+function mountSkeleton(root: HTMLElement): HTMLElement {
+  injectControllerMenuStyles(document);
+  const el = document.createElement('div');
+  el.className = 'join lobby';
+  el.innerHTML = SKELETON;
+  root.appendChild(el);
+  return el;
+}
+
 /**
  * Mounts the lobby screen.
  * @param root container element
@@ -244,11 +254,7 @@ export function mountLobbyView(
   send: (m: ClientMessage) => void,
   random: () => number = Math.random,
 ): LobbyView {
-  injectControllerMenuStyles(document);
-  const el = document.createElement('div');
-  el.className = 'join lobby';
-  el.innerHTML = SKELETON;
-  root.appendChild(el);
+  const el = mountSkeleton(root);
   const q = <T extends HTMLElement>(sel: string): T => el.querySelector<T>(sel)!;
   const inputs = ['.turn', '.snails', '.seed'].map((s) => q<HTMLInputElement>(s));
   const modeSel = q<HTMLSelectElement>('.mode');

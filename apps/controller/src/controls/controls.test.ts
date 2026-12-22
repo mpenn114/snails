@@ -12,7 +12,7 @@ import {
   syncTimer,
   turnLabel,
 } from './turn-timer';
-import { buildWeaponTiles } from './weapon-list';
+import { buildWeaponTiles } from '@snails/protocol';
 
 describe('my turn', () => {
   it('derives team and turn', () => {

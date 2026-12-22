@@ -138,8 +138,7 @@ function mountSession(client: ControllerClient, screen: HTMLElement, playerId: s
     screenFacing: facing.screenFacing,
     onAimingChange: (a) => phone.handle.setAiming(a),
   });
-  const showLobby = (): ReturnType<typeof mountLobbyView> =>
-    mountLobbyView(screen, playerId, (m) => client.send(m));
+  const showLobby = () => mountLobbyView(screen, playerId, (m) => client.send(m));
   const disposeSpectate = mountSpectate(modal, client, playerId, () => {
     lobby = showLobby();
   });

@@ -1,6 +1,6 @@
 import type { ClientMessage } from '@snails/protocol';
-import { createFireCharge, type FireCharge } from '../../../controller/src/controls/fire-charge';
-import { needsCharge, type WeaponLike } from '../../../controller/src/controls/weapon-list';
+import { createFireCharge, type FireCharge } from '@snails/protocol';
+import { needsCharge, type WeaponLike } from '@snails/protocol';
 import type { Action } from './bindings';
 
 /** Aim elevation limits (the server clamps to +-90 degrees). */
@@ -86,12 +86,9 @@ function makeCharge(s: State, deps: TurnDeps): FireCharge {
   });
 }
 
-/**
- * Creates the controls of the local player.
- * @param deps sender, clock and selected weapon
- */
-export function createTurnControls(deps: TurnDeps): TurnControls {
-  const s: State = {
+/** Nothing held, aiming 45 degrees up, not this player's turn. */
+function freshState(): State {
+  return {
     held: new Set(),
     angle: Math.PI / 4,
     power: null,
@@ -101,6 +98,14 @@ export function createTurnControls(deps: TurnDeps): TurnControls {
     active: false,
     guided: false,
   };
+}
+
+/**
+ * Creates the controls of the local player.
+ * @param deps sender, clock and selected weapon
+ */
+export function createTurnControls(deps: TurnDeps): TurnControls {
+  const s = freshState();
   const charge = makeCharge(s, deps);
   const aim = (next: number): void => {
     const angle = Math.max(-MAX_ANGLE, Math.min(MAX_ANGLE, next));

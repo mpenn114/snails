@@ -1,6 +1,6 @@
 import { iconSvg } from '@snails/render';
-import type { WeaponLike } from '../../../controller/src/controls/weapon-list';
-import { fireLabel } from '../../../controller/src/controls/weapon-list';
+import type { WeaponLike } from '@snails/protocol';
+import { fireLabel } from '@snails/protocol';
 
 const esc = (s: string): string =>
   s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);

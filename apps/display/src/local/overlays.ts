@@ -46,8 +46,7 @@ export function moveFocus(box: ParentNode, step: number): void {
  * @param deps actions and data
  */
 export function createOverlays(parent: HTMLElement, deps: OverlayDeps): Overlays {
-  const el = document.createElement('div');
-  parent.append(el);
+  const el = parent.appendChild(document.createElement('div'));
   let kind: 'menu' | 'research' | 'end' | null = null;
   const close = (): void => {
     kind = null;
