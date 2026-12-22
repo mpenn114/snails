@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { LIGHTING, LOOK, SHADOW_SOFTNESS } from '../style/palette.js';
 import { createLighting } from './lighting.js';
+import { MOODS } from './mood.js';
 import { createSky, defaultSunDirection, skyConfig, sunDirectionFromAngles } from './sky.js';
 
 const bounds = { min: new THREE.Vector3(0, 0, 0), max: new THREE.Vector3(48, 24, 48) };
@@ -20,15 +21,20 @@ describe('sun direction', () => {
 });
 
 describe('sky', () => {
-  it('has most clouds on high, fewer on medium, none below', () => {
-    expect(skyConfig('high').clouds).toBeGreaterThan(skyConfig('medium').clouds);
-    expect(skyConfig('medium').clouds).toBeGreaterThan(0);
-    expect(createSky({ tier: 'medium' }).clouds).toHaveLength(skyConfig('medium').clouds);
-    for (const t of ['low', 'mobile'] as const) {
-      expect(skyConfig(t).clouds).toBe(0);
-      expect(createSky({ tier: t }).clouds).toHaveLength(0);
+  it('gives every tier clouds, at half the texture size on the phone', () => {
+    expect(skyConfig('mobile').textureWidth).toBe(skyConfig('high').textureWidth / 2);
+    for (const t of ['high', 'medium', 'low', 'mobile'] as const) {
+      const sky = createSky({ tier: t });
+      expect(sky.group.children).toHaveLength(1);
+      sky.dispose();
     }
-    expect(createSky({ tier: 'high' }).clouds).toHaveLength(skyConfig('high').clouds);
+  });
+  it('recolours for a mood', () => {
+    const sky = createSky({ tier: 'mobile' });
+    sky.setMood(MOODS.dusk);
+    const u = sky.material.uniforms;
+    expect((u['uHaze']?.value as THREE.Color).getHex()).toBe(MOODS.dusk.haze);
+    expect(u['uStars']?.value).toBe(1);
   });
   it('is unaffected by fog and drawn first', () => {
     const sky = createSky({ tier: 'mobile' });
@@ -36,13 +42,12 @@ describe('sky', () => {
     expect(sky.dome.renderOrder).toBeLessThan(0);
   });
   it('drifts clouds only when updated', () => {
-    const sky = createSky({ tier: 'high' });
-    const c = sky.clouds[0]!;
-    const before = c.position.clone();
+    const sky = createSky({ tier: 'mobile' });
+    const drift = sky.material.uniforms['uDrift'];
     sky.update(0);
-    expect(c.position.distanceTo(before)).toBeCloseTo(0);
+    expect(drift?.value).toBe(0);
     sky.update(10);
-    expect(c.position.distanceTo(before)).toBeGreaterThan(0);
+    expect(drift?.value).toBeGreaterThan(0);
   });
 });
 

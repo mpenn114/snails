@@ -7,6 +7,7 @@ declare module 'n8ao' {
     aoRadius: number;
     distanceFalloff: number;
     intensity: number;
+    color: import('three').Color;
     aoSamples: number;
     denoiseSamples: number;
     denoiseRadius: number;
