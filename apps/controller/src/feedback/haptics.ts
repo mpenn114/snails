@@ -42,3 +42,24 @@ export function browserHapticsEnv(nav: Navigator, win: Window): HapticsEnv {
     reducedMotion: () => win.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
   };
 }
+
+/** Short buzzes for the player's own touches and moments that have no server cue. */
+export const BUZZ = {
+  /** A button went down under the thumb. */
+  press: [10],
+  /** Holding Jump turned into a backflip. */
+  flip: [25, 30, 25],
+  /** The shot is away: time to hide. */
+  retreat: [30, 40, 30, 40, 30],
+} as const;
+
+/** Vibrates for one of {@link BUZZ} where the device can; silent otherwise. */
+export function buzz(kind: keyof typeof BUZZ, env?: HapticsEnv): void {
+  if (!env && typeof window === 'undefined') return;
+  const e = env ?? browserHapticsEnv(navigator, window);
+  try {
+    if (!e.reducedMotion()) e.vibrate?.([...BUZZ[kind]]);
+  } catch {
+    // Vibration is a nicety; a refusing browser must not break input.
+  }
+}

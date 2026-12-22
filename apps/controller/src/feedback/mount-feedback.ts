@@ -5,7 +5,7 @@ import type { AudioEngine, AudioWindow } from './audio';
 import { createCuePlanner } from './cues';
 import type { CuePlanner } from './cues';
 import { BTN_CLASS, SLOT_RIGHT } from '../shell/layers';
-import { browserHapticsEnv, playHaptic } from './haptics';
+import { browserHapticsEnv, buzz, playHaptic } from './haptics';
 import type { HapticsEnv } from './haptics';
 
 /** Click handler: a soft tick for buttons, a distinct one for weapon tiles (not mute, jump or fire). */
@@ -15,8 +15,17 @@ function bindClickCues(audio: AudioEngine, mute: () => HTMLElement): () => void 
     if (!t || t === mute() || t.matches('.ctl-jump, .ctl-fire')) return;
     audio.play({ kind: t.closest('.ctl-grid') ? 'select' : 'click', own: false });
   };
+  // Buzz on touch-down, so it lands with the press rather than on release.
+  const onDown = (ev: Event): void => {
+    const t = ev.target instanceof Element ? ev.target.closest('button') : null;
+    if (t && !t.disabled) buzz('press');
+  };
   document.addEventListener('click', onClick, true);
-  return () => document.removeEventListener('click', onClick, true);
+  document.addEventListener('pointerdown', onDown, true);
+  return () => {
+    document.removeEventListener('click', onClick, true);
+    document.removeEventListener('pointerdown', onDown, true);
+  };
 }
 
 /** Feeds server messages through the planner to audio and haptics; returns the unsubscriber. */
