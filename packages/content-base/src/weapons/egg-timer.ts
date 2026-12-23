@@ -8,13 +8,13 @@ export const eggTimer = {
   id: 'base:egg-timer',
   name: 'Egg Timer',
   category: 'thrown',
-  description: 'Sticks to whoever it hits. They now have two turns to make new friends.',
+  description: 'Sticks to whoever it hits. They now have one turn to make new friends.',
   launch: { minSpeed: 3, maxSpeed: 15, gravityScale: 1, windScale: 0.4, projectileRadius: 0.2 },
   fuseSeconds: 0,
   effects: [
     {
       type: 'schedule',
-      turns: 2,
+      turns: 1,
       stick: true,
       telegraph: { radius: 3, style: 'strike' },
       effects: [

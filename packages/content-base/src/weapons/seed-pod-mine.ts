@@ -15,7 +15,8 @@ export const seedPodMine = {
     {
       type: 'mine',
       triggerRadius: 1.5,
-      armTurns: 1,
+      armTurns: 0,
+      armSeconds: 2,
       turns: 6,
       effects: [
         { type: 'carve', radius: 1.2, power: 12 },

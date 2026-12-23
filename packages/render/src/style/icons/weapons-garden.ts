@@ -40,6 +40,13 @@ export const GARDEN_WEAPON_ICONS: Readonly<Record<string, string>> = {
     circle(38, 24, 1.8, INK, 0) +
     circle(33, 28, 1.5, INK, 0) +
     line('M41 8l4-4M44 35l3 3M30 39l1 5', C.gold, 3),
+  'boom-radish':
+    line('M24 12c0-5 4-8 9-8', INK, 3) +
+    circle(34, 4, 3, C.gold, 1.6) +
+    path('M18 14c-2-7-7-8-10-7 0 5 4 9 10 7ZM26 14c1-7 7-9 11-7 0 5-4 9-11 7Z', C.leaf, 2) +
+    ball(23, 28, 15, C.red) +
+    line('M23 43v4', INK, 3) +
+    line('M17 24c-3 3-3 6-1 8', INK, 2),
   'seed-pod-mine':
     line('M24 14V7', C.leaf, 4) +
     path('M24 7c2-6 9-6 12-3-2 5-8 6-12 3Z', C.green, 2) +

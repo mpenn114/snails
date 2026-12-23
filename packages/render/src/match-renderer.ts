@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { SdfGrid } from '@snails/core';
 import type { GameSnapshot, SimEvent, TerrainStyle } from '@snails/core';
-import { createPrewarm, type Prewarm } from './prewarm.js';
+import { createPrewarm, type LoadTask, type Prewarm } from './prewarm.js';
 import { createCinema, type Cinema, type CinemaOptions } from './camera/cinema.js';
 import type { CameraMode, CameraRig, CameraRigOptions } from './camera/camera-rig.js';
 import { collectOccluders } from './camera/occluders.js';
@@ -13,7 +13,6 @@ import { ResearchVisuals, type TeamResearchInput } from './research/research-vis
 import type { TechVisualLookup } from './research/shell-look.js';
 import type { SplashEffects } from './effects/splash-effects.js';
 import { moodForSeed, moodSeedFromGrid, type MoodName } from './environment/mood.js';
-import type { WindParticles } from './environment/wind-particles.js';
 import {
   cloneGrid,
   makeExplosions,
@@ -22,7 +21,8 @@ import {
   scorchBlasts,
   makeSplashes,
   makeStrands,
-  makeWind,
+  makeScenery,
+  type Scenery,
 } from './match-factories.js';
 import type { ScheduledLayer } from './effects/scheduled-layer.js';
 import type { AreaLayer } from './effects/area-layer.js';
@@ -49,11 +49,7 @@ import type { GameView } from './view.js';
 
 /** Data needed to start rendering a match. */
 export interface MatchInit {
-  /**
-   * Terrain voxel grid at match start. The renderer keeps its own copy (the caller's grid is
-   * never mutated). Producing it (e.g. generating from a seed) is the caller's job: core's
-   * generator is forbidden to render by the boundary rule.
-   */
+  /** Terrain grid at match start (the renderer copies it; the caller generates it). */
   grid: SdfGrid;
   /** Water surface height in metres. */
   waterLevel: number;
@@ -81,10 +77,7 @@ export interface MatchRendererDeps {
   random?: () => number;
   /** Name-tag texture factory for snail labels (inject in Node). */
   labelFactory?: LabelTextureFactory;
-  /**
-   * URL prefix (ending in `/`) the scenery models are served from, e.g. `./models/`. Without it
-   * no props are drawn (tests, headless use).
-   */
+  /** URL prefix (ending `/`) of the scenery models; without it no props are drawn. */
   modelBaseUrl?: string;
   /** Model loader override (tests inject a fake; default fetches glTF with GLTFLoader). */
   modelLoader?: ModelLoader;
@@ -124,17 +117,14 @@ interface Built {
   splashes: SplashEffects;
   unlock: TechUnlockBurst;
   rig: CameraRig;
-  wind: WindParticles;
+  wind: Scenery;
   cinema: Cinema;
   material: TerrainMaterial;
   prewarm: Prewarm;
   removers: (() => void)[];
 }
 
-/**
- * Facade composing view, terrain, snails, projectiles, explosions and camera into one object
- * driven purely by data: `init`, `pushSnapshot` and `handleEvents`.
- */
+/** Composes view, terrain, snails, effects and camera, driven purely by data. */
 export class MatchRenderer {
   private built: Built | null = null;
   private size: { w: number; h: number } | null = null;
@@ -185,7 +175,7 @@ export class MatchRenderer {
     return this.built?.material.texturesReady ?? null;
   }
   /** Resolves once shaders are compiled and frames are being drawn (null before `init`). */
-  get prewarmed(): Promise<void> | null {
+  get prewarmed(): LoadTask | null {
     return this.built?.prewarm.ready ?? null;
   }
   /** Camera rig, follow mode by default (null before `init`). */
@@ -213,8 +203,8 @@ export class MatchRenderer {
     const { material, terrain } = this.makeTerrain(view, grid, { source, waterLevel, mapStyle });
     const snails = this.makeSnails(view, grid);
     snails.setWaterLevel(waterLevel);
-    const projectiles = makeProjectiles(q);
-    const items = makeItemLayers();
+    const projectiles = makeProjectiles(q),
+      items = makeItemLayers();
     const { areas, scheduled, crates, objects, hill } = items;
     const strands = makeStrands(q.particleScale, this.deps.random);
     const explosions = makeExplosions(q, grid, mapStyle, this.deps.random);
@@ -222,7 +212,8 @@ export class MatchRenderer {
     const props = makeProps(grid, waterLevel, q, mapStyle, this.deps.modelBaseUrl, loader);
     view.roots.entities.add(snails.group, snails.debrisGroup, ...(props ? [props.group] : []));
     const splashes = makeSplashes(view, source, waterLevel, this.deps.random);
-    const wind = makeWind(grid, q.particleScale, this.deps.random);
+    const still = wantsStillCamera(this.deps.rigOptions),
+      wind = makeScenery(grid, waterLevel, q.particleScale, still, this.deps.random);
     const unlock = this.makeUnlock(view, snails);
     const effects = [projectiles, areas, scheduled, explosions, splashes, strands, crates].map(
       (l) => l.group,
@@ -234,7 +225,7 @@ export class MatchRenderer {
       { view, rig, grid, terrain, material, live: this.buffer },
       [explosions, snails, objects],
       this.deps.cinema,
-      wantsStillCamera(this.deps.rigOptions),
+      still,
     );
     const built: Built = {
       view,
@@ -252,7 +243,7 @@ export class MatchRenderer {
       wind,
       cinema,
       material,
-      prewarm: createPrewarm(view, () => terrain.idle && (props?.settled ?? true)),
+      prewarm: createPrewarm(view, terrain, props),
       removers: [],
     };
     this.registerUpdaters(built);
@@ -359,10 +350,7 @@ export class MatchRenderer {
     this.research.setLookup(lookup);
   }
 
-  /**
-   * Feeds the snapshot's public per-team research entries (shimmer flag, researched ids). Safe to
-   * call on every snapshot; absolute, so a late joiner shows the right shells without replay.
-   */
+  /** Feeds each team's public research (shimmer, ids); absolute, so late joiners match. */
   setResearchTeams(teams: readonly TeamResearchInput[] | undefined): void {
     this.research.setTeams(teams);
   }
@@ -396,11 +384,16 @@ export class MatchRenderer {
     this.built?.rig.director?.setAim(path);
   }
 
-  /** Cuts to the heroic victory shot of these snails. */
+  /** Cuts to the victory shot. */
   celebrate(snailIds: readonly string[]): void {
     this.built?.cinema.stop();
     this.built?.rig.setMode('follow');
     this.built?.rig.director?.celebrate(snailIds);
+  }
+
+  /** Share of the frame height a bottom bar covers; shots sit above it. */
+  setBottomInset(f: number): void {
+    if (this.built) this.built.rig.bottomInset = f;
   }
 
   /** Ends an instant replay early. */
@@ -429,10 +422,7 @@ export class MatchRenderer {
     }
   }
 
-  /**
-   * Hook for extra layers such as wind particles: `group` joins the effects root and `updater`
-   * runs every frame. Works before or after `init` (re-attached on re-init). Returns a remover.
-   */
+  /** Adds an extra layer (e.g. wind particles), before or after `init`; returns a remover. */
   addLayer(layer: ExtraLayer): () => void {
     this.extras.push(layer);
     if (this.built) this.attachExtra(this.built, layer);

@@ -39,10 +39,10 @@ export const WireStatus = z.tuple([z.string(), z.string(), int, int]);
 export const WireArea = z.tuple([z.string(), z.string(), int, int, int, int, int]);
 
 /**
- * Wire scheduled effect: `[id, groupId, px,py,pz (mm), radius (mm), turnsLeft, style]` with
+ * Wire scheduled effect: `[id, groupId, px,py,pz (mm), radius (mm), turnsLeft, style, ms]` with
  * style 0 = strike, 1 = arrival.
  */
-export const WireScheduled = z.tuple([z.string(), z.string(), int, int, int, int, int, int]);
+export const WireScheduled = z.tuple([z.string(), z.string(), int, int, int, int, int, int, int]);
 /** Wire crate: `[id, defId, px,py,pz (mm), grounded (0 or 1)]`. */
 export const WireCrate = z.tuple([z.string(), z.string(), int, int, int, int]);
 
@@ -177,6 +177,8 @@ export interface ScheduledState {
   radius: number;
   turnsLeft: number;
   style: 'strike' | 'arrival';
+  /** Seconds to go for a same-turn effect. */
+  secondsLeft?: number;
 }
 
 /** Decoded crate. */
@@ -340,7 +342,21 @@ function encodeScheduled(e: ScheduledState): z.infer<typeof WireScheduled> {
     q(e.radius),
     e.turnsLeft,
     e.style === 'arrival' ? 1 : 0,
+    q(e.secondsLeft ?? 0),
   ];
+}
+
+/** Wire tuples back to scheduled effects. */
+function decodeScheduled(list: z.infer<typeof WireScheduled>[] | undefined): ScheduledState[] {
+  return (list ?? []).map(([id, groupId, px, py, pz, radius, turnsLeft, style, secs]) => ({
+    id,
+    groupId,
+    position: dv(px, py, pz),
+    radius: dq(radius),
+    turnsLeft,
+    style: style === 1 ? ('arrival' as const) : ('strike' as const),
+    ...(secs > 0 ? { secondsLeft: dq(secs) } : {}),
+  }));
 }
 
 function encodeCrate(c: CrateState): z.infer<typeof WireCrate> {
@@ -415,14 +431,7 @@ export function decodeSnapshot(m: Snapshot): DecodedSnapshot {
       magnitude: dq(magnitude),
     })),
     areas: decodeAreas(m.areas),
-    scheduled: (m.scheduled ?? []).map(([id, groupId, px, py, pz, radius, turnsLeft, style]) => ({
-      id,
-      groupId,
-      position: dv(px, py, pz),
-      radius: dq(radius),
-      turnsLeft,
-      style: style === 1 ? ('arrival' as const) : ('strike' as const),
-    })),
+    scheduled: decodeScheduled(m.scheduled),
     crates: (m.crates ?? []).map(([id, defId, px, py, pz, grounded]) => ({
       id,
       defId,

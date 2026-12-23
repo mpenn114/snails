@@ -1,6 +1,7 @@
 /** Victory title card, confetti, awards screen, pause menu and reduced motion. */
 export const HUD_END_CSS = `
 .victory{position:fixed;inset:0;z-index:20;pointer-events:none;font-family:var(--snl-font);color:var(--snl-paper);--tc:#888}
+.victory.over-lobby{background:rgba(24,22,44,.94)}
 .victory canvas{position:absolute;inset:0;width:100%;height:100%}
 .victory .display,.pause .display{font-family:"Nunito","Inter Display","Inter",system-ui,sans-serif;font-weight:900;-webkit-text-stroke:.32vw var(--snl-ink);paint-order:stroke fill;text-shadow:0 .28vw 0 var(--snl-ink),0 .5vw .9vw rgba(0,0,0,.45);line-height:1.1}
 .awards *{box-sizing:border-box}

@@ -57,9 +57,12 @@ export class Presentation {
   private turnKey = '';
   private model: HudModel | null = null;
   private ended = false;
+  /** Snails currently dead, from events (a hatchling leaves the set when it returns). */
+  private readonly dead = new Set<string>();
   private readonly extraAwards = new Map<string, Award>();
   private awardList: Award[] = [];
   private timeScale = 1;
+  private stampUntil = 0;
 
   constructor(
     root: HTMLElement,
@@ -103,7 +106,9 @@ export class Presentation {
     this.facts = facts;
     this.tracker = new MatchTracker(facts.roster);
     this.turnKey = '';
+    this.stampUntil = 0;
     this.ended = false;
+    this.dead.clear();
     this.model = null;
     this.el.classList.remove('over');
     this.victory.stop();
@@ -118,6 +123,8 @@ export class Presentation {
   /** Hides the in-match HUD; the end sequence (if running) stays on top of the lobby. */
   setVisible(visible: boolean): void {
     this.el.hidden = !visible;
+    // Over the lobby the title and awards need a backdrop of their own.
+    this.victory.overLobby(!visible);
     if (!visible && !this.ended) this.victory.stop();
   }
 
@@ -149,15 +156,17 @@ export class Presentation {
     if (m.turnSnailId && key !== this.turnKey && !this.ended && !m.winner) {
       this.turnKey = key;
       this.callout.clear();
-      this.turn.show(
-        turnBannerHtml({
-          snail: m.turnSnail ?? '',
-          team: m.turnTeam ?? '',
-          colour: m.turnColour ?? '',
-          round: m.round,
-        }),
-        2700,
-      );
+      // The sudden death stamp has the middle of the screen to itself.
+      if (performance.now() >= this.stampUntil)
+        this.turn.show(
+          turnBannerHtml({
+            snail: m.turnSnail ?? '',
+            team: m.turnTeam ?? '',
+            colour: m.turnColour ?? '',
+            round: m.round,
+          }),
+          2700,
+        );
     }
     if (m.notice && !this.chip.classList.contains('sd-chip')) this.suddenDeath(m.notice);
     if (m.winner && !this.ended) this.end(m.winner);
@@ -173,6 +182,7 @@ export class Presentation {
     this.chip.textContent = 'Sudden death';
     this.frameEl.className = 'sd-frame';
     this.turn.clear();
+    this.stampUntil = performance.now() + 3700;
     this.sudden.show(suddenDeathHtml(notice), 3700);
   }
 
@@ -184,6 +194,12 @@ export class Presentation {
   /** Feed every live event batch. */
   events(events: readonly SimEvent[]): void {
     const moments = this.tracker.events(events);
+    for (const e of events) {
+      if (e.type === 'snailDied') this.dead.add(e.snailId);
+      else if (e.type === 'snailRespawned') this.dead.delete(e.snailId);
+    }
+    // Stray text from the last blast does not belong over the victory card.
+    if (this.ended) return;
     for (const m of moments) this.show(m);
     const top = topAnnouncement(moments);
     if (top)
@@ -254,8 +270,10 @@ export class Presentation {
     const stats = [...this.tracker.stats.values()];
     const team = this.facts.roster.teams.find((t) => t.colour === winner.colour);
     const winners = stats.filter((s) => s.teamId === team?.id);
-    const roll = winners.map((s) => ({ name: s.name, alive: s.deaths === 0 }));
-    this.ports.celebrate(winners.filter((s) => s.deaths === 0).map((s) => s.snailId));
+    const roll = winners.map((s) => ({ name: s.name, alive: !this.dead.has(s.snailId) }));
+    const alive = winners.filter((s) => !this.dead.has(s.snailId));
+    // With nobody left standing the camera still visits the winners, not an empty sea.
+    this.ports.celebrate((alive.length ? alive : winners).map((s) => s.snailId));
     this.el.classList.add('over');
     this.victory.start({
       winner,

@@ -23,6 +23,8 @@ import {
   type ShotCandidate,
 } from './weapon-plan.js';
 
+/** Crawl allowed to get away from a planted charge. */
+const PLANT_RETREAT_TICKS = 260;
 /** Ticks between the aim command and the fire command (the aim "settles"). */
 const AIM_TO_FIRE_TICKS = 30;
 /** Pause between a hesitant CPU's aim changes, and how far off each one starts. */
@@ -245,7 +247,7 @@ function shotCommands(
     facing += wobble(rng) * diff.aimNoise.angle;
     power *= 1 + wobble(rng) * diff.aimNoise.power;
   }
-  power = Math.min(1, Math.max(0.02, power));
+  power = cand.plant ? 0 : Math.min(1, Math.max(0.02, power));
   const out: PlannedCommand[] = [];
   const aim = (at: number, a: number, p: number): void => {
     out.push({ atTick: at, command: { type: 'aim', snailId, angle: a, power: p, facing } });
@@ -309,7 +311,9 @@ export function planTurnFor(
   const walk = pos.moves.map((c) => ({ ...c, atTick: c.atTick + diff.hesitation }));
   const start = pos.ticks + diff.hesitation;
   const commands = [...walk, ...shotCommands(snail.id, pick, start, diff, rng)];
-  const moves = planPostShotRetreat(match, teamId, commands, profile, rng, meter) ?? [];
+  const temper = pick.plant ? { ...profile, retreatChance: 1 } : profile;
+  const ticks = pick.plant ? PLANT_RETREAT_TICKS : undefined;
+  const moves = planPostShotRetreat(match, teamId, commands, temper, rng, meter, ticks) ?? [];
   const retreat = retreatScript(moves, closingCommand(teamId, snail, profile, rng));
   return { commands, retreat, work: meter.used };
 }

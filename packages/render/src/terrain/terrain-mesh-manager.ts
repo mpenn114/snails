@@ -66,6 +66,7 @@ export function materialWeights(
 
 /** Manages chunk meshes: dirty tracking, dispatch, geometry lifecycle. */
 export class TerrainMeshManager {
+  private queued = 0;
   /** Attach to `roots.terrain`. */
   readonly group = new THREE.Group();
   private readonly queue = new DirtyChunkQueue();
@@ -107,11 +108,18 @@ export class TerrainMeshManager {
   markAllDirty(): void {
     for (const id of this.opts.grid.chunkIds()) this.queue.markDirty(id);
     for (const id of this.opts.grid.chunkIds()) this.initialKeys.add(id);
+    this.queued = this.queue.pendingCount + this.queue.inFlightCount;
   }
 
   /** Number of chunks with a live mesh. */
   get meshCount(): number {
     return this.meshes.size;
+  }
+
+  /** Share (0..1) of the last full rebuild that has been meshed. */
+  get progress(): number {
+    const left = this.queue.pendingCount + this.queue.inFlightCount;
+    return this.queued > 0 ? Math.max(0, 1 - left / this.queued) : 1;
   }
 
   /** True when nothing is pending or in flight. */
