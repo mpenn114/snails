@@ -263,6 +263,7 @@ export class PhoneView {
       weak: () => this.saver.active || this.governor.settings.fpsCap > 0,
       researched: (teamId) => this.research?.find((t) => t.id === teamId)?.researched,
       now: () => this.deps.now(),
+      onLook: (local) => overlay.look(local),
     });
     const unbind = bindAimMode(overlay.camera, store);
     this.aimView = view;

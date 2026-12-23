@@ -24,6 +24,8 @@ export interface AimViewDeps {
   /** Completed technologies of a team (what it has earned to see). */
   researched: (teamId: string) => readonly string[] | undefined;
   now: () => number;
+  /** Told the local snail's aimed yaw (null: the server's is current). */
+  onLook: (local: { snailId: string; facing: number } | null) => void;
 }
 
 /** Arc samples at five sim steps each: enough for the longest lob. */
@@ -91,6 +93,7 @@ export class AimView {
   /** Releases the layers and the subscription. */
   dispose(): void {
     for (const remove of this.removers) remove();
+    this.deps.onLook(id && yaw !== undefined ? { snailId: id, facing: yaw } : null);
     this.deps.renderer.facing.set(null);
     this.hint.dispose();
     this.landing.dispose();
