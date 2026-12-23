@@ -65,9 +65,12 @@ const CATEGORY_ORDER: Readonly<Record<string, number>> = {
   special: 2,
 };
 
-/** Cost multiplier of spending one use of a weapon with `stock` left: infinite is 1, rare costs more. */
+/** The endless basics are marked down, so stocked weapons get used while they last. */
+const PLAIN_COST = 1.4;
+
+/** Divisor for a weapon with `stock` left: the rarer, the slightly dearer; endless ones most. */
 export function stockCost(stock: number): number {
-  return Number.isFinite(stock) ? 1 + 0.4 / Math.max(1, stock) : 1;
+  return Number.isFinite(stock) ? 1 + 0.1 / Math.max(1, stock) : PLAIN_COST;
 }
 
 /** Score divided by cost for positive scores, multiplied for negative ones (costly = worse). */

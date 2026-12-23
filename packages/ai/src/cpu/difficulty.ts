@@ -1,3 +1,4 @@
+import type { AccuracyCurve } from './accuracy.js';
 import type { Difficulty } from './types.js';
 
 /** How one difficulty level plays ([ai.md](../../../../docs/ai.md) "Difficulty levels"). */
@@ -22,6 +23,8 @@ export interface DifficultyProfile {
   hesitation: number;
   /** Always retreats after a shot, and away from water and ledges. */
   wary: boolean;
+  /** Chance of a good shot by range; other shots miss believably (see `accuracy.ts`). */
+  accuracy: AccuracyCurve;
   /** Two-turn lookahead: weigh the best enemy reply to each of the top shots. */
   lookahead: boolean;
 }
@@ -31,20 +34,25 @@ const DEG = Math.PI / 180;
 /** Per-difficulty tuning (Regular is the docs' "Gardener" level). */
 export const DIFFICULTY_PROFILES: Readonly<Record<Difficulty, DifficultyProfile>> = {
   rookie: {
-    aimNoise: { angle: 2.5 * DEG, power: 0.04 },
+    aimNoise: { angle: 1.2 * DEG, power: 0.02 },
     samples: 250,
     thinkBudget: 350,
-    ignoresWindChance: 0.4,
+    ignoresWindChance: 0.1,
     movementCandidates: 6,
     movementChance: 0.15,
     epsilon: 0.2,
     dithers: 2,
     hesitation: 50,
     wary: false,
+    accuracy: [
+      [10, 0.14],
+      [20, 0.09],
+      [35, 0.04],
+    ],
     lookahead: false,
   },
   regular: {
-    aimNoise: { angle: 2 * DEG, power: 0.04 },
+    aimNoise: { angle: 0.8 * DEG, power: 0.015 },
     samples: 400,
     thinkBudget: 550,
     ignoresWindChance: 0,
@@ -54,10 +62,15 @@ export const DIFFICULTY_PROFILES: Readonly<Record<Difficulty, DifficultyProfile>
     dithers: 0,
     hesitation: 20,
     wary: false,
+    accuracy: [
+      [10, 0.46],
+      [20, 0.36],
+      [35, 0.24],
+    ],
     lookahead: false,
   },
   veteran: {
-    aimNoise: { angle: 1.2 * DEG, power: 0.04 },
+    aimNoise: { angle: 0.5 * DEG, power: 0.01 },
     samples: 450,
     thinkBudget: 600,
     ignoresWindChance: 0,
@@ -67,10 +80,15 @@ export const DIFFICULTY_PROFILES: Readonly<Record<Difficulty, DifficultyProfile>
     dithers: 0,
     hesitation: 0,
     wary: true,
+    accuracy: [
+      [10, 0.82],
+      [20, 0.72],
+      [35, 0.55],
+    ],
     lookahead: false,
   },
   mastermind: {
-    aimNoise: { angle: 0.3 * DEG, power: 0.01 },
+    aimNoise: { angle: 0.3 * DEG, power: 0.008 },
     samples: 520,
     thinkBudget: 480,
     ignoresWindChance: 0,
@@ -80,6 +98,21 @@ export const DIFFICULTY_PROFILES: Readonly<Record<Difficulty, DifficultyProfile>
     dithers: 0,
     hesitation: 0,
     wary: true,
+    accuracy: [
+      [10, 1],
+      [20, 1],
+      [35, 0.85],
+    ],
     lookahead: true,
   },
+};
+
+/** A casual person with a crosshair and a power meter and no research: the balance yardstick. */
+export const CASUAL_PROFILE: DifficultyProfile = {
+  ...DIFFICULTY_PROFILES.regular,
+  accuracy: [
+    [10, 0.55],
+    [20, 0.35],
+    [35, 0.15],
+  ],
 };

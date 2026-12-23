@@ -1,3 +1,4 @@
+import type { DecodedSnapshot } from '@snails/protocol';
 import {
   MatchRenderer,
   showLoadingScreen,
@@ -33,8 +34,6 @@ import type { PlatformNavigator } from '../platform/ios';
 import { TERRAIN_TEXTURES } from '../terrain-textures';
 import { hideCrowdingSnail } from './snail-clearance';
 
-/** Share of the arc shown when the host chose short aim help. */
-const SHORT_AIM_REACH = 0.35;
 /** Aim camera zoom on a portrait screen (below 1: further back). */
 const PORTRAIT_ZOOM = 0.75;
 
@@ -74,6 +73,7 @@ export interface PhoneViewDeps {
 export class PhoneView {
   private readonly deps: PhoneViewDeps;
   private readonly governor = new QualityGovernor();
+  private removeLoading: () => void = () => undefined;
   private readonly saver: BatterySaverState;
   private renderer: MatchRenderer | null = null;
   private mapper: WireSnapshotMapper | null = null;
@@ -85,7 +85,7 @@ export class PhoneView {
   private aiming = false;
   private aimStore: AimStore | null = null;
   private aimView: AimView | null = null;
-  private aimHelp: 'full' | 'short' = 'full';
+  private research: DecodedSnapshot['teams'];
   private stopAim: (() => void) | null = null;
   private canvas: HTMLCanvasElement | null = null;
   private container: HTMLElement | null = null;
@@ -136,7 +136,7 @@ export class PhoneView {
     const techVisuals = new Map(technologies.map((t) => [t.id, t.visual]));
     this.renderer.setTechVisuals((id) => techVisuals.get(id));
     this.renderer.setTier(this.governor.settings.tier);
-    this.extras = new PhoneExtras(this.renderer, container, () => this.playerId);
+    this.extras = new PhoneExtras(this.renderer, container);
     window.addEventListener('resize', this.onResize);
     window.addEventListener('orientationchange', this.onResize);
     document.addEventListener('visibilitychange', this.onVisibility);
@@ -168,7 +168,6 @@ export class PhoneView {
     const r = this.renderer;
     if (!r) return;
     if (msg.type === 'matchStarted') {
-      this.aimHelp = msg.settings.aimHelp ?? 'full';
       // A reconnect re-sends matchStarted for the same match: keep the built scene (rebuilding
       // the terrain freezes the phone for seconds); the terrainHistory that follows brings it
       // up to date (re-applying carves is idempotent and in-order replay converges).
@@ -186,26 +185,27 @@ export class PhoneView {
       // Building the view applies the tier's own resolution; put the phone's back.
       this.scalePixelRatio(this.governor.settings.pixelRatioScale);
       this.startOverlay(r, msg.teams);
-      if (this.container && r.prewarmed) showLoadingScreen(this.container, r.prewarmed);
+      // On the body, so it also covers the HUD, controls and banners.
+      const page = this.container?.ownerDocument.body;
+      if (page && r.prewarmed) this.removeLoading = showLoadingScreen(page, r.prewarmed);
     } else if (msg.type === 'snapshot' && this.mapper) {
       const decoded = decodeSnapshot(msg);
       const snap = this.mapper.map(decoded);
       r.setResearchTeams(decoded.teams);
+      this.research = decoded.teams;
       r.pushSnapshot(snap);
-      this.extras?.onMessage(msg, [], snap.projectiles);
-      this.overlay?.onSnapshot(snap);
+      // Aim view first: it must know a shot has left before the camera drops aim mode.
       this.aimView?.onSnapshot(snap);
+      this.overlay?.onSnapshot(snap);
     } else if (msg.type === 'terrainHistory') {
       r.applyTerrainHistory(decodeTerrainHistory(msg) as unknown as SimEvent[]);
     } else if (msg.type === 'eventBatch') {
       const events = decodeEventBatch(msg) as unknown as SimEvent[];
       r.handleEvents(events);
-      this.extras?.onMessage(msg, events);
       this.overlay?.onEvents(events);
     } else if (msg.type === 'turnStart') {
       this.overlay?.turnStart();
-      this.extras?.onMessage(msg);
-    } else if (msg.type === 'emoteShown' || msg.type === 'lobbyState') {
+    } else if (msg.type === 'emoteShown') {
       this.extras?.onMessage(msg);
     } else if (msg.type === 'aimPreview') {
       this.overlay?.aimPreview(msg.snailId, msg.angle);
@@ -266,8 +266,9 @@ export class PhoneView {
       container: this.container as HTMLElement,
       gl: () => this.glRenderer as unknown as InsetRenderer | null,
       weak: () => this.saver.active || this.governor.settings.fpsCap > 0,
-      reach: () => (this.aimHelp === 'short' ? SHORT_AIM_REACH : 1),
+      researched: (teamId) => this.research?.find((t) => t.id === teamId)?.researched,
       now: () => this.deps.now(),
+      onLook: (local) => overlay.look(local),
     });
     const unbind = bindAimMode(overlay.camera, store);
     this.aimView = view;
@@ -285,6 +286,7 @@ export class PhoneView {
 
   /** Releases GPU resources, listeners and the canvas. Safe to call twice. */
   dispose(): void {
+    this.removeLoading();
     if (this.disposed) return;
     this.disposed = true;
     window.removeEventListener('resize', this.onResize);
@@ -365,7 +367,13 @@ export class PhoneView {
   }
 
   /** GPU context lost: stop drawing and offer a reload in case it is never restored. */
+  /** Resolves once the current match is drawn; null before one starts. */
+  loading(): Promise<void> | null {
+    return this.renderer?.prewarmed ?? null;
+  }
+
   private contextLost(): void {
+    this.removeLoading();
     this.renderer?.view?.loop.stop();
     if (this.notice || !this.container) return;
     const n = document.createElement('div');

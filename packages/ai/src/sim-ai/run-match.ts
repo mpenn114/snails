@@ -220,7 +220,10 @@ export function runAiMatch(o: AiMatchOptions): AiMatchRecord {
     }
     enterRetreat(r);
     if (t.phase === 'action' || t.phase === 'retreat') deliver(r);
-    for (const e of r.m.sim.step()) observe(r, e);
+    for (const e of r.m.sim.step()) {
+      observe(r, e);
+      o.onEvent?.(e, r.m);
+    }
     o.onStep?.(r.m);
   }
   const rec = r.record;

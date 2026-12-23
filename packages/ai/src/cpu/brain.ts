@@ -10,7 +10,9 @@ import {
 import { planMovement } from '../movement/index.js';
 import type { ScoreWeights } from '../targeting/index.js';
 import { ThinkMeter } from './budget.js';
-import { DIFFICULTY_PROFILES, type DifficultyProfile } from './difficulty.js';
+import { digTowards } from './dig.js';
+import { humanAim } from './accuracy.js';
+import { CASUAL_PROFILE, DIFFICULTY_PROFILES, type DifficultyProfile } from './difficulty.js';
 import { planPostShotRetreat } from './retreat.js';
 import { shoveApproaches } from './shove.js';
 import { rerankByReply } from './lookahead.js';
@@ -45,6 +47,8 @@ const MIN_SHOVE_CANDIDATES = 12;
 const SHOVE_MARGIN = 8;
 /** Preferred distance (m) to the nearest enemy when repositioning. */
 const IDEAL_RANGE = 14;
+/** Range aimed for when there is nothing to shoot at from here. */
+const CLOSE_RANGE = 6;
 /** Metres within which a crate pulls a greedy CPU's movement score. */
 const CRATE_REACH = 12;
 
@@ -116,14 +120,12 @@ function withoutWind(match: MatchSetup): MatchSetup {
 }
 
 /** Prefers high ground at a comfortable range from enemies, and (greed) spots near crates. */
-function positionScorer(match: MatchSetup, greed: number) {
+function positionScorer(match: MatchSetup, greed: number, range: number) {
   const crates = match.sim.state.crates.filter((c) => c.grounded).map((c) => c.position);
   return (_s: Snail, p: Vec3, enemies: readonly Snail[]): number => {
     const near = enemies.length ? Math.min(...enemies.map((e) => distance(p, e.position))) : 0;
     const crate = crates.length ? Math.min(...crates.map((c) => distance(p, c))) : Infinity;
-    return (
-      0.3 * p.y - 0.15 * Math.abs(near - IDEAL_RANGE) + greed * Math.max(0, CRATE_REACH - crate)
-    );
+    return 0.3 * p.y - 0.15 * Math.abs(near - range) + greed * Math.max(0, CRATE_REACH - crate);
   };
 }
 
@@ -197,18 +199,19 @@ function choosePosition(
   const shove = diff.movementCandidates >= MIN_SHOVE_CANDIDATES && seekShove(here, teamId, opts);
   if (shove) return shove;
   if (opts.meter.remaining() < diff.samples / 4 || opts.meter.expired()) return here;
-  if (diff.movementCandidates <= 0 || bestHere >= ATTACK_THRESHOLD || roll >= diff.movementChance) {
-    return here;
-  }
+  // With nothing to hit from here, walking towards the enemy beats sitting the turn out.
+  const stuck = bestHere <= 0;
+  if (diff.movementCandidates <= 0 || bestHere >= ATTACK_THRESHOLD) return here;
+  if (!stuck && roll >= diff.movementChance) return here;
   const plan = planMovement(match, teamId, {
     candidates: diff.movementCandidates,
     maxTicks: MOVE_TICKS,
-    scorePosition: positionScorer(match, opts.profile.greed),
+    scorePosition: positionScorer(match, opts.profile.greed, stuck ? CLOSE_RANGE : IDEAL_RANGE),
   });
   if (plan.commands.length === 0) return here;
   const { fork, ticks } = afterMoves(match, plan.commands);
   const shots = shotsFrom(fork, teamId, { ...opts, samples: sampleCap(diff, opts) }, noWind);
-  return (shots[0]?.score ?? -Infinity) > bestHere
+  return stuck || (shots[0]?.score ?? -Infinity) > bestHere
     ? { match: fork, moves: plan.commands, ticks, shots }
     : here;
 }
@@ -268,6 +271,24 @@ function shotCommands(
   return out;
 }
 
+/** The candidate as this player would really fire it: melee and planted charges cannot miss. */
+function imperfect(
+  match: MatchSetup,
+  snailId: string,
+  pick: ShotCandidate,
+  diff: DifficultyProfile,
+  options: CpuOptions,
+  rng: Rng,
+): ShotCandidate {
+  const snails = livingSnails(match.sim.state);
+  const me = snails.find((s) => s.id === snailId);
+  const target = snails.find((s) => s.id === pick.targetId);
+  if (pick.melee || !me || !target) return pick;
+  const memory = options.memory ?? new Map();
+  const aim = humanAim(pick.aim, me.position, target, diff.accuracy, memory, rng);
+  return { ...pick, aim };
+}
+
 /**
  * Plans one whole turn for `teamId`'s active snail: optionally reposition (when no good shot
  * exists from here), choose the best weapon and target from the resulting spot, add Gaussian aim
@@ -289,7 +310,7 @@ export function planTurnFor(
   const { state } = match.sim;
   const snail = livingSnails(state).find((s) => s.id === state.turn.activeSnailId);
   if (!snail || snail.teamId !== teamId) return endTurnPlan([], 0, { type: 'endTurn', teamId });
-  const diff = DIFFICULTY_PROFILES[config.difficulty];
+  const diff = config.casual ? CASUAL_PROFILE : DIFFICULTY_PROFILES[config.difficulty];
   const profile = PERSONALITY_PROFILES[config.personality];
   const meter = new ThinkMeter(diff.thinkBudget, options.deadlineMs);
   const opts: Options = {
@@ -305,14 +326,19 @@ export function planTurnFor(
   if (diff.lookahead && ranked.length > 1) {
     ranked = rerankByReply(pos.match, snail.id, ranked, LOOKAHEAD_COUNT, profile.caution, meter);
   }
-  const pick = ranked.length > 1 && rng.next() < diff.epsilon ? ranked[1] : ranked[0];
+  let pick = ranked.length > 1 && rng.next() < diff.epsilon ? ranked[1] : ranked[0];
   if (!pick || pick.value < 0) {
+    const me = livingSnails(pos.match.sim.state).find((s) => s.id === snail.id);
+    pick = (me && digTowards(pos.match, me)) ?? undefined;
+  }
+  if (!pick) {
     const close = closingCommand(teamId, snail, profile, rng);
     return { ...endTurnPlan(pos.moves, pos.ticks, close), work: meter.used };
   }
+  const aimed = imperfect(pos.match, snail.id, pick, diff, options, rng);
   const walk = pos.moves.map((c) => ({ ...c, atTick: c.atTick + diff.hesitation }));
   const start = pos.ticks + diff.hesitation;
-  const commands = [...walk, ...shotCommands(snail.id, pick, start, diff, rng)];
+  const commands = [...walk, ...shotCommands(snail.id, aimed, start, diff, rng)];
   const always = pick.plant === true || diff.wary;
   const temper = always ? { ...profile, retreatChance: 1 } : profile;
   const ticks = pick.plant ? PLANT_RETREAT_TICKS : diff.wary ? WARY_RETREAT_TICKS : undefined;

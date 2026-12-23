@@ -44,8 +44,10 @@ function bindTitlePad(root: HTMLElement): void {
       const covered = root.querySelector('.s-screen:not([hidden])');
       if (!title || title.hidden || covered || document.body.classList.contains('local-play'))
         return;
-      if (a === 'turnRight' || a === 'aimDown' || a === 'back') moveFocus(title, 1);
-      else if (a === 'turnLeft' || a === 'aimUp' || a === 'forward') moveFocus(title, -1);
+      if (a === 'turnRight' || a === 'aimDown' || a === 'powerDown' || a === 'back')
+        moveFocus(title, 1);
+      else if (a === 'turnLeft' || a === 'aimUp' || a === 'powerUp' || a === 'forward')
+        moveFocus(title, -1);
       else if (a === 'jump') (document.activeElement as HTMLElement | null)?.click();
     },
     release: () => {},
@@ -73,7 +75,11 @@ function mountProgression(root: HTMLElement, lobby: LobbyScreen): ProfileScreens
  */
 export function mountFrontDoor(deps: FrontDoorDeps): void {
   const diorama = createDiorama({ renderer: deps.renderer, still: deps.still });
-  const local = mountLocalPlay({ root: deps.root, wsUrl: deps.wsUrl });
+  const local = mountLocalPlay({
+    root: deps.root,
+    wsUrl: deps.wsUrl,
+    renderer: deps.renderer,
+  });
   deps.lobby.onSolo(() => local.openSetup());
   bindTitlePad(deps.root);
   const trials = mountTrials({

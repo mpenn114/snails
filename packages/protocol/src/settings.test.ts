@@ -28,7 +28,7 @@ describe('wire MatchSettings', () => {
       settings: { turnTimeSeconds: 20, snailsPerTeam: 2, seed: 9, controlMode: 'hotSeat' },
     });
     expect(msg).toMatchObject({
-      settings: { turnTimeSeconds: 20, wind: 'normal', suddenDeathRound: 20 },
+      settings: { turnTimeSeconds: 20, wind: 'normal', suddenDeathRound: 9 },
     });
   });
 

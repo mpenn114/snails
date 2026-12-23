@@ -76,6 +76,11 @@ export class MatchOverlay {
   }
 
   /** Relayed aim of the active snail. */
+  /** The local player's aimed yaw, for the radar; null follows the server. */
+  look(local: { snailId: string; facing: number } | null): void {
+    this.minimap.look(local);
+  }
+
   aimPreview(snailId: string, angle: number): void {
     this.camera.aimPreview(snailId, angle);
   }

@@ -35,7 +35,7 @@ export const HUD_BASE_CSS = `
 .card{--tc:#888;position:relative;flex:1 1 0;max-width:23vw;min-width:0;padding:.7vw .9vw .75vw;display:flex;gap:.8vw;align-items:center;transition:transform .35s cubic-bezier(.3,1.5,.5,1),opacity .3s,filter .3s;opacity:.88}
 .card.active{transform:translateY(-1.1vw) scale(1.05);opacity:1;border-color:var(--tc);box-shadow:0 0 0 .2vw var(--tc),0 0 2.4vw var(--tc),0 .6vw 1.6vw rgba(0,0,0,.4)}
 .card.out{opacity:.5;filter:grayscale(.85)}
-.card .badge{flex:none;width:3.3vw;height:3.3vw;border-radius:.9vw;display:grid;place-items:center;font-size:1.8vw;background:var(--tc);color:var(--snl-ink);box-shadow:inset 0 -.35vw 0 rgba(0,0,0,.22);border:.18vw solid var(--snl-paper);transform:rotate(-5deg)}
+.card .badge{flex:none;width:3.3vw;height:3.3vw;border-radius:.9vw;display:grid;place-items:center;font-size:1.8vw;background:var(--tc);color:var(--tg,var(--snl-ink));box-shadow:inset 0 -.35vw 0 rgba(0,0,0,.22);border:.18vw solid var(--snl-paper);transform:rotate(-5deg)}
 .card .body{flex:1;min-width:0}
 .card .row{display:flex;justify-content:space-between;align-items:baseline;gap:.5vw}
 .card .name{font-size:1.45vw;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -50,7 +50,10 @@ export const HUD_BASE_CSS = `
 .pips i{width:1.15vw;height:1.15vw;border-radius:50%;background:radial-gradient(circle at 50% 50%,transparent 0 12%,var(--snl-ink) 13% 22%,transparent 23% 38%,var(--snl-ink) 39% 46%,transparent 47%),var(--tc);border:.12vw solid var(--snl-paper)}
 .pips i.dead{background:rgba(0,0,0,.5);border-color:rgba(var(--snl-paper-rgb),.3)}
 .pips .extra{margin-left:auto;white-space:nowrap;opacity:.9}
-.pips .extra.busy{animation:hud-glow 1.4s ease-in-out infinite}
-.pips .extra.idle{position:absolute;right:-.4vw;top:-1.6vw;z-index:2;font-size:1.7vw;font-weight:900;opacity:1;padding:.25vw 1vw;border-radius:2vw;background:#ffd666;color:#2a1c10;border:.18vw solid #2a1c10;box-shadow:0 0 1.2vw rgba(255,214,102,.75)}
+.card .research{display:flex;align-items:center;gap:.35vw;margin-top:.35vw;padding:.15vw .45vw;border-radius:.6vw;background:rgba(0,0,0,.34);font-size:.95vw;font-weight:800;white-space:nowrap}
+.card .research:empty{display:none}
+.card .research .snl-icon{flex:none;width:1.35vw;height:1.35vw}
+.card .research .tech{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.card .research b{flex:none;color:#ffd666;font-variant-numeric:tabular-nums}
 @keyframes hud-glow{50%{opacity:.35}}
 `;

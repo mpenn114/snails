@@ -8,6 +8,8 @@ export interface AimState {
   weaponId: string | null;
   /** Local aim elevation (radians) and power (0..1), or null before the first drag this turn. */
   aim: { angle: number; power: number; facing?: number } | null;
+  /** Power of the active snail's last shot, the one memory aid. */
+  lastPower: number | null;
   /** Camera zoom while aiming (1 is the default, more is closer). */
   zoom: number;
   /** Counts presses of "next target"; the 3D view answers each one. */
@@ -28,6 +30,8 @@ export interface AimStore {
   setWeapon(weaponId: string | null): void;
   /** Sets the live local aim; an omitted `facing` keeps the yaw aimed so far. */
   setAim(angle: number, power: number, facing?: number): void;
+  /** Marks the power of the active snail's last shot. */
+  setLastPower(power: number | null): void;
   /** Zooms the aim camera by a factor. */
   zoomBy(factor: number): void;
   /** Asks to turn to the next enemy. */
@@ -45,6 +49,7 @@ export function createAimStore(): AimStore {
     weaponId: null,
     aim: null,
     zoom: 1,
+    lastPower: null,
     targetRequest: 0,
   };
   const listeners = new Set<(s: Readonly<AimState>) => void>();
@@ -69,6 +74,9 @@ export function createAimStore(): AimStore {
     },
     setAimMode(on) {
       update({ aimMode: on && state.myTurn });
+    },
+    setLastPower(lastPower) {
+      update({ lastPower });
     },
     setWeapon(weaponId) {
       update({ weaponId });

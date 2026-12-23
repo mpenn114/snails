@@ -95,6 +95,8 @@ export interface ActiveMatch {
   membersChanged(): void;
   /** Handles a gameplay intent from a member. */
   intent(member: Member, intent: IntentMessage): void;
+  /** A member's screen finished loading the match. */
+  loaded?(member: Member): void;
   /** Handles an emote or prediction from a member. */
   social?(member: Member, msg: SocialMessage): void;
   /** Current simulation tick (latency instrumentation). */
@@ -164,6 +166,11 @@ export class Room {
     member.connected = true;
     this.broadcastLobby();
     this.match?.membersChanged();
+  }
+
+  /** Passes on that a member (TV or phone) has loaded the running match. */
+  handleLoaded(member: Member): void {
+    this.match?.loaded?.(member);
   }
 
   /** Routes an emote or prediction; only a running match takes them, and only from phones. */

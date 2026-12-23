@@ -1,17 +1,30 @@
 // What the bot "knows" and decides: the state a player would see on the TV, and a rough,
 // imprecise aim solution. It never sends messages itself; drivers.mjs presses the buttons.
-import {
-  predictTrajectory,
-  RngStreams,
-  generateMatchTerrain,
-} from '../../packages/core/dist/index.js';
 import { decodeEventBatch, decodeSnapshot } from '../../packages/protocol/dist/index.js';
-import { basePack } from '../../packages/content-base/dist/index.js';
 
-/** Human imprecision: standard deviations of what the hands actually do. */
-export const NOISE = { facing: 0.05, angle: 0.04, power: 0.05 };
-/** Seconds-to-react range (ms). */
-export const REACT = [300, 900];
+/**
+ * Who is holding the controls: imprecision (standard deviations; `guess` is the relative error
+ * in judging a distance) and the time to think and react (ms). Pick with HUMAN_PROFILE.
+ */
+export const PROFILES = {
+  casual: {
+    facing: 0.06,
+    angle: 0.05,
+    power: 0.05,
+    guess: 0.25,
+    think: [1500, 3500],
+    react: [350, 900],
+  },
+  sharp: {
+    facing: 0.02,
+    angle: 0.02,
+    power: 0.02,
+    guess: 0.08,
+    think: [500, 1000],
+    react: [150, 350],
+  },
+};
+export const profile = PROFILES[process.env.HUMAN_PROFILE] ?? PROFILES.casual;
 
 export const gauss = (sd) =>
   sd * Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
@@ -25,7 +38,6 @@ export const flatDistance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export function createWorld(frames, onEvent) {
   const w = { match: null, snap: null, turn: null, turns: 0, ended: null, players: [] };
   w.teamOf = new Map();
-  w.launch = null;
   let read = 0;
   w.update = () => {
     for (; read < frames.length; read++) handle(w, frames[read], onEvent);
@@ -46,43 +58,46 @@ function handle(w, m, onEvent) {
     // The server repeats it when a client resyncs: one turn per change of snail.
     if (m.snailId !== w.turn?.snailId) w.turns++;
     w.turn = m;
-  } else if (m.type === 'aimPreview' && !m.melee) w.launch = m.launch;
-  else if (m.type === 'eventBatch')
+  } else if (m.type === 'eventBatch')
     for (const e of decodeEventBatch(m)) {
       if (e.type === 'matchEnded' && e.status !== 'playing') w.ended = e;
+      // Where the last bang was: the player watches it.
+      if (e.type === 'explosion') w.impact = e.position;
       onEvent(e, w);
     }
 }
 
-/** The starting terrain (craters are ignored: a person does not survey them either). */
-export function buildGrid(match) {
-  const rng = new RngStreams(match.seed).terrain;
-  return generateMatchTerrain(match.terrain, rng, match.settings.demo).grid;
+/** How far a full-power throw at the usual elevation carries, as a player learns it (m). */
+const FULL_RANGE = 45;
+/** The normal shot is flat and hard; a lob is for going over something (radians). */
+const FLAT = (10 * Math.PI) / 180;
+const LOB = (45 * Math.PI) / 180;
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+/** A player's memory of what worked: corrections per target, learned from where shots fell. */
+export function createRanging() {
+  const memory = new Map();
+  return {
+    /** A first guess from the look of the distance, or the last shot corrected. */
+    aim(targetId, from, to, blocked = false) {
+      const fix = memory.get(targetId) ?? {
+        power: Math.sqrt(flatDistance(from, to) / FULL_RANGE) * (1 + gauss(profile.guess / 2)),
+        yaw: 0,
+      };
+      memory.set(targetId, fix);
+      // Holding over the target by eye: higher for a longer throw or a target above.
+      const rise = Math.atan2(to.y - from.y, Math.max(3, flatDistance(from, to)));
+      const angle = blocked ? LOB : FLAT + rise;
+      return { angle, power: clamp(fix.power, 0.2, 1), yaw: bearing(from, to) + fix.yaw };
+    },
+    /** The shot came down at `impact`: go longer or shorter, more left or right. */
+    saw(targetId, from, to, impact) {
+      const fix = memory.get(targetId);
+      if (!fix) return;
+      const fell = Math.max(2, flatDistance(from, impact));
+      fix.power *= clamp(Math.sqrt(flatDistance(from, to) / fell), 0.75, 1.3);
+      fix.yaw += 0.7 * wrap(bearing(from, to) - bearing(from, impact));
+    },
+  };
 }
-
-const firstWeapon = () => basePack.weapons?.find((x) => x.id === 'base:pebble-toss')?.launch;
-
-/**
- * The elevation and power whose arc lands closest to the target.
- * @returns {{angle: number, power: number, miss: number}}
- */
-export function solveAim(world, grid, from, target) {
-  const launch = world.launch ?? firstWeapon();
-  const facing = bearing(from, target);
-  let best = { angle: 0.8, power: 0.6, miss: Infinity };
-  if (!launch) return best;
-  for (let deg = 20; deg <= 75; deg += 5) {
-    for (let power = 0.15; power <= 1.001; power += 0.05) {
-      const angle = (deg * Math.PI) / 180;
-      const path = predictTrajectory(from, facing, { angle, power }, launch, world.snap.wind, 60);
-      const hit = path.findIndex(
-        (p, i) => i > 2 && (grid.isSolid(p) || distance(p, target) < 0.8 || p.y < 0),
-      );
-      const miss = distance(path[hit < 0 ? path.length - 1 : hit], target);
-      if (miss < best.miss) best = { angle, power, miss };
-    }
-  }
-  return best;
-}
-
-const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);

@@ -77,8 +77,8 @@ describe('auto start', () => {
     expect(tutorialAutoStart(true, false, true)).toBe(false);
     expect(tutorialAutoStart(false, false, false)).toBe(false);
   });
-  it('describes the hold-to-charge power', () => {
+  it('describes the set power and the tap to fire', () => {
     const power = TUTORIAL_STEPS.find((s) => s.id === 'power');
-    expect(power?.body).toMatch(/hold/i);
+    expect(power?.body).toMatch(/slider.*tap Fire/i);
   });
 });

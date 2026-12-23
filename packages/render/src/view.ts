@@ -15,7 +15,7 @@ import {
   type RendererLike,
   type RenderStateSource,
 } from './render-loop.js';
-import { compileFor } from './view-compile.js';
+import { compileFor, keepPrograms } from './view-compile.js';
 import {
   createPostController,
   type PostController,
@@ -202,14 +202,19 @@ export function createGameViewWith(deps: GameViewDeps): GameView {
   };
 }
 
+/** One renderer per canvas, so a rematch keeps the linked programs. */
+const renderers = new WeakMap<HTMLCanvasElement, THREE.WebGLRenderer>();
 /** Creates a WebGL renderer on a canvas, builds the view and starts rAF rendering. */
 export function createGameView(canvas: HTMLCanvasElement, opts: GameViewOptions): GameView {
   const q = qualitySettings(opts.tier, window.devicePixelRatio);
-  const renderer = new THREE.WebGLRenderer({
-    canvas,
-    antialias: q.antialias,
-    ...(opts.powerPreference ? { powerPreference: opts.powerPreference } : {}),
-  });
+  const renderer =
+    renderers.get(canvas) ??
+    new THREE.WebGLRenderer({
+      canvas,
+      antialias: q.antialias,
+      ...(opts.powerPreference ? { powerPreference: opts.powerPreference } : {}),
+    });
+  renderers.set(canvas, renderer);
   configureRenderer(renderer);
   opts.onRenderer?.(renderer);
   renderer.shadowMap.enabled = q.shadows;
@@ -233,5 +238,18 @@ export function createGameView(canvas: HTMLCanvasElement, opts: GameViewOptions)
     ...(opts.waterLevel !== undefined ? { waterLevel: opts.waterLevel } : {}),
   });
   view.resize(canvas.clientWidth || 1, canvas.clientHeight || 1);
+  return keepingRenderer(view, renderer);
+}
+
+/** Disposing the view leaves the renderer (and its programs) for the next match. */
+function keepingRenderer(view: GameView, renderer: THREE.WebGLRenderer): GameView {
+  const dispose = view.dispose.bind(view);
+  view.dispose = () => {
+    keepPrograms(renderer);
+    const free = renderer.dispose.bind(renderer);
+    renderer.dispose = () => undefined;
+    dispose();
+    renderer.dispose = free;
+  };
   return view;
 }

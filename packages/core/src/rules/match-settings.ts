@@ -62,7 +62,7 @@ export const MatchSettingsSchema = z.object({
   /** Most crates on the map at once. */
   crateMax: z.number().int().min(0).max(8).default(2),
   /** Round at which sudden death starts; null turns it off. */
-  suddenDeathRound: z.number().int().min(1).max(99).nullable().default(20),
+  suddenDeathRound: z.number().int().min(1).max(99).nullable().default(9),
   /** What sudden death does. */
   suddenDeathType: z.enum(SUDDEN_DEATH_TYPES).default('both'),
   /** Metres the water rises per round once sudden death is on (water and both). */
@@ -71,8 +71,6 @@ export const MatchSettingsSchema = z.object({
   suddenDeathDrainRounds: z.number().int().min(1).max(20).default(5),
   /** Map hazards: exploding pufferball barrels and bouncy mushrooms. */
   hazards: z.enum(['off', 'on']).default('on'),
-  /** How much of the shot's arc the aiming phone shows. */
-  aimHelp: z.enum(['full', 'short']).default('full'),
   /** Fall damage preset. */
   fallDamage: z.enum(FALL_DAMAGE_SETTINGS).default('on'),
   /** When off, explosions do not damage teammates (self damage still applies). */

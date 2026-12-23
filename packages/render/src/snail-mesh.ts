@@ -3,6 +3,7 @@ import { ShellExtras } from './research/shell-extras.js';
 import { lookKey, type ShellMaterialKind } from './research/shell-look.js';
 import { SnailAssets, canvasLabelFactory, type LabelTextureFactory } from './snail-assets.js';
 import { ActiveMarker } from './snail/active-marker.js';
+import { setGhost } from './snail/ghost.js';
 import { damageForRatio, easeDamage } from './snail/crack-damage.js';
 import { applyFloat, poseDeathRig } from './snail/death-rig.js';
 import {
@@ -60,6 +61,7 @@ export class SnailMesh {
   readonly contactShadow: THREE.Mesh;
   private readonly labels: LabelStack;
   private readonly marker: ActiveMarker;
+  private ghost = false;
   private readonly performer: Performer;
   private readonly assets: SnailAssets;
   /** Team id of the last applied view (used to fan team-wide reactions out). */
@@ -370,9 +372,14 @@ export class SnailMesh {
     if (v.colour !== this.baseColour) this.setColour(v.colour);
     const slot = teamSlot(v.colour, v.teamIndex);
     this.setPattern(slot);
-    this.bodyGroup.visible = true;
+    // Hidden while its own player looks out of it.
+    this.bodyGroup.visible = v.bare !== true;
+    if (this.ghost !== (v.ghost === true)) {
+      this.ghost = v.ghost === true;
+      setGhost(this.bodyGroup, this.ghost);
+    }
     this.contactShadow.rotation.y = v.facing;
-    this.contactShadow.visible = v.alive && v.grounded !== false;
+    this.contactShadow.visible = v.alive && v.grounded !== false && v.bare !== true;
     const tagged = v.alive && v.bare !== true;
     this.barGroup.visible = tagged;
     this.nameTag.visible = tagged && v.isActive;

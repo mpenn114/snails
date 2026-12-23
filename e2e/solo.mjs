@@ -23,15 +23,24 @@ const shot = async (page, name) => {
 const events = (frames, type) =>
   frames.flatMap((m) => (m.type === 'eventBatch' ? m.events.filter((e) => e.type === type) : []));
 const sentCount = (frames, type) => frames.sent.filter((m) => m.type === type).length;
+/** The weapon bar shows during the turn intro too; the countdown only once the snail can act. */
 const myTurn = (page) =>
-  until('the local player gets a turn', () => page.locator('.lh-weapons').count(), 120000);
+  until(
+    'the local player gets a turn',
+    async () =>
+      (await page.locator('.lh-weapons').count()) && (await page.locator('.lh-time').count()),
+    120000,
+  );
 
 /** Charges a short lob with the keyboard, or clicks the 3D view (fires at the set power). */
 async function shoot(page, withMouse) {
   if (withMouse) {
+    // Right click takes aim, left click fires.
     await mouseTo(page, 0.5, 0.35);
-    await page.mouse.down();
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.up({ button: 'right' });
     await page.waitForTimeout(700);
+    await page.mouse.down();
     await page.mouse.up();
   } else {
     await page.keyboard.down('KeyF');
@@ -64,10 +73,10 @@ try {
     await page.waitForTimeout(800);
     const fired = events(frames, 'projectileFired').length;
     const fires = sentCount(frames, 'fire');
-    // Crawl, aim with a mouse drag and pick the first weapon again with its number key.
-    await page.keyboard.down('KeyD');
+    // Crawl with W, then aim with the mouse and pick the first weapon again with its number key.
+    await page.keyboard.down('KeyW');
     await page.waitForTimeout(200);
-    await page.keyboard.up('KeyD');
+    await page.keyboard.up('KeyW');
     await mouseTo(page, 0.5, 0.42);
     await page.mouse.down();
     await mouseTo(page, 0.51, 0.38, { steps: 5 });

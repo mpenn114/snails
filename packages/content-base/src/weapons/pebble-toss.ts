@@ -1,6 +1,6 @@
 import type { WeaponDefinition } from '@snails/core';
 
-/** Pebble Toss: a plain stone lobbed with power control. 15 damage at the core, r = 1.5 m. */
+/** Pebble Toss: a plain stone lobbed with power control. 40 damage on a direct hit, falling to none at 3.5 m. */
 export const pebbleToss = {
   id: 'base:pebble-toss',
   name: 'Pebble Toss',
@@ -10,7 +10,7 @@ export const pebbleToss = {
   fuseSeconds: 0,
   effects: [
     { type: 'carve', radius: 1.5, power: 15 },
-    { type: 'damage', radius: 2.5, maxDamage: 40, knockback: 9, falloff: 'linear' },
+    { type: 'damage', radius: 3.5, maxDamage: 40, knockback: 9, falloff: 'linear' },
   ],
   ammo: 'infinite',
 } satisfies WeaponDefinition;

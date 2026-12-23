@@ -208,7 +208,9 @@ try {
   // cannot throw the shot into the sea (which makes no explosion or crater).
   const lastAim = () => active.sent.filter((m) => m.type === 'aim').at(-1);
   await pg.evaluate(() => document.querySelector('.ctl-aimbtn').click());
-  await drag('.ctl-aim', 0, -240);
+  // One swipe raises the snail's-eye aim by roughly 30 degrees, so swipe until it is a real lob.
+  for (let i = 0; i < 6 && !(lastAim()?.angle > 1.3); i++) await drag('.ctl-aim', 0, -240);
+  if (!(lastAim()?.angle > 1.3)) throw new Error(`aim never got steep: ${lastAim()?.angle}`);
   await pg.evaluate(() => {
     const track = document.querySelector('.ctl-power-track');
     const r = track.getBoundingClientRect();
