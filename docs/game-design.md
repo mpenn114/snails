@@ -180,28 +180,32 @@ unlocks, crates and match settings.
 
 | # | Name | Category | Behaviour | Damage | Notes |
 |---|---|---|---|---|---|
-| 1 | Pebble Toss | Projectile | Plain stone lobbed with power control. | 15 core, r=1.5 m | Infinite ammo; the default. |
-| 2 | Salt Shaker | Projectile | Cluster of 5 salt grains, spread by power. Salt is the snail's nemesis. | 8 each, r=1 m | Salt does an extra 4 damage per turn to the target for 2 turns (burn-like). |
-| 3 | Slime Grenade | Thrown | 3 s fuse; bursts into sticky goo. | 25, r=3 m | Goo slows snails in radius by 50% for 1 turn. |
-| 4 | Pebble Roller | Bouncing | Heavy round stone; rolls downhill and bounces; 4 s fuse. | 25, r=2.5 m | 6 uses. Great on slopes; terrain-dependent. Terrain never detonates it (bounce motion); only the fuse or a snail does. |
-| 5 | Radula Missile | Guided | Launches; player steers left/right with the joystick for 4 s. | 35, r=2.5 m | Short guidance window; wind has a strong effect. |
+| 1 | Pebble Toss | Projectile | Plain stone lobbed with power control. | 40 direct, r=2.5 m | Infinite ammo; the default. |
+| 2 | Salt Shaker | Projectile | Cluster of 5 salt grains, spread by power. Salt is the snail's nemesis. | 18 each, r=1.5 m | Salt does an extra 4 damage per turn to the target for 2 turns (burn-like). |
+| 3 | Slime Grenade | Thrown | 3 s fuse; bursts into sticky goo. | 48, r=3.5 m | Goo slows snails in radius by 50% for 1 turn. |
+| 4 | Pebble Roller | Bouncing | Heavy round stone; rolls downhill and bounces; 4 s fuse. | 45, r=3 m | 3 uses. Great on slopes; terrain-dependent. Terrain never detonates it (bounce motion); only the fuse or a snail does. |
+| 5 | Radula Missile | Guided | Launches; player steers left/right with the joystick for 4 s. | 60, r=3 m | Short guidance window; wind has a strong effect. |
 | 6 | Spore Cloud | Area | Mushroom spore canister. Cloud lingers 3 turns. | 6 per turn start, r=4 m | Ignores shell retreat. Blown by wind. |
-| 7 | Shell Drill | Digger | Spinning drill tunnels 8 m in the aimed direction. | 0 (10 if it hits a snail) | Escape and flank tool. Tube 1.6 m wide; rock stops it (carve power 20 < rock 30). |
-| 8 | Shell Bash | Melee | Headbutt with the shell at point blank. | 20 + heavy knockback | Knocks enemies into puddles. Needs the shell upgraded or intact. |
+| 7 | Shell Drill | Digger | Spinning drill tunnels 8 m in the aimed direction. | 0 (25 if it hits a snail) | Escape and flank tool. Tube 1.6 m wide; rock stops it (carve power 20 < rock 30). |
+| 8 | Shell Bash | Melee | Headbutt with the shell at point blank. | 30 + heavy knockback | Knocks enemies into puddles. Needs the shell upgraded or intact. |
 | 9 | Slime Rope | Utility | Fires a sticky strand; swing or climb. | 0 | Replaces jumping; 1 per turn. |
-| 10 | Dew Bomb | Area | Water balloon; leaves a temporary puddle for 3 turns. | 5, r=3 m | Floods low pits; extinguishes salt; can drown enemies. |
-| 11 | Beetle Barrage | Special | Calls in 6 delayed shells across a line. | 18 each | Unlocked by research (Weaponry III). Telegraphed to avoid cheap kills. |
+| 10 | Dew Bomb | Area | Water balloon; leaves a temporary puddle for 3 turns. | 25, r=3 m | Floods low pits; extinguishes salt; can drown enemies. |
+| 11 | Beetle Barrage | Special | Calls in 6 delayed shells across a line. | 30 each | Unlocked by research (Weaponry III). Strikes 2 s after the flare, same turn. |
 | 12 | Snail Mail | Utility | Teleport your snail to a marked spot after a 1 turn delay. | 0 | Utility branch unlock; telegraphed arrival point. |
 | 13 | Lettuce Wall | Utility | Grows a 5 x 2 m soil bank where it lands, for cover or trapping; never buries a snail. | 0 | 2 uses; available from the start. |
-| 14 | Dew Whirl | Thrown | Yanks snails within 5 m to the impact (into water, mines, barrels), then pops. | 10, r=1.5 m | 1 use; Eye-Stalk Optics. |
-| 15 | Pepper Sneeze | Melee | Burst at the muzzle that flings snails away: off ledges, into puddles. No crater. | 8, r=3 m + knockback 18 | 1 use; available from the start. |
-| 16 | Seed Pod Mine | Thrown | Stays where it lands, arms next turn, lasts 6 turns; beeps 1.5 s when a snail is within 1.5 m. | 30, r=2 m | 1 use (Spiked Whorl grants 2 more). Blasts set it off. |
-| 17 | Conker Splitter | Bouncing | 2 s fuse, then 6 bouncing conkers. | 10 each, r=1.2 m | 2 uses; Heavy Pebbles. |
+| 14 | Dew Whirl | Thrown | Yanks snails within 6 m together, then throws them all up and outwards a second later. | 45, r=3.5 m | 1 use; Eye-Stalk Optics. |
+| 15 | Pepper Sneeze | Melee | Burst at the muzzle that flings snails away: off ledges, into puddles. No crater. | 15, r=3 m + knockback 24 | 1 use; available from the start. |
+| 16 | Seed Pod Mine | Thrown | Stays where it lands, arms after 2 s, lasts 6 turns; beeps 1.5 s when a snail is within 1.5 m. | 55, r=2.5 m | 1 use (Spiked Whorl grants 2 more). Blasts set it off. |
+| 17 | Conker Splitter | Bouncing | 2 s fuse, then 6 bouncing conkers. | 32 husk, then 18 each | 2 uses; Heavy Pebbles. |
 | 18 | Acid Rain | Area | Cloud for 3 turns that nibbles the ground away. | 3 per turn, r=3 m | 1 use; Beetle Calls. |
-| 19 | Egg Timer | Thrown | Sticks to a snail or the ground and goes off after 2 turns (follows the snail). | 40, r=3 m | 1 use; Egg Hunt. |
-| 20 | Frost Lettuce | Thrown | Chills: crawl x0.3 and weaker jumps for one turn. | 8, r=3 m | 2 uses; Weather Vane. |
-| 21 | Salt Lamp | Special | Marks a 10 m strip; a turn later 4 salt patches sit on it for 3 turns. | 4 per turn (salt) | 2 uses; Salt Mining. |
+| 19 | Egg Timer | Thrown | Sticks to a snail or the ground and goes off at the start of the next turn (follows the snail). | 75, r=4 m | 1 use; Egg Hunt. |
+| 20 | Frost Lettuce | Thrown | Chills: crawl x0.3 and weaker jumps for one turn. | 30, r=3 m | 2 uses; Weather Vane. |
+| 21 | Salt Lamp | Special | Marks a 10 m strip; 2 s later 4 salt patches sit on it for 3 turns. | 4 per turn (salt) | 2 uses; Salt Mining. |
 | 22 | Swap Slug | Utility | Swaps places with the snail nearest the impact (2 m). | 0 | 1 use; Hop Training. |
+| 23 | Boom Radish | Special | Dropped at your feet; goes off 5 s later with a big crater. The retreat lasts until it does. | 75, r=4.5 m | 1 use; available from the start. |
+
+A snail that is touched takes the full figure; splash falls off gently to about a third at the
+edge of the radius.
 
 The Gadget Crate (Conker Splitter, Seed Pod Mine) and Party Crate (Dew Whirl, Swap Slug, Egg
 Timer) give these without research. CPU snails value delayed and indirect weapons through each

@@ -251,6 +251,7 @@ const PROFILES = new Map<string, WeaponVfx>([
   ...themed('base:dew-whirl', 'water', 0x8fdcff, [0x8fd0ee, 0xd8f2ff]),
   ...themed('base:pepper-sneeze', 'pepper', 0xd8452a, [0xe4533c, 0xf08a2a, 0xffd070]),
   ...themed('base:seed-pod-mine', 'nut', 0xff8a20, [0xb08a44, 0x7a5a2a, 0xd9b766]),
+  ...themed('base:boom-radish', 'pepper', 0xff3a2a, [0xe4332c, 0xff8a20, 0xffd070]),
   ...themed('base:conker-splitter', 'nut', 0xffa01c, [0xc7d94a, 0x8fa82e, 0x9a6a34]),
   ...themed('base:conker', 'nut', 0xff8a20, [0x9a6a34, 0x6e4422, 0xc7d94a]),
   ...themed('base:acid-rain', 'slime', 0x74b800, [0xa6e53a, 0xdcff4a, 0x6f9c10]),

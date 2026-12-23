@@ -101,6 +101,7 @@ export function mineHandler(
     ownerSnailId: source.ownerSnailId,
     weaponId: source.weaponId,
     armIn: e.armTurns,
+    ...(e.armSeconds !== undefined ? { armSeconds: e.armSeconds } : {}),
     turnsLeft: e.turns,
     triggerRadius: e.triggerRadius,
     effects: e.effects.map((x) => ({ ...x })),

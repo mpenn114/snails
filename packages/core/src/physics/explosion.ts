@@ -29,6 +29,8 @@ export interface ExplosionSpec {
   /** Terrain carve radius; defaults to `radius`. */
   carveRadius?: number;
   falloff: FalloffKind;
+  /** Upward bias of the knockback direction (default 0.3). */
+  lift?: number;
   /** Drop (or remove, if unsupported) terrain left floating by the carve and emit terrainCollapsed; default false. */
   collapse?: boolean;
 }
@@ -103,9 +105,9 @@ export function blastEffect(
   };
 }
 
-function knockbackDir(from: Vec3, to: Vec3): Vec3 {
+function knockbackDir(from: Vec3, to: Vec3, lift: number): Vec3 {
   const dir = normalize(sub(to, from));
-  return normalize({ x: dir.x, y: dir.y + KNOCKBACK_UP_BIAS, z: dir.z });
+  return normalize({ x: dir.x, y: dir.y + lift, z: dir.z });
 }
 
 /** Removes terrain left floating by a carve and emits `terrainCollapsed` if anything fell. */
@@ -146,9 +148,9 @@ function friendlyFireOff(ctx: SimContext, snail: Snail, source: ExplosionSource)
 }
 
 /** Pushes `snail` away from `centre` at `speed`; a push off the ground makes it airborne. */
-function knockSnail(snail: Snail, centre: Vec3, push: number): void {
+function knockSnail(snail: Snail, centre: Vec3, push: number, lift = KNOCKBACK_UP_BIAS): void {
   const speed = snail.shelled === true ? push * SHELL_KNOCKBACK : push;
-  const dir = knockbackDir(centre, snail.position);
+  const dir = knockbackDir(centre, snail.position, lift);
   snail.velocity = {
     x: snail.velocity.x + dir.x * speed,
     y: snail.velocity.y + dir.y * speed,
@@ -174,7 +176,10 @@ function lightFuses(ctx: SimContext, centre: Vec3, radius: number, ownerSnailId:
 }
 
 /** Damage part of an explosion. */
-export type DamageSpec = Pick<ExplosionSpec, 'radius' | 'maxDamage' | 'knockback' | 'falloff'>;
+export type DamageSpec = Pick<
+  ExplosionSpec,
+  'radius' | 'maxDamage' | 'knockback' | 'falloff' | 'lift'
+>;
 
 /**
  * Emits `explosion` (unless `announce` is false), then damages and knocks back every living snail in range (team/snail
@@ -211,7 +216,7 @@ export function damageAround(
     let amount = Math.round(spec.maxDamage * f * mul);
     if (amount > 0 && consumeCitadelShield(ctx, snail)) amount = Math.round(amount / 2);
     const result = applyDamage(snail, amount);
-    knockSnail(snail, centre, spec.knockback * f);
+    knockSnail(snail, centre, spec.knockback * f, spec.lift);
     if (result.dealt > 0) {
       ctx.emit({
         type: 'snailDamaged',

@@ -28,6 +28,7 @@ const KINDS: Readonly<Record<string, FlightKind>> = {
   'base:lettuce-wall': 'flutter',
   'base:frost-lettuce': 'flutter',
   'base:egg-timer': 'tick',
+  'base:boom-radish': 'tick',
 };
 
 /**

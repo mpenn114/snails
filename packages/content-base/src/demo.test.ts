@@ -102,8 +102,8 @@ describe('Weapons demo match', () => {
 });
 
 describe('every base weapon', () => {
-  it('covers all 22 base weapons (plus the hidden conker)', () => {
-    expect(offered).toHaveLength(22);
+  it('covers all 23 base weapons (plus the hidden conker)', () => {
+    expect(offered).toHaveLength(23);
     expect(weapons.filter((w) => w.hidden).map((w) => w.id)).toEqual(['base:conker']);
   });
 

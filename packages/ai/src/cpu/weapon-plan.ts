@@ -1,6 +1,7 @@
 import {
   facingToward,
   facingVector,
+  distance,
   livingSnails,
   stockOf,
   weaponAvailability,
@@ -28,6 +29,8 @@ export interface ShotCandidate {
   aim: SolverAim;
   /** True for a melee strike (no projectile; aim angle is 0). */
   melee: boolean;
+  /** Dropped at the snail's feet with a long fuse: the CPU must get away afterwards. */
+  plant?: boolean;
   /** Raw impact score (damage, kills, risks) before the stock-cost adjustment. */
   score: number;
   /** Score adjusted by the weapon's stock cost; candidates are ranked by this. */
@@ -73,6 +76,56 @@ function adjusted(score: number, kills: number, cost: number): number {
   return score >= 0 ? score / c : score * c;
 }
 
+/** Fused this long, a charge is something to put down and run from, not to shoot. */
+const PLANT_FUSE = 3;
+/** Enemies this close (m) to a planted charge count as huddled round it. */
+const HUDDLE_REACH = 3;
+
+function isPlanted(w: WeaponDefinition): boolean {
+  return w.effects.some((e) => e.type === 'schedule' && (e.seconds ?? 0) >= PLANT_FUSE);
+}
+
+/** Planting candidates: drop the charge when an enemy stands well inside its blast. */
+export function plantCandidates(
+  match: MatchSetup,
+  shooter: Snail,
+  opts: WeaponPlanOptions,
+): ShotCandidate[] {
+  const { state } = match.sim;
+  const team = state.teams.find((t) => t.id === shooter.teamId);
+  if (!team) return [];
+  const out: ShotCandidate[] = [];
+  for (const w of match.weapons.list()) {
+    if (!isPlanted(w) || weaponAvailability(team, w) !== 'ok') continue;
+    const s = scoreImpact(state, shooter.teamId, w, shooter.position, opts.weights);
+    // The retreat gets us clear, so only friends and enemies count.
+    const score = s.score + s.selfDamage * SELF_RISK * opts.weights.caution;
+    // One per match: save it for a kill or a huddle.
+    const huddle = livingSnails(state).filter(
+      (e) => e.teamId !== shooter.teamId && distance(e.position, shooter.position) <= HUDDLE_REACH,
+    ).length;
+    if (score <= 0 || (s.kills === 0 && huddle < 2)) continue;
+    const near = rankTargets(state, shooter.teamId, opts.weights)[0];
+    const enemy = livingSnails(state).find((e) => e.id === near?.snailId);
+    out.push({
+      weaponId: w.id,
+      targetId: near?.snailId ?? '',
+      aim: {
+        angle: 0,
+        power: 0,
+        facing: enemy ? facingToward(shooter.position, enemy.position) : 0,
+      },
+      melee: true,
+      plant: true,
+      score,
+      value: adjusted(score, s.kills, stockCost(stockOf(team, w))),
+      selfDamage: 0,
+      kills: s.kills,
+    });
+  }
+  return out;
+}
+
 /** Weapons `teamId` can fire now (researched, in stock) that the solver can model, best category first. */
 export function usableRanged(match: MatchSetup, teamId: string): WeaponDefinition[] {
   const team = match.sim.state.teams.find((t) => t.id === teamId);
@@ -82,6 +135,7 @@ export function usableRanged(match: MatchSetup, teamId: string): WeaponDefinitio
     .filter(
       (w) =>
         !w.melee &&
+        !isPlanted(w) &&
         w.endsAction !== false &&
         w.category in CATEGORY_ORDER &&
         damageSpecs(w).length > 0 &&
@@ -222,7 +276,7 @@ export function planWeaponShots(
   const { state, terrain } = match.sim;
   const shooter = livingSnails(state).find((s) => s.id === state.turn.activeSnailId);
   if (!shooter || shooter.teamId !== teamId) return [];
-  const out = meleeCandidates(match, shooter, opts);
+  const out = [...meleeCandidates(match, shooter, opts), ...plantCandidates(match, shooter, opts)];
   const shape = budgetShape(opts.samples);
   const weapons = chooseArsenal(usableRanged(match, teamId), shape.weapons, state.turn.turnNumber);
   const targets = rankTargets(state, teamId, opts.weights).slice(0, shape.targets);
