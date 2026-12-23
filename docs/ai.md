@@ -138,6 +138,8 @@ Time-slicing keeps the worker under a per-turn CPU limit (default 200 ms) even o
   damaging the team that last hit one of our snails (`Snail.lastHitByTeam`). `greed` adds a
   movement-score bonus within 12 m of a landed crate. `retreatChance` decides whether the plan
   carries retreat moves.
+- **Wary levels:** Veteran and Mastermind always retreat after a shot, crawl further and avoid
+  ending the turn beside water or a long drop; hard knockback makes those spots deadly.
 - **Retreat:** `TurnPlan.retreat` holds moves with ticks relative to the start of the retreat phase
   (after the shot resolves). The brain plans them on a fork after the predicted shot with
   `planRetreat`; the headless runner and the server's CPU driver deliver them when the phase

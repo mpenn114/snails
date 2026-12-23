@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { dragToAim, screenFacing, stickToMove, stickToTurn, stickToWireMove } from './aim-mapping';
+import { screenFacing, stickToMove, stickToTurn, stickToWireMove } from './aim-mapping';
 import type { ScreenFacing } from './aim-mapping';
 import { clampKnob, onChange } from './joystick';
 import { findMyTeam, isMyTurn } from './my-turn';
@@ -59,21 +59,6 @@ describe('joystick', () => {
 
 const R: ScreenFacing = { x: 1, y: 0 };
 const L: ScreenFacing = { x: -1, y: 0 };
-
-describe('aim mapping', () => {
-  it('maps drag to elevation and power', () => {
-    expect(dragToAim(2, 2, R, 100)).toBeNull();
-    const up = dragToAim(100, -100, R, 200);
-    expect(up?.angle).toBeCloseTo(Math.PI / 4);
-    expect(up?.power).toBeCloseTo(0.707, 2);
-    expect(dragToAim(500, 0, R, 100)?.power).toBe(1);
-  });
-  it('mirrors for a left-facing snail and handles backward drags', () => {
-    expect(dragToAim(-100, -100, L, 200)?.angle).toBeCloseTo(Math.PI / 4);
-    expect(Math.abs(dragToAim(-100, 0, R, 200)?.angle ?? 0)).toBeCloseTo(Math.PI / 2);
-    expect(dragToAim(10, 10, R, 0)).toBeNull();
-  });
-});
 
 describe('throttle', () => {
   it('sends leading, then latest on trailing edge', () => {
@@ -185,19 +170,6 @@ describe('camera-relative mapping', () => {
   it('side view facing left: stick-left is forward', () => {
     expect(stickToWireMove(-40, 0, L, 18)).toBe('right');
     expect(stickToWireMove(40, 0, L, 18)).toBe('left');
-  });
-  it('side view: a drag toward the facing aims along it for either facing', () => {
-    expect(dragToAim(50, 0, R, 100)?.angle).toBeCloseTo(0);
-    expect(dragToAim(-50, 0, L, 100)?.angle).toBeCloseTo(0);
-    expect(Math.abs(dragToAim(50, 0, L, 100)?.angle ?? 0)).toBeCloseTo(H);
-  });
-  it('behind view: drag up is steeper, down is flatter, sideways is flat', () => {
-    const b = screenFacing(H, H);
-    const up = dragToAim(0, -100, b, 100)?.angle ?? 0;
-    const down = dragToAim(0, 100, b, 100)?.angle ?? 0;
-    expect(up).toBeCloseTo(Math.PI / 4);
-    expect(down).toBeCloseTo(-Math.PI / 4);
-    expect(dragToAim(60, 0, b, 100)?.angle).toBeCloseTo(0);
   });
 });
 

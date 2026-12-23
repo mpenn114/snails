@@ -1,9 +1,11 @@
-import { createAimHint, createAimReticle } from '@snails/render';
-import type { AimHint, AimReticle, MatchRenderer } from '@snails/render';
+import { createAimHint } from '@snails/render';
+import type { AimHint, MatchRenderer } from '@snails/render';
 import type { GameSnapshot, WeaponDefinition } from '@snails/core';
 import type { AimStore } from '../controls/aim-store';
 import { aimHintInput, resolveAim } from './aim-input';
-import { DEFAULT_AIM_CAMERA } from './camera-math';
+import { computeLanding } from './landing';
+import { LandingView, type InsetCamera, type InsetRenderer } from './landing-view';
+import { nextTarget, yawToward } from './next-target';
 
 /** Inputs of the 3D aim view. */
 export interface AimViewDeps {
@@ -11,39 +13,51 @@ export interface AimViewDeps {
   store: AimStore;
   /** Weapon lookup by id (the base pack). */
   weapon: (id: string) => WeaponDefinition | undefined;
+  /** Where the landing cam panel goes. */
+  container: HTMLElement;
+  /** The WebGL renderer, once there is one. */
+  gl: () => InsetRenderer | null;
+  /** True on a struggling phone: the inset refreshes rarely. */
+  weak: () => boolean;
+  /** Share of the arc to show (the host's aim help). */
+  reach: () => number;
+  now: () => number;
 }
 
+/** Arc samples at five sim steps each: enough for the longest lob. */
+const SAMPLES = 96;
+/** Time between two live renders of the landing cam, and on a struggling phone (ms). */
+const RENDER_EVERY_MS = 140;
+const WEAK_EVERY_MS = 600;
+
 /**
- * The 3D half of the aim view on the phone: an initial-trajectory arc with a landing target
- * (the display's aim hint, driven locally from the selected weapon so drill, melee and missile
- * preview like they fly) plus a crosshair at the aimed direction. Visible only while the local
- * player's aim mode is on. Pure view: it reads the store and snapshots and owns no rules.
+ * The 3D half of aiming on the phone: the arc with its landing target, the landing cam and the
+ * "next target" turn. Visible only while the local player's aim mode is on. It turns the local
+ * snail at once. Pure view: it reads the store and snapshots and owns no rules.
  */
 export class AimView {
   private readonly hint: AimHint;
-  private readonly reticle: AimReticle;
-  private readonly removeLayers: (() => void)[] = [];
-  private readonly off: () => void;
+  private readonly landing: LandingView;
+  private readonly removers: (() => void)[] = [];
   private snapshot: GameSnapshot | null = null;
+  private inset: InsetCamera | null = null;
+  private target: string | null = null;
+  private requests = 0;
 
   constructor(private readonly deps: AimViewDeps) {
     const { renderer } = deps;
     this.hint = createAimHint({
-      samples: 22,
+      samples: SAMPLES,
       seeThrough: true,
       isSolid: (p) => renderer.terrainReplica?.grid.isSolid(p) ?? false,
     });
-    this.reticle = createAimReticle({
-      getCamera: () => renderer.view?.camera ?? null,
-      range: 16,
-      eyeHeight: DEFAULT_AIM_CAMERA.eyeHeight,
-      eyeBack: DEFAULT_AIM_CAMERA.eyeBack,
-    });
-    this.removeLayers.push(
+    this.landing = new LandingView(deps.container);
+    this.requests = deps.store.state.targetRequest;
+    this.removers.push(
       renderer.addLayer(this.hint.layer),
-      renderer.addLayer(this.reticle.layer),
+      renderer.addLayer({ name: 'landing-cam', updater: () => this.drawInset() }),
+      deps.store.subscribe(() => this.onStore()),
     );
-    this.off = deps.store.subscribe(() => this.refresh());
   }
 
   /** A mapped snapshot arrived (names the active snail and carries its server-side aim). */
@@ -54,26 +68,74 @@ export class AimView {
 
   /** Releases the layers and the subscription. */
   dispose(): void {
-    this.off();
-    for (const remove of this.removeLayers) remove();
+    for (const remove of this.removers) remove();
+    this.deps.renderer.facing.set(null);
     this.hint.dispose();
-    this.reticle.dispose();
+    this.landing.dispose();
+  }
+
+  private onStore(): void {
+    const { targetRequest, myTurn } = this.deps.store.state;
+    if (!myTurn) this.target = null;
+    if (targetRequest !== this.requests) {
+      this.requests = targetRequest;
+      this.turnToNext();
+    }
+    this.refresh();
+  }
+
+  private turnToNext(): void {
+    const snap = this.snapshot;
+    const id = snap?.turn.activeSnailId;
+    if (!snap || !id) return;
+    const next = nextTarget(snap.teams, id, this.target);
+    const me = snap.teams.flatMap((t) => t.snails).find((n) => n.id === id);
+    if (!next || !me) return;
+    this.target = next.id;
+    const aim = resolveAim(this.deps.store.state.aim, me.aim);
+    this.deps.store.setAim(aim.angle, aim.power, yawToward(me.position, next.position));
   }
 
   private refresh(): void {
-    const { store, weapon } = this.deps;
+    const { store, weapon, renderer } = this.deps;
     const s = store.state;
     const id = this.snapshot?.turn.activeSnailId ?? null;
     const snail = this.snapshot?.teams.flatMap((t) => t.snails).find((n) => n.id === id);
-    if (!s.myTurn || !s.aimMode || !id || !snail || !s.weaponId) return this.hide();
+    const yaw = s.myTurn ? s.aim?.facing : undefined;
+    const bare = s.myTurn && s.aimMode;
+    renderer.facing.set(
+      id && (bare || yaw !== undefined) ? { snailId: id, facing: yaw, bare } : null,
+    );
+    const def = s.weaponId ? weapon(s.weaponId) : undefined;
+    if (!s.myTurn || !s.aimMode || !id || !snail || !def) return this.hide();
     const aim = resolveAim(s.aim, snail.aim);
-    const input = aimHintInput(id, weapon(s.weaponId), aim);
-    this.hint.set(input);
-    this.reticle.set(input ? { snailId: id, angle: aim.angle } : null);
+    const input = aimHintInput(id, def, aim);
+    const reach = this.deps.reach();
+    this.hint.set(input && { ...input, reach });
+    const grid = renderer.terrainReplica?.grid;
+    const show = input && reach >= 1 && grid && this.snapshot;
+    this.landing.set(show ? computeLanding(this.snapshot as GameSnapshot, grid, def, aim) : null);
+  }
+
+  private drawInset(): void {
+    const { renderer, gl, weak, now } = this.deps;
+    const view = renderer.view;
+    const g = gl();
+    const snap = this.snapshot;
+    const me = snap?.teams.flatMap((t) => t.snails).find((n) => n.id === snap.turn.activeSnailId);
+    if (!view || !g || !snap || !me) return;
+    this.inset ??= view.camera.clone() as unknown as InsetCamera;
+    this.landing.render(now(), weak() ? WEAK_EVERY_MS : RENDER_EVERY_MS, {
+      renderer: g,
+      scene: view.scene,
+      camera: this.inset,
+      from: me.position,
+      positions: new Map(snap.teams.flatMap((t) => t.snails.map((n) => [n.id, n.position]))),
+    });
   }
 
   private hide(): void {
     this.hint.set(null);
-    this.reticle.set(null);
+    this.landing.set(null);
   }
 }

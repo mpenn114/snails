@@ -43,6 +43,7 @@ describe('prefs-store', () => {
       reducedMotion: true,
       tutorialSeen: true,
       aimButtonUsed: true,
+      classicCharge: false,
     });
     updatePrefs(s, { textSize: 'small' });
     expect([...s.m.keys()]).toEqual([PREFS_KEY]);

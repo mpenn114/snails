@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { holdFire } from './lib.mjs';
+import { tapFire } from './lib.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
@@ -207,9 +207,18 @@ try {
   // steeper. A steep lob lands on the island at any power, so a stalled page that overcharges
   // cannot throw the shot into the sea (which makes no explosion or crater).
   const lastAim = () => active.sent.filter((m) => m.type === 'aim').at(-1);
+  await pg.evaluate(() => document.querySelector('.ctl-aimbtn').click());
   await drag('.ctl-aim', 0, -240);
+  await pg.evaluate(() => {
+    const track = document.querySelector('.ctl-power-track');
+    const r = track.getBoundingClientRect();
+    const at = { pointerId: 8, bubbles: true, clientX: r.x, clientY: r.y + r.height * 0.4 };
+    const slider = document.querySelector('.ctl-power');
+    slider.dispatchEvent(new PointerEvent('pointerdown', at));
+    slider.dispatchEvent(new PointerEvent('pointerup', at));
+  });
   step(`aim sent: ${JSON.stringify(lastAim())}`);
-  await holdFire(pg, 600);
+  await tapFire(pg);
   step('moved, aimed, fired');
 
   const sawEvent = (type) =>

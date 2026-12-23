@@ -20,6 +20,8 @@ export interface DifficultyProfile {
   dithers: number;
   /** Ticks the CPU sits and thinks before doing anything. */
   hesitation: number;
+  /** Always retreats after a shot, and away from water and ledges. */
+  wary: boolean;
   /** Two-turn lookahead: weigh the best enemy reply to each of the top shots. */
   lookahead: boolean;
 }
@@ -38,6 +40,7 @@ export const DIFFICULTY_PROFILES: Readonly<Record<Difficulty, DifficultyProfile>
     epsilon: 0.2,
     dithers: 2,
     hesitation: 50,
+    wary: false,
     lookahead: false,
   },
   regular: {
@@ -50,6 +53,7 @@ export const DIFFICULTY_PROFILES: Readonly<Record<Difficulty, DifficultyProfile>
     epsilon: 0.1,
     dithers: 0,
     hesitation: 20,
+    wary: false,
     lookahead: false,
   },
   veteran: {
@@ -62,6 +66,7 @@ export const DIFFICULTY_PROFILES: Readonly<Record<Difficulty, DifficultyProfile>
     epsilon: 0.05,
     dithers: 0,
     hesitation: 0,
+    wary: true,
     lookahead: false,
   },
   mastermind: {
@@ -74,6 +79,7 @@ export const DIFFICULTY_PROFILES: Readonly<Record<Difficulty, DifficultyProfile>
     epsilon: 0.02,
     dithers: 0,
     hesitation: 0,
+    wary: true,
     lookahead: true,
   },
 };
