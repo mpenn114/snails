@@ -30,6 +30,7 @@ export async function compileFor(
     ]);
     renderer.setRenderTarget?.(null);
     await linked(renderer, materials, signal);
+    await resolvePrograms(renderer, signal);
   } catch {
     // A warm-up is only an optimisation: programs then compile on first use.
     renderer.setRenderTarget?.(null);
@@ -71,4 +72,43 @@ function linked(
     // Never in the same task: the browser has had no chance to link anything yet.
     timer = setTimeout(check, POLL_MS);
   });
+}
+
+/** Longest the program loop runs before handing the thread back, ms. */
+const SLICE_MS = 30;
+
+/** What the warm-up asks of a linked program; asking blocks until it has linked. */
+interface Program {
+  getUniforms(): unknown;
+  getAttributes(): unknown;
+}
+
+/**
+ * Takes each program's first-use cost a few at a time. Without this the first frame waits for
+ * every link at once: seconds in one task where the browser cannot compile in parallel.
+ */
+async function resolvePrograms(renderer: RendererLike, signal?: AbortSignal): Promise<void> {
+  let since = performance.now();
+  for (const program of [...(renderer.info?.programs ?? [])] as Program[]) {
+    if (signal?.aborted || renderer.getContext?.().isContextLost()) return;
+    program.getUniforms();
+    program.getAttributes();
+    if (performance.now() - since < SLICE_MS) continue;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    since = performance.now();
+  }
+}
+
+const pinned = new WeakSet<object>();
+
+/**
+ * Adds a use to every program, so disposing a match's materials does not destroy it: the next
+ * match finds it in the cache instead of compiling and linking it again.
+ */
+export function keepPrograms(renderer: { info: { programs: object[] | null } }): void {
+  for (const program of (renderer.info.programs ?? []) as { usedTimes: number }[]) {
+    if (pinned.has(program)) continue;
+    pinned.add(program);
+    program.usedTimes += 1;
+  }
 }
