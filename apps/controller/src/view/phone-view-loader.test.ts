@@ -113,6 +113,6 @@ describe('attachPhoneView loading report', () => {
     expect(send).not.toHaveBeenCalled();
     finish[1]!();
     await Promise.resolve();
-    expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'loaded' });
+    expect(send.mock.calls).toEqual([[{ type: 'loaded' }]]);
   });
 });
