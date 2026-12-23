@@ -123,3 +123,22 @@ describe('chase framing', () => {
     expect(pose.target.y).toBeLessThan(20);
   });
 });
+
+describe('aiming without the aid', () => {
+  it('frames the same way wherever the shot would land', () => {
+    const poseFor = (x: number, aided: boolean) => {
+      const d = new Director();
+      run(d, snap(), 6);
+      d.setAim(
+        [
+          { x: 10, y: 10, z: 20 },
+          { x, y: 10, z: 20 },
+        ],
+        aided,
+      );
+      return run(d, snap(), 0.1).pose;
+    };
+    expect(poseFor(18, false)).toEqual(poseFor(40, false));
+    expect(poseFor(18, true)).not.toEqual(poseFor(40, true));
+  });
+});

@@ -24,6 +24,7 @@ export * from './camera/camera-pose.js';
 export * from './camera/follow-tracker.js';
 export * from './camera/camera-rig.js';
 export * from './camera/director.js';
+export * from './camera/view-watch.js';
 export * from './camera/shot-math.js';
 export * from './camera/time-warp.js';
 export * from './camera/replay.js';
