@@ -76,7 +76,7 @@ export function highPose(s: Snail): CameraPose {
     target: headOf(s.position, 2),
     yaw: -s.facing + 1.4,
     pitch: 0.46,
-    distance: 26,
+    distance: 11,
   };
 }
 

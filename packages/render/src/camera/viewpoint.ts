@@ -203,7 +203,7 @@ export function candidates(turn: number, wide = false): ViewOffset[] {
   for (const yaw of YAWS) {
     if (!wide && Math.abs(yaw) > turn) continue;
     for (const pitch of wide ? [0.3, 0.6, 0.9, 1.15] : [0, 0.16, 0.36, 0.55])
-      for (const scale of wide ? [1.5, 2.2, 3.2] : [1, 1.35]) out.push({ yaw, pitch, scale });
+      for (const scale of wide ? [1.35, 1.8, 2.4] : [1, 1.35]) out.push({ yaw, pitch, scale });
   }
   return out;
 }
@@ -227,7 +227,8 @@ export function pickOffset(
   let report = judgeView(offsetPose(pose, best), q);
   let bestScore = report.score - penalty(best) + (current ? HYSTERESIS : 0);
   // A passing view that is already the authored one, or already chosen, needs no search.
-  if (report.valid && (current !== null || best === NO_OFFSET)) return best;
+  // A far fallback is only kept until something closer passes again.
+  if (report.valid && (current !== null || best === NO_OFFSET) && best.scale <= 1.35) return best;
   for (const wide of [false, true]) {
     for (const c of candidates(turn, wide)) {
       const o = { ...c, scale: Math.min(c.scale, q.maxScale ?? c.scale) };
