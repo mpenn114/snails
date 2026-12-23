@@ -119,6 +119,8 @@ describe('base:slime-grenade', () => {
       sim.addSystem('movement', movementSystem(undefined, content.statuses));
       const snail = sim.state.teams[1]?.snails[0];
       if (!snail) throw new Error('setup');
+      // Only the active snail answers to move input.
+      sim.state.turn.activeSnailId = 'b1';
       for (let i = 0; i < 5; i++) sim.step();
       if (slimed) {
         snail.statuses = [{ id: 'base:goo', turnsLeft: 2, magnitude: 1, sourceSnailId: 'a1' }];

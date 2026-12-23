@@ -75,6 +75,8 @@ export const Move = z.object({
   direction: z.enum(['left', 'right', 'stop']),
   /** Steering input -1..1 (positive = counter-clockwise from above); omitted = no turning. */
   turn: z.number().min(-1).max(1).optional(),
+  /** Analogue crawl speed 0..1; omitted = full speed. */
+  magnitude: z.number().min(0).max(1).optional(),
   seq: IntentSeq,
 });
 export const Jump = z.object({ type: z.literal('jump'), seq: IntentSeq });

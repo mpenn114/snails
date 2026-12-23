@@ -1,6 +1,6 @@
 import type { TechnologyDefinition } from '@snails/core';
 
-/** Sticky Climb (docs/technology-research.md): Climb slopes up to 80 degrees (base 50). */
+/** Sticky Climb (docs/technology-research.md): crawl up sheer walls (past 90 degrees; base 75). */
 export const stickyClimb: TechnologyDefinition = {
   id: 'sticky-climb',
   name: 'Sticky Climb',
@@ -9,7 +9,7 @@ export const stickyClimb: TechnologyDefinition = {
   cost: 25,
   researchTurns: 1,
   prerequisites: [],
-  description: 'Climb slopes up to 80 degrees (base 50).',
+  description: 'Crawl straight up sheer walls.',
   effects: [
     {
       type: 'modifyStat',

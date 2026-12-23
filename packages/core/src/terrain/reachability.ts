@@ -1,5 +1,4 @@
 import type { Vec3 } from '../state/types.js';
-import { DEFAULT_MOVEMENT_CONFIG } from '../movement/movement-config.js';
 import { GRAVITY } from '../physics/ballistics.js';
 import type { SdfGrid } from './sdf-grid.js';
 
@@ -19,7 +18,11 @@ export interface ReachabilityOptions {
   jumpGap: number;
 }
 
-const MOVE = DEFAULT_MOVEMENT_CONFIG;
+/**
+ * A deliberately cautious envelope, not the live movement numbers: map generation depends on it,
+ * and snails can always reach at least what it says.
+ */
+const MOVE = { maxSlope: (50 * Math.PI) / 180, jumpUpSpeed: 5, jumpForwardSpeed: 2.5 };
 /** Apex height of a standing jump (m): v^2 / 2g. */
 const JUMP_APEX = (MOVE.jumpUpSpeed * MOVE.jumpUpSpeed) / (2 * GRAVITY);
 /** Level airtime distance of a jump (m). */

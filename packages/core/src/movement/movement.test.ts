@@ -52,7 +52,9 @@ describe('movement', () => {
     sim.enqueue({ type: 'move', snailId: 's', direction: 1 });
     run(sim, 60);
     const s = snailOf(sim);
-    expect(s.position.x - x0).toBeCloseTo(DEFAULT_MOVEMENT_CONFIG.crawlSpeed, 1);
+    // One second at full stick, less the short ramp up to speed.
+    const ramp = DEFAULT_MOVEMENT_CONFIG.crawlSpeed ** 2 / (2 * DEFAULT_MOVEMENT_CONFIG.acceleration);
+    expect(s.position.x - x0).toBeCloseTo(DEFAULT_MOVEMENT_CONFIG.crawlSpeed - ramp, 1);
     expect(s.position.y).toBeCloseTo(5.5 + DEFAULT_MOVEMENT_CONFIG.radius, 1);
     expect(s.grounded).toBe(true);
   });
@@ -91,7 +93,7 @@ describe('movement', () => {
     const ledge: Field = (x, y) => Math.min(y - 3, Math.max(x - 20, y - 12));
     const sim = makeSim(ledge, { x: 17, y: 12.5 });
     sim.enqueue({ type: 'move', snailId: 's', direction: 1 });
-    const events = run(sim, 240);
+    const events = run(sim, 360);
     // A tiny hop at the lip may also register; the real fall is the last landing.
     const landed = events.filter((e) => e.type === 'snailLanded');
     const e = landed[landed.length - 1] as SimEvent & { fallDistance: number; impactSpeed: number };
