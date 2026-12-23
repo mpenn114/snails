@@ -141,7 +141,7 @@ const plain = [
     position: V,
     turnsLeft: int,
     radius: z.number(),
-    style: z.enum(['strike', 'arrival']),
+    style: z.enum(['strike', 'arrival', 'radish']),
   }),
   z.object({
     type: z.literal('scheduledFired'),
