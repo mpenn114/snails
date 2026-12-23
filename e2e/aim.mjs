@@ -179,6 +179,30 @@ const roomCode = async (tv) =>
     )
   ).trim();
 
+/** Rock at point blank (the ground at your feet): red crosshair, and Fire refuses. */
+async function blockedShot(page, frames, map) {
+  const nudge = (dir, times) =>
+    page.evaluate(
+      ([d, n]) => {
+        for (let i = 0; i < n; i++) document.querySelector(`.ctl-nudge [data-n=${d}]`).click();
+      },
+      [dir, times],
+    );
+  await nudge('down', 180);
+  await page.waitForSelector('.ctl.blocked', { timeout: 30000 });
+  await views(page, `${map}-blocked`);
+  const before = frames.length;
+  await page.click('.ctl-fire');
+  await page.waitForTimeout(3000);
+  const left = frames
+    .slice(before)
+    .some((m) => m.type === 'eventBatch' && m.events.some((e) => e.type === 'projectileFired'));
+  if (left || !(await page.locator('.ctl-fire.refused').count())) fail('blocked shot was fired');
+  await nudge('up', 200);
+  await nudge('down', 80);
+  await page.waitForSelector('.ctl.blocked', { state: 'detached', timeout: 30000 });
+}
+
 async function playMap(browser, base, map, errors) {
   const tvContext = await browser.newContext({ viewport: { width: 640, height: 360 } });
   const tv = await tvContext.newPage();
@@ -219,6 +243,7 @@ async function playMap(browser, base, map, errors) {
   if (!(await page.locator('.ctl.aiming').count())) fail('weapon switch left aim mode');
   await page.click('.ctl-wbtn');
   await page.click('.ctl-sheet.open button.ctl-tile:not([disabled]) >> nth=0');
+  await blockedShot(page, frames, map);
   const seen = frames.length;
   await page.click('.ctl-fire');
   await until(

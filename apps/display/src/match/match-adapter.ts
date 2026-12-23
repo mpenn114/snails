@@ -114,7 +114,7 @@ export class MatchAdapter {
   private aimPreview(m: Extract<ServerMessage, { type: 'aimPreview' }>): void {
     const team = this.last?.teams.find((t) => t.snails.some((s) => s.id === m.snailId));
     const researched = this.research?.find((t) => t.id === team?.id)?.researched;
-    this.deps.aim.set(limitAimHint(aimAidFor(researched, technologies), m));
+    this.deps.aim.set(limitAimHint(aimAidFor(researched, technologies), { ...m, fromEyes: true }));
   }
 
   private start(m: MatchStarted): void {
