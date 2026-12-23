@@ -15,6 +15,8 @@ The Christmas edition: nearly everything has been rebuilt after two rounds of pl
 
 - Aim through your snail's own eyes, with a crosshair and a power meter. Drag to look, set the
   power, tap Fire. The view follows the shot and returns.
+- Shots go where the crosshair looks. A wall right in front of you turns it red and Fire refuses,
+  instead of blowing you up.
 - Research earns help: Eye Stalk Optics shows the first part of the arc, the Great Spiral Oracle
   all of it.
 - The radar shows which way you are facing, and turns with your finger while you aim.
@@ -28,7 +30,8 @@ The Christmas edition: nearly everything has been rebuilt after two rounds of pl
 
 ### Weapons and matches
 
-- Direct hits count: three Pebble Toss hits beat a fresh snail. Conker Splitter also hurts on its
+- Direct hits count: three Pebble Toss hits beat a fresh snail, and its blast
+  is wider. Conker Splitter also hurts on its
   first impact.
 - New weapons and hazards, including the Boom Radish: plant it, then run.
 - Mines and beetles act in the same turn, with countdowns anyone can read.
