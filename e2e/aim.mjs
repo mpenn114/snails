@@ -96,7 +96,8 @@ async function lineUp(page, me, target) {
       const short = flat(me, target) - flat(me, hit);
       best = { side, short };
       if (Math.abs(side) > 0.035) {
-        await drag(page, -side / perPx, 0);
+        // Dragging right turns right, which lowers the facing: drag towards the error.
+        await drag(page, Math.max(-250, Math.min(250, side / perPx)), 0);
         continue;
       }
       if (short > 0) lo = power;

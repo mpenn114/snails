@@ -131,7 +131,7 @@ describe('camera maths', () => {
     expect(angleDiff(0, 1)).toBe(1);
   });
 
-  it('aimPose looks along the facing from behind, over the snail's right shoulder', () => {
+  it("aimPose looks along the facing from behind, over the snail's right shoulder", () => {
     const o = DEFAULT_AIM_CAMERA;
     const a = aimPose({ x: 1, y: 2, z: 3 }, 0, 0);
     expect(a.yaw).toBeCloseTo(Math.PI);

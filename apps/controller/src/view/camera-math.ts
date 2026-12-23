@@ -61,7 +61,7 @@ export function aimPose(
   const fz = -Math.sin(facing);
   // Stepped to the right, so the arc reads as a curve and the snail does not hide its end.
   // A narrow (portrait, zoom below 1) screen has room for less of a step.
-  const side = (o.eyeSide / zoom) * (zoom < 1 ? 0.45 : 1);
+  const side = (o.eyeSide / zoom) * (zoom < 1 ? 0.32 : 1);
   const eye = {
     x: snail.x - (fx * o.eyeBack) / zoom - fz * side,
     y: snail.y + o.eyeHeight / Math.sqrt(zoom),
