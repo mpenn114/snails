@@ -6,6 +6,7 @@
 import { chromium, devices, fail, startServer, step, until, watch } from './lib.mjs';
 
 const SECS = Number(process.env.PERF_SECS ?? 8);
+const MAPS = (process.env.PERF_MAPS ?? 'canyon,island').split(',');
 const GL_ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 /** Upper bounds per tier (draw calls, triangles), with the programs/textures ceiling shared. */
 const BUDGETS = {
@@ -43,10 +44,11 @@ async function sample(page, secs) {
     textures: last.textures,
     programs: last.programs,
     geometries: last.geometries,
+    js: last.timings ? (last.timings.avgUpdateMs + last.timings.avgRenderMs).toFixed(1) : '-',
   };
 }
 
-async function harnessRow(browser, base, tier, errors) {
+async function harnessRow(browser, base, tier, map, errors) {
   const mobile = tier === 'mobile';
   const ctx = await browser.newContext({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1920, height: 1080 },
@@ -54,9 +56,15 @@ async function harnessRow(browser, base, tier, errors) {
   });
   const page = await ctx.newPage();
   watch(page, `harness-${tier}`, errors);
-  await page.goto(`${base}/display/harness.html?tier=${tier}&seed=2&speed=2`);
+  await page.goto(
+    `${base}/display/harness.html?tier=${tier}&seed=2&speed=2&teams=3&snails=3&style=${map}&profile=1`,
+  );
   await settle(page);
-  const row = { name: `harness ${tier}`, tier, ...(await sample(page, SECS)) };
+  const row = {
+    name: `${tier} ${map}${mobile ? ' (harness)' : ' 1080p'}`,
+    tier,
+    ...(await sample(page, SECS)),
+  };
   await ctx.close();
   return row;
 }
@@ -121,12 +129,12 @@ try {
   browser = await chromium.launch({ args: GL_ARGS });
   const rows = [];
   for (const tier of ['high', 'medium', 'low', 'mobile']) {
-    rows.push(await harnessRow(browser, base, tier, errors));
+    for (const map of MAPS) rows.push(await harnessRow(browser, base, tier, map, errors));
   }
   rows.push(await phoneRow(browser, base, errors));
   let over = 0;
-  console.log('| view | draw calls | triangles | textures | programs | geometries |');
-  console.log('| --- | ---: | ---: | ---: | ---: | ---: |');
+  console.log('| view | draw calls | triangles | textures | programs | geometries | JS ms |');
+  console.log('| --- | ---: | ---: | ---: | ---: | ---: | ---: |');
   for (const r of rows) {
     const b = BUDGETS[r.tier];
     const bad =
@@ -136,7 +144,7 @@ try {
       r.textures > MAX_TEXTURES;
     if (bad) over++;
     console.log(
-      `| ${r.name}${bad ? ' (OVER BUDGET)' : ''} | ${r.calls} / ${b.calls} | ${r.triangles} / ${b.triangles} | ${r.textures} | ${r.programs} | ${r.geometries} |`,
+      `| ${r.name}${bad ? ' (OVER BUDGET)' : ''} | ${r.calls} / ${b.calls} | ${r.triangles} / ${b.triangles} | ${r.textures} | ${r.programs} | ${r.geometries} | ${r.js ?? '-'} |`,
     );
   }
   if (errors.length) fail(`uncaught page errors:\n${errors.join('\n')}`);
