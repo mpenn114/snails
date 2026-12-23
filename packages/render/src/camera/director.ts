@@ -101,6 +101,7 @@ export class Director {
   private turnStart: Point3 | null = null;
   private clock = 0;
   private fired = false;
+  private newTurn = false;
   private sdf: ShotContext['sdf'];
   private lastYaw = 0;
   private lastKind: ShotKind = 'follow';
@@ -220,8 +221,12 @@ export class Director {
     this.lastYaw = pose.yaw;
     const still = this.still;
     // Winners get a hard cut: easing there would drag the lens through the scenery.
+    const opening = this.newTurn && (kind === 'intro' || kind === 'establish');
+    if (opening) this.newTurn = false;
     const cut =
-      kind !== prev && (kind === 'reaction' || kind === 'victory' || (still && kind !== 'follow'));
+      opening ||
+      (kind !== prev &&
+        (kind === 'reaction' || kind === 'victory' || (still && kind !== 'follow')));
     const subjects = this.subjects(kind, s);
     const headroom = kind === 'victory' ? 0.17 : 0;
     const turn = TURN[kind] ?? 0;
@@ -260,8 +265,10 @@ export class Director {
     if (kind === 'intro' || kind === 'follow') return snail(this.activeId);
     if (kind === 'aim') {
       const end = this.aimPath?.[this.aimPath.length - 1];
+      const from = shots.findSnail(s, this.activeId)?.snail.position;
       const dry = end && end.y > (s.terrain?.waterLevel ?? 0) + 0.1;
-      return [...snail(this.activeId), ...(dry ? [shots.headOf(end, 0.6)] : [])];
+      const near = end && from && Math.hypot(end.x - from.x, end.z - from.z) < shots.AIM_NEAR;
+      return [...snail(this.activeId), ...(dry && near ? [shots.headOf(end, 0.6)] : [])];
     }
     if (kind === 'impact' && h?.at)
       return [shots.headOf(h.at, 0.8), ...(h.victims ?? []).flatMap(snail)];
@@ -287,6 +294,7 @@ export class Director {
     if (id === this.activeId) return;
     this.activeId = id;
     this.fired = false;
+    this.newTurn = true;
     this.aimPath = null;
     this.axis = null;
     // The next player is up: last turn's reaction would only be dead time under their banner.
@@ -345,7 +353,7 @@ export class Director {
     const landing = path[path.length - 1] as Point3;
     if (this.lastKind !== 'aim') this.side = shots.pickSide(shooter, landing, ctx);
     this.axis = { from: { ...shooter }, to: { ...landing } };
-    return shots.aimPose(shooter, path, this.side, ctx);
+    return shots.aimPose(shooter, path, this.side);
   }
 
   private chase(s: GameSnapshot, ctx: ShotContext): CameraPose {

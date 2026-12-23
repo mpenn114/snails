@@ -322,7 +322,16 @@ export class CameraRig {
     if (!sdf) return frame.pose;
     liftOutOfRock(frame.pose.target, sdf);
     if (frame.kind !== this.shotKind) this.scenery = this.opts.occluders?.() ?? [];
-    const query = { subjects: frame.subjects, sdf, occluders: this.scenery, lens };
+    if (frame.cut) this.solver.reset();
+    // Aiming stays close: the player judges the shot from behind the snail.
+    const maxScale = frame.kind === 'aim' ? 1.35 : undefined;
+    const query = {
+      subjects: frame.subjects,
+      sdf,
+      occluders: this.scenery,
+      lens,
+      ...(maxScale ? { maxScale } : {}),
+    };
     const turn = frame.turn > 0 ? frame.turn : Math.PI;
     // The solver only offers verified views, so nothing here pulls the lens towards a wall.
     const pose = this.solver.solve(frame.kind, frame.pose, query, turn, dt).pose;

@@ -3,6 +3,7 @@ import type { CameraPose, Point3 } from './camera-pose.js';
 import { yawBehindFacing } from './camera-pose.js';
 import { centreOf, chooseSide, fitPoints, sideYaw, type Lens } from './shot-math.js';
 import type { SdfSampler } from './camera-occlusion.js';
+import { clamp } from './damping.js';
 
 /** What the shot builders need to know about the frame. */
 export interface ShotContext {
@@ -107,31 +108,26 @@ export function pickSide(from: Point3, to: Point3, ctx: ShotContext): number {
   );
 }
 
+/** A landing spot this near can be asked for in the aiming picture as well as the shooter. */
+export const AIM_NEAR = 16;
+
 /**
- * The aiming shot: close behind the shooter and swung to one side, so the snail is large in the
- * foreground and the landing area lies clear ahead of it.
+ * The aiming shot: always close behind the shooter, looking along the shot, so the snail is
+ * large in the lower part of the frame and the ground it is aimed at lies ahead.
  */
-export function aimPose(
-  shooter: Point3,
-  path: readonly Point3[],
-  side: number,
-  ctx: ShotContext,
-): CameraPose {
+export function aimPose(shooter: Point3, path: readonly Point3[], side: number): CameraPose {
   const landing = path[path.length - 1] ?? shooter;
-  const apex = path.reduce((a, p) => (p.y > a.y ? p : a), landing);
-  const points = [headOf(shooter, 1.2), headOf(shooter, -0.3)];
-  // A shot into the sea has nothing to show out there; stay with the shooter.
-  if (landing.y > ctx.water + 0.1) points.push(headOf(landing, 0.3), apex);
-  const across = sideYaw(shooter, landing, side);
-  const behind = Math.atan2(shooter.z - landing.z, shooter.x - landing.x);
-  const swing = Math.atan2(Math.sin(behind - across), Math.cos(behind - across));
-  return fitPoints(points, {
-    yaw: across + swing * 0.65,
-    pitch: 0.34,
-    lens: ctx.lens,
-    minDistance: 6.5,
-    maxDistance: 26,
-  });
+  const dx = landing.x - shooter.x;
+  const dz = landing.z - shooter.z;
+  const far = Math.hypot(dx, dz);
+  const ahead = Math.min(far * 0.35, 4);
+  const k = far > 0.01 ? ahead / far : 0;
+  return {
+    target: { x: shooter.x + dx * k, y: shooter.y + 1.3, z: shooter.z + dz * k },
+    yaw: Math.atan2(-dz, -dx) + side * 0.3,
+    pitch: 0.32,
+    distance: clamp(6.5 + far * 0.12, 7, 11),
+  };
 }
 
 /** Where a shell in flight is likely to come down (gravity only; wind is ignored). */

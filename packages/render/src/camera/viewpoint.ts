@@ -17,6 +17,8 @@ export interface ViewQuery {
   sdf: SdfSampler;
   occluders: readonly Occluder[];
   lens: Lens;
+  /** Furthest the distance may be stretched to find a view (unlimited when omitted). */
+  maxScale?: number;
 }
 
 /** An adjustment to a shot's authored pose. */
@@ -149,8 +151,9 @@ function framed(eye: Point3, pose: CameraPose, p: Point3, lens: Lens): boolean {
   const tanV = Math.tan((lens.fov * Math.PI) / 360);
   return (
     z > 0 &&
-    Math.abs(d.x * r.x + d.z * r.z) < z * tanV * lens.aspect * 0.97 &&
-    Math.abs(d.x * u.x + d.y * u.y + d.z * u.z) < z * tanV * 0.97
+    Math.abs(d.x * r.x + d.z * r.z) < z * tanV * lens.aspect * 0.85 &&
+    d.x * u.x + d.y * u.y + d.z * u.z < z * tanV * 0.72 &&
+    d.x * u.x + d.y * u.y + d.z * u.z > -z * tanV * 0.6
   );
 }
 
@@ -226,7 +229,8 @@ export function pickOffset(
   // A passing view that is already the authored one, or already chosen, needs no search.
   if (report.valid && (current !== null || best === NO_OFFSET)) return best;
   for (const wide of [false, true]) {
-    for (const o of candidates(turn, wide)) {
+    for (const c of candidates(turn, wide)) {
+      const o = { ...c, scale: Math.min(c.scale, q.maxScale ?? c.scale) };
       // A candidate cannot score above this, so most need no rays at all.
       if (26 - penalty(o) <= bestScore) continue;
       const next = judgeView(offsetPose(pose, o), q);
@@ -246,6 +250,11 @@ export class ViewSolver {
   private key = '';
   private offset: ViewOffset | null = null;
   private since = 0;
+
+  /** Forgets the chosen viewpoint (after a cut). */
+  reset(): void {
+    this.key = '';
+  }
 
   /** Returns the pose to use for shot `key` this frame. */
   solve(

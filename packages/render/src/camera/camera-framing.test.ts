@@ -34,7 +34,7 @@ function kinds(a: Snail, b: Snail, ctx: shots.ShotContext) {
     intro: [shots.facePose(a), body(from)],
     follow: [shots.shoulderPose(a, 0.5), body(from)],
     reaction: [shots.facePose(b, 3.6), body(to)],
-    aim: [shots.aimPose(from, [from, mid, to], 1, ctx), [...body(from), shots.headOf(to, 0.6)]],
+    aim: [shots.aimPose(from, [from, mid, to], 1), body(from)],
     chase: [shots.chasePose(mid, to, to, axis, 1, ctx), [mid, shots.headOf(to, 0.5)]],
     impact: [shots.impactPose(to, 3, [to], 0, ctx), [shots.headOf(to, 0.8)]],
     victory: [shots.victoryPose([a], 0, ctx), body(from)],
