@@ -106,14 +106,8 @@ export interface MatchSetup {
   turnConfig: TurnConfig;
 }
 
-/** Bounds (m) of the horizontal spacing asked for between spawn points; crowding shrinks it. */
-const SPAWN_SPACING = { min: 4, max: 14 };
-
-/** Spread snails out over the map, so that nobody starts next to an enemy. */
-function spawnSpacing(grid: SdfGrid, total: number): number {
-  const width = Math.sqrt(grid.nx * grid.nz) * grid.cellSize;
-  return Math.min(SPAWN_SPACING.max, Math.max(SPAWN_SPACING.min, (0.8 * width) / Math.sqrt(total)));
-}
+/** Minimum horizontal spacing (m) between spawn points. */
+const SPAWN_SPACING = 4;
 /** Uses of every weapon in the Weapons demo. */
 const DEMO_STOCK = 99;
 
@@ -199,7 +193,7 @@ function spawnPoints(
         descriptor,
         total,
         rng.terrain,
-        spawnSpacing(grid, total),
+        SPAWN_SPACING,
         options.terrain?.style === 'highlands' ? (p) => hasOpenView(grid, p) : undefined,
       );
   if (points.length < total) throw new Error(`only ${points.length}/${total} spawn points found`);
