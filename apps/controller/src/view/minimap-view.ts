@@ -70,6 +70,17 @@ function drawMarker(ctx: CanvasRenderingContext2D, d: MinimapDot): void {
   }
 }
 
+/** The snapshot with one snail turned as its own player has it. */
+function withFacing(
+  snapshot: GameSnapshot,
+  local: { snailId: string; facing: number } | null,
+): GameSnapshot {
+  if (!local) return snapshot;
+  const turn = (s: GameSnapshot['teams'][number]['snails'][number]): typeof s =>
+    s.id === local.snailId ? { ...s, facing: local.facing } : s;
+  return { ...snapshot, teams: snapshot.teams.map((t) => ({ ...t, snails: t.snails.map(turn) })) };
+}
+
 /** Minimap options. */
 export interface MinimapOptions {
   /** Called with the tapped world position. */
@@ -90,6 +101,8 @@ export class MinimapView {
   private readonly terrain: HTMLCanvasElement;
   private readonly gate: RefreshGate;
   private proj: MinimapProjection;
+  private last: GameSnapshot | null = null;
+  private local: { snailId: string; facing: number } | null = null;
   private grid: HeightGridLike | null = null;
   private readonly onPointer = (e: PointerEvent): void => {
     const r = this.canvas.getBoundingClientRect();
@@ -137,8 +150,19 @@ export class MinimapView {
     this.gate.request();
   }
 
+  /**
+   * Turns one snail's view cone at once as its player aims, ahead of the server; null follows
+   * the snapshot again. Direction only: nothing about where a shot would land.
+   */
+  look(local: { snailId: string; facing: number } | null): void {
+    if (local?.snailId === this.local?.snailId && local?.facing === this.local?.facing) return;
+    this.local = local;
+    if (this.last) this.draw(this.last);
+  }
+
   /** Redraws from a snapshot. */
   draw(snapshot: GameSnapshot): void {
+    this.last = snapshot;
     const ctx = this.ctx;
     if (!ctx || !this.grid) return;
     if (this.gate.due()) this.resample(this.grid);
@@ -149,7 +173,7 @@ export class MinimapView {
       (this.grid.nz - 1) * this.grid.cellSize,
     );
     ctx.drawImage(this.terrain, a.x, a.y, b.x - a.x, b.y - a.y);
-    const dots = minimapDots(snapshot, this.proj);
+    const dots = minimapDots(withFacing(snapshot, this.local), this.proj);
     for (const d of dots) drawLook(ctx, d);
     for (const d of dots) drawMarker(ctx, d);
     this.drawWind(ctx, snapshot.wind);

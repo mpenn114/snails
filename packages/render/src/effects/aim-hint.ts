@@ -24,8 +24,8 @@ export interface AimHintInput {
   power: number;
   /** Local yaw overriding the snapshot's (radians), so turning shows at once. */
   facing?: number;
-  /** Share (0..1] of the arc to draw; below 1 there is no landing marker. */
-  reach?: number;
+  /** Draw only this far along the path (metres), fading out, with no landing marker. */
+  maxLength?: number;
 }
 
 /** Tuning of the hint trajectory. */
@@ -47,6 +47,10 @@ export interface AimHintOptions {
    * the shell and the slope in front of the camera.
    */
   seeThrough?: boolean;
+  /** Metres of the path next to the snail left undrawn (default 0.9). */
+  skip?: number;
+  /** Size of the dots (default 1). */
+  dotScale?: number;
 }
 
 /** A point in metres. */
@@ -141,14 +145,21 @@ function buildParts(seeThrough: boolean): Parts {
 }
 
 /** Writes the dots; a bright swell runs along the arc from the snail towards the target. */
-function writeDots(parts: Parts, layout: DotLayout, buf: Float32Array, time: number): void {
+function writeDots(
+  parts: Parts,
+  layout: DotLayout,
+  buf: Float32Array,
+  time: number,
+  { fade, scale }: { fade: boolean; scale: number },
+): void {
   const { dots } = parts;
   for (let i = 0; i < MAX_DOTS; i++) {
     const live = i < layout.count;
     const k = i * 4;
     const u = live ? (buf[k + 3] ?? 0) : 0;
     const swell = Math.max(0, Math.sin((u * 2.2 - time * 1.4) * Math.PI * 2)) ** 6;
-    const r = live ? dotRadius(u) * (1 + 0.35 * swell) : 0;
+    // A path cut short thins away towards its end.
+    const r = live ? dotRadius(u) * (1 + 0.35 * swell) * (fade ? 1 - 0.85 * u : 1) * scale : 0;
     tmpPos.set(buf[k] ?? 0, buf[k + 1] ?? 0, buf[k + 2] ?? 0);
     tmpScale.set(r, r, r);
     tmpMat.compose(tmpPos, tmpQuat, tmpScale);
@@ -158,6 +169,15 @@ function writeDots(parts: Parts, layout: DotLayout, buf: Float32Array, time: num
   dots.instanceMatrix.needsUpdate = true;
   if (dots.instanceColor) dots.instanceColor.needsUpdate = true;
 }
+
+/** A path cut short thins away towards its end. */
+const dotStyle = (
+  aim: AimHintInput | null,
+  o: AimHintOptions,
+): { fade: boolean; scale: number } => ({
+  fade: aim?.maxLength !== undefined,
+  scale: o.dotScale ?? 1,
+});
 
 /**
  * Creates the aim hint: a marching arc of tapering dots (accent to paper, ink rim) along the
@@ -172,7 +192,7 @@ export function createAimHint(opts: AimHintOptions = {}): AimHint {
   let aim: AimHintInput | null = null;
   let time = 0;
   const show = (layout: DotLayout, colour: number): void => {
-    writeDots(parts, layout, buf, time);
+    writeDots(parts, layout, buf, time, dotStyle(aim, opts));
     placeMarker(parts, layout, colour, time);
   };
   const layer: ExtraLayer = {
@@ -206,7 +226,7 @@ export function createAimHint(opts: AimHintOptions = {}): AimHint {
         MotionSchema.safeParse(aim.motion).data,
       );
       const phase = (time * MARCH_SPEED) % spacing;
-      const layout = arcLayout(pts, aim.reach ?? 1, spacing, phase, buf, opts.isSolid);
+      const layout = arcLayout(pts, aim.maxLength, spacing, phase, buf, opts);
       show(layout, colour);
       parts.group.visible = layout.count > 0;
     },
@@ -233,18 +253,33 @@ function aimed(
   return { position: snail.position, facing: aim.facing ?? snail.facing };
 }
 
-/** Dots along the first `reach` share of the path; a shortened arc has no landing marker. */
+/** The first `max` metres of a path. */
+function firstMetres(pts: readonly DotPoint[], max: number): DotPoint[] {
+  const out: DotPoint[] = pts.slice(0, 1);
+  let length = 0;
+  for (let i = 1; i < pts.length && length < max; i++) {
+    const a = pts[i - 1] as DotPoint;
+    const b = pts[i] as DotPoint;
+    const step = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+    const t = Math.min(1, (max - length) / Math.max(1e-6, step));
+    out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t });
+    length += step;
+  }
+  return out;
+}
+
+/** Dots along the path; one cut short has no landing marker. */
 function arcLayout(
   pts: readonly DotPoint[],
-  reach: number,
+  maxLength: number | undefined,
   spacing: number,
   phase: number,
   buf: Float32Array,
-  isSolid: AimHintOptions['isSolid'],
+  { isSolid, skip = SKIP }: AimHintOptions,
 ): DotLayout {
-  const shown = reach < 1 ? pts.slice(0, Math.max(2, Math.round(pts.length * reach))) : pts;
-  const layout = layoutDots(shown, spacing, phase, SKIP, MAX_DOTS, buf, isSolid);
-  if (reach < 1) layout.impact = null;
+  const shown = maxLength === undefined ? pts : firstMetres(pts, maxLength);
+  const layout = layoutDots(shown, spacing, phase, skip, MAX_DOTS, buf, isSolid);
+  if (maxLength !== undefined) layout.impact = null;
   return layout;
 }
 

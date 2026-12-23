@@ -50,7 +50,10 @@ export const HUD_BASE_CSS = `
 .pips i{width:1.15vw;height:1.15vw;border-radius:50%;background:radial-gradient(circle at 50% 50%,transparent 0 12%,var(--snl-ink) 13% 22%,transparent 23% 38%,var(--snl-ink) 39% 46%,transparent 47%),var(--tc);border:.12vw solid var(--snl-paper)}
 .pips i.dead{background:rgba(0,0,0,.5);border-color:rgba(var(--snl-paper-rgb),.3)}
 .pips .extra{margin-left:auto;white-space:nowrap;opacity:.9}
-.pips .extra.busy{animation:hud-glow 1.4s ease-in-out infinite}
-.pips .extra.idle{position:absolute;right:-.4vw;top:-1.6vw;z-index:2;font-size:1.7vw;font-weight:900;opacity:1;padding:.25vw 1vw;border-radius:2vw;background:#ffd666;color:#2a1c10;border:.18vw solid #2a1c10;box-shadow:0 0 1.2vw rgba(255,214,102,.75)}
+.card .research{display:flex;align-items:center;gap:.35vw;margin-top:.35vw;padding:.15vw .45vw;border-radius:.6vw;background:rgba(0,0,0,.34);font-size:.95vw;font-weight:800;white-space:nowrap}
+.card .research:empty{display:none}
+.card .research .snl-icon{flex:none;width:1.35vw;height:1.35vw}
+.card .research .tech{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.card .research b{flex:none;color:#ffd666;font-variant-numeric:tabular-nums}
 @keyframes hud-glow{50%{opacity:.35}}
 `;

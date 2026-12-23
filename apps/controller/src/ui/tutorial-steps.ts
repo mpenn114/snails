@@ -18,12 +18,12 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   {
     id: 'aim',
     title: 'Aim',
-    body: 'Drag on the right side to set your aim direction. The dotted arc shows the shot.',
+    body: "Tap Aim and drag anywhere to look through your snail's eyes. Put the crosshair where you want to throw.",
   },
   {
     id: 'power',
     title: 'Power',
-    body: 'Press and hold Fire: the power gauge fills up. Let go to shoot. A quick tap does nothing.',
+    body: 'Set the power on the slider, then tap Fire. No line shows the way until you research Eye Stalk Optics.',
   },
   {
     id: 'weapon',

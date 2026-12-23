@@ -37,6 +37,8 @@ export interface RendererLike {
   properties?: { get(object: unknown): unknown };
   getContext?(): { isContextLost(): boolean };
   setRenderTarget?(target: THREE.WebGLRenderTarget | null): void;
+  /** WebGLRenderer lists its linked programs here. */
+  readonly info?: { programs: unknown[] | null };
 }
 
 /** Frame scheduler (requestAnimationFrame-like). Returns a cancel handle. */

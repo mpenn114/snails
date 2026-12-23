@@ -53,6 +53,8 @@ export interface ConnectionHandler {
   onIntent(ctx: ClientContext, intent: IntentMessage): void;
   onPing(ctx: ClientContext, ping: PingMessage): void;
   onSocial?(ctx: ClientContext, msg: SocialMessage): void;
+  /** The client's screen finished loading the match. */
+  onLoaded?(ctx: ClientContext): void;
 }
 
 /** Options for {@link Connection}. */
@@ -206,6 +208,8 @@ export class Connection {
       if (this.allowIntent()) handler.onIntent(ctx, msg as IntentMessage);
     } else if (msg.type === 'emote' || msg.type === 'predict') {
       if (this.allowIntent()) handler.onSocial?.(ctx, msg);
+    } else if (msg.type === 'loaded') {
+      if (this.allowIntent()) handler.onLoaded?.(ctx);
     } else {
       this.strike();
     }

@@ -12,7 +12,7 @@ import {
   showLoadingScreen,
 } from '@snails/render';
 import type { QualityTier } from '@snails/render';
-import type { GameSnapshot } from '@snails/core';
+import type { GameSnapshot, Vec3 } from '@snails/core';
 import { aimWithCamera, mountManualCamera } from './match/camera-controls';
 import { mountReplayTag } from './hud/replay-tag';
 import { createDisplayAudio } from './audio/display-audio';
@@ -122,8 +122,14 @@ const adapter = new MatchAdapter({
     }
   },
 });
+// Read by e2e/human: per path, the first sample inside terrain (-1 for a clear one).
+(window as unknown as { __snailsArcs: unknown }).__snailsArcs = (paths: Vec3[][]) =>
+  paths.map((path) =>
+    path.findIndex((p, i) => i > 2 && renderer.terrainReplica?.grid.isSolid(p) === true),
+  );
 // Read by e2e/human to tell whether the active snail is on screen.
-(window as unknown as { __snailsCamera: unknown }).__snailsCamera = () => renderer.cameraRig?.camera;
+(window as unknown as { __snailsCamera: unknown }).__snailsCamera = () =>
+  renderer.cameraRig?.camera;
 (window as unknown as { __snailsTerrain: unknown }).__snailsTerrain = createTerrainProbe(
   () => renderer.terrainReplica,
 );
@@ -134,7 +140,12 @@ client.onMessage = (m) => {
   if (m.type === 'snapshot') debug.onSnapshot(m.tick);
   adapter.handle(m);
   if (m.type === 'matchStarted' && renderer.prewarmed) {
-    showLoadingScreen(document.body, renderer.prewarmed);
+    const task = renderer.prewarmed;
+    showLoadingScreen(document.body, task);
+    // Unless a rematch replaced this match while it was loading.
+    void task.then(() => {
+      if (renderer.prewarmed === task) client.send({ type: 'loaded' });
+    });
   }
   // After `handle`, which builds the new match's snail layer.
   if (m.type === 'matchStarted') renderer.snailLayer?.setHatOf(teamHatLookup(m.teams));
@@ -193,6 +204,8 @@ setInterval(() => displayAudio.tick(performance.now()), 100);
 const prevOnMessage = client.onMessage;
 client.onMessage = (m) => {
   prevOnMessage(m);
-  displayAudio.handle(m);
+  if (m.type !== 'turnStart') return displayAudio.handle(m);
+  // The turn fanfare waits for the loading screen, should the server have given up on us.
+  void (renderer.prewarmed ?? Promise.resolve()).then(() => displayAudio.handle(m));
 };
 mountSocial(client, renderer, root, broadcast);

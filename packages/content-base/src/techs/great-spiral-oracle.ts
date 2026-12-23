@@ -11,7 +11,8 @@ export const greatSpiralOracle: TechnologyDefinition = {
   prerequisites: [],
   anyOf: ['snail-mail'],
   capstone: true,
-  description: 'See all hidden information; steal one queued tech per round (ability data only).',
+  description:
+    'Aiming shows the whole shot, where it lands and what it hurts. See all hidden information; steal one queued tech per round (ability data only).',
   effects: [
     {
       type: 'setFlag',
@@ -28,6 +29,10 @@ export const greatSpiralOracle: TechnologyDefinition = {
     {
       type: 'setFlag',
       flag: 'fullAimPreview',
+    },
+    {
+      type: 'setFlag',
+      flag: 'oraclePreview',
     },
     {
       type: 'setFlag',
