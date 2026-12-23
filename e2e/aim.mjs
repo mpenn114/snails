@@ -30,30 +30,39 @@ function world(frames) {
   return { snails, activeId: snap.turn[1] };
 }
 
-async function drag(page, dx, dy) {
-  const { width, height } = page.viewportSize();
-  const from = { x: width * 0.45, y: height * 0.45 };
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down();
-  for (let i = 1; i <= 6; i++) {
-    await page.mouse.move(from.x + (dx * i) / 6, from.y + (dy * i) / 6);
-    await page.waitForTimeout(16);
-  }
-  await page.mouse.up();
-}
+/**
+ * A gesture sent inside the page: with software GL each separate mouse call waits for a frame,
+ * which would spend the whole turn. The game's handlers see ordinary pointer events.
+ */
+const gesture = (page, selector, from, to) =>
+  page.evaluate(
+    async ([sel, a, b]) => {
+      const el = document.querySelector(sel);
+      el.setPointerCapture = () => {};
+      const r = el.getBoundingClientRect();
+      const at = ([x, y]) => [r.x + r.width * x, r.y + r.height * y];
+      const send = (type, [x, y]) =>
+        el.dispatchEvent(
+          new PointerEvent(type, { pointerId: 7, bubbles: true, clientX: x, clientY: y }),
+        );
+      const [x0, y0] = at(a);
+      const [dx, dy] = b;
+      send('pointerdown', [x0, y0]);
+      for (let i = 1; i <= 6; i++) {
+        await new Promise((res) => setTimeout(res, 40));
+        send('pointermove', [x0 + (dx * i) / 6, y0 + (dy * i) / 6]);
+      }
+      send('pointerup', [x0 + dx, y0 + dy]);
+    },
+    [selector, from, to],
+  );
+
+const drag = (page, dx, dy) => gesture(page, '.ctl-aim', [0.45, 0.45], [dx, dy]);
 
 async function setPower(page, power) {
-  const box = await page.locator('.ctl-power-track').boundingBox();
-  if (!box) {
-    await shot(page, 'debug');
-    fail(
-      `no slider: ${await page.evaluate(() => document.querySelector('.ctl').className + ' ' + innerWidth + 'x' + innerHeight)}`,
-    );
-  }
-  const x = box.x + box.width / 2;
-  await page.mouse.move(x, box.y + box.height * (1 - power));
-  await page.mouse.down();
-  await page.mouse.up();
+  if (!(await page.locator('.ctl.aiming').count())) return false;
+  await gesture(page, '.ctl-power-track', [0.5, 1 - power], [0, 0]);
+  return true;
 }
 
 /** Where the landing cam says the shot comes down, and who it names. */
@@ -76,7 +85,7 @@ async function lineUp(page, me, target) {
   let power = 0.5;
   let [lo, hi] = [0, 1];
   let lifted = 0;
-  await setPower(page, power);
+  if (!(await setPower(page, power))) return { ok: false, lost: true };
   await drag(page, 0, -(0.35 / perPx));
   let best = null;
   for (let i = 0; i < 30; i++) {
@@ -99,7 +108,7 @@ async function lineUp(page, me, target) {
       [lo, hi] = [0, 1];
     }
     power = Math.round(((lo + hi) / 2) * 100) / 100;
-    await setPower(page, power);
+    if (!(await setPower(page, power))) return { ok: false, lost: true, best };
   }
   return { ok: false, steps: 30, best };
 }
@@ -129,8 +138,11 @@ async function setting(page, key, value) {
   if ((await el.evaluate((e) => e.tagName)) === 'SELECT') {
     await el.selectOption(value, { force: true });
   } else {
-    await el.fill(value, { force: true });
-    await el.dispatchEvent('change');
+    // The inputs sit in a closed <details>, where typing goes nowhere: set the value directly.
+    await el.evaluate((e, v) => {
+      e.value = v;
+      e.dispatchEvent(new Event('change', { bubbles: true }));
+    }, value);
   }
   await page.waitForTimeout(150);
 }
@@ -140,7 +152,9 @@ const onTurn = (phones) =>
   until(
     'my turn',
     async () => {
-      for (const p of phones) if (await p.page.locator('.ctl.mine:not(.retreat)').count()) return p;
+      for (const p of phones)
+        if (await p.page.locator('.ctl.mine:not(.retreat) .ctl-aimbtn:not([disabled])').count())
+          return p;
       return null;
     },
     180000,
@@ -194,8 +208,14 @@ async function attempt(phones, want, map, tried) {
     const range = flat(me, target);
     await ensureAim(p.page);
     for (let k = 0; k <= enemies.indexOf(target); k++) await p.page.click('.ctl-next');
+    const began = Date.now();
     const found = await lineUp(p.page, me, target);
+    step(`lined up in ${((Date.now() - began) / 1000).toFixed(0)}s: ${found.ok}`);
     if (turn === 0 || found.ok) await shot(p.page, `${map}-${want}m-aim`);
+    if (found.lost) {
+      step(`${map} ${want}m: the turn ran out while lining up, trying again`);
+      continue;
+    }
     if (!found.ok) {
       step(
         `${map} ${want}m: no line on ${target.name} at ${range.toFixed(1)}m ${JSON.stringify(found.best)}`,
@@ -225,6 +245,16 @@ async function attempt(phones, want, map, tried) {
   }
   step(`${map} ${want}m: nobody at that range`);
   return null;
+}
+
+async function aimShots(page, map) {
+  await page.click('.ctl-aimbtn');
+  await page.waitForTimeout(1500);
+  await shot(page, `${map}-aim-landscape`);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(1500);
+  await shot(page, `${map}-aim-portrait`);
+  await page.setViewportSize(LAND);
 }
 
 async function playMap(browser, base, map, errors) {
@@ -257,25 +287,10 @@ async function playMap(browser, base, map, errors) {
     await setting(host, key, value);
   }
   await until('start', () => host.locator('.lobby .start:not([disabled])').count());
-  step(await host.evaluate(() => JSON.stringify({
-    turn: document.querySelector('.settings .turn').value,
-    snails: document.querySelector('.settings .snails').value,
-    status: document.querySelector('.lobby .status').textContent,
-  })));
-  const lobby = phones[0].frames.findLast((m) => m.type === 'lobbyState');
-  step(JSON.stringify(lobby.settings));
   await host.click('.lobby .start');
   await tvContext.close();
   const first = await onTurn(phones);
-  const st = first.frames.findLast((m) => m.type === 'matchStarted').settings;
-  step(`settings turn=${st.turnTimeSeconds} snails=${st.snailsPerTeam} hp=${st.startingHealth}`);
-  await first.page.click('.ctl-aimbtn');
-  await first.page.waitForTimeout(1500);
-  await shot(first.page, `${map}-aim-landscape`);
-  await first.page.setViewportSize({ width: 390, height: 844 });
-  await first.page.waitForTimeout(1500);
-  await shot(first.page, `${map}-aim-portrait`);
-  await first.page.setViewportSize(LAND);
+  await aimShots(first.page, map);
   await checkSwitch(first.page);
   await first.page.click('.ctl-aimbtn');
   const results = [];
