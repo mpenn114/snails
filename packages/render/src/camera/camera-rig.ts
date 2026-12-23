@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looseProps } from './loose-props';
 import type { GameSnapshot } from '@snails/core';
 import type { FrameUpdater, RenderState } from '../render-loop.js';
 import { CameraShake, type ShakeOffset } from '../effects/camera-shake.js';
@@ -113,12 +114,6 @@ const AXES: readonly Axis[] = ['tx', 'ty', 'tz', 'yaw', 'pitch', 'dist'];
 /** A framed centre can fall inside a hill; lifts it out or the camera collapses onto it. */
 function liftOutOfRock(target: Point3, sdf: SdfSampler): void {
   for (let i = 0; i < 24 && sdf(target.x, target.y, target.z) < 0.7; i++) target.y += 0.5;
-}
-
-/** Barrels and crates from the snapshot: scenery that is not instanced. */
-function looseProps(s: GameSnapshot | null): { x: number; y: number; z: number; r: number }[] {
-  const list = [...(s?.objects ?? []), ...(s?.crates ?? [])];
-  return list.map((o) => ({ ...o.position, r: 0.6 }));
 }
 
 /** Follow, free and cinematic camera with damped smoothing; free input via `applyInput`. */

@@ -54,10 +54,11 @@ describe('frame-time overlay', () => {
       height: 778,
       fps: 58.6,
       worstMs: 41.2,
+      jsMs: 6.25,
       calls: 210,
       triangles: 512_000,
     }).join('\n');
-    for (const bit of ['FPS 59', 'worst 41 ms', 'scale 72%', 'draws 210', 'Intel UHD'])
+    for (const bit of ['FPS 59', 'worst 41 ms', 'JS 6.3 ms', 'scale 72%', 'draws 210', 'Intel UHD'])
       expect(text).toContain(bit);
   });
 });
