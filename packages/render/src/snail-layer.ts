@@ -300,7 +300,8 @@ export class SnailLayer {
   private refuse(id: string): void {
     const mesh = this.meshes.get(id);
     if (!mesh) return;
-    this.debris.spawnPuff(mesh.group.position);
+    const at = mesh.group.position.clone();
+    for (const lift of [0.5, 0.9]) this.debris.spawnPuff(at.clone().setY(at.y + lift));
     mesh.animator.landed(0.45);
   }
 

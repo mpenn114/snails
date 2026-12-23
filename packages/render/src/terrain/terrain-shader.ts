@@ -261,12 +261,14 @@ export const TERRAIN_FRAGMENT_COLOR = /* glsl */ `
   // it reads at a glance apart from the warm banks a snail can crawl up.
   float sheer = 1.0 - smoothstep(0.12, 0.2, up);
   float streak = terrainNoise(vec3(wp.x * 3.5, wp.y * 0.35, wp.z * 3.5));
-  col = mix(col, col * mix(vec3(0.48, 0.52, 0.7), vec3(0.82, 0.86, 1.02), streak), sheer * (1.0 - cave));
+  float grey = dot(col, vec3(0.3, 0.55, 0.15));
+  vec3 slate = grey * mix(vec3(0.3, 0.36, 0.55), vec3(0.72, 0.8, 1.0), smoothstep(0.35, 0.65, streak));
+  col = mix(col, slate, sheer * (1.0 - cave) * 0.85);
   // Round the snail being driven, hatch those faces amber.
   float near = uTerrainHint.w * (1.0 - smoothstep(2.0, 3.2, distance(wp.xz, uTerrainHint.xz)))
     * step(abs(wp.y - uTerrainHint.y - 0.6), 1.6);
-  float hatch = step(0.55, fract((wp.x + wp.z + wp.y * 1.6) * 1.8));
-  col = mix(col, vec3(1.0, 0.55, 0.08), near * sheer * hatch * 0.75);
+  float hatch = step(0.5, fract((wp.x + wp.z + wp.y * 1.6) * 1.8));
+  col = mix(col, vec3(1.0, 0.55, 0.08), near * sheer * hatch * 0.9);
 
   // Large soft value drift.
   col *= 0.95 + 0.1 * terrainNoise(wp * 0.11 + 3.0);
