@@ -21,12 +21,12 @@ describe('team glyphs', () => {
     const css = hexToCss(TEAM_COLORS[2]!);
     expect(teamIndexForColour(css.toUpperCase())).toBe(2);
     expect(teamGlyphForColour(css)).toBe(teamGlyph(2));
-    expect(teamColourName(css)).toBe('sunflower');
+    expect(teamColourName(css)).toBe('pearl');
   });
   it('is empty for unknown colours', () => {
     expect(teamGlyphForColour('#123456')).toBe('');
     expect(teamGlyphForColour(null)).toBe('');
     expect(teamMarkerHtml(undefined)).toBe('');
-    expect(teamMarkerHtml(hexToCss(TEAM_COLORS[0]!))).toContain('aria-label="cherry"');
+    expect(teamMarkerHtml(hexToCss(TEAM_COLORS[0]!))).toContain('aria-label="cobalt"');
   });
 });

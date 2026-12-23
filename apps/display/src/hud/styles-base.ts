@@ -35,7 +35,7 @@ export const HUD_BASE_CSS = `
 .card{--tc:#888;position:relative;flex:1 1 0;max-width:23vw;min-width:0;padding:.7vw .9vw .75vw;display:flex;gap:.8vw;align-items:center;transition:transform .35s cubic-bezier(.3,1.5,.5,1),opacity .3s,filter .3s;opacity:.88}
 .card.active{transform:translateY(-1.1vw) scale(1.05);opacity:1;border-color:var(--tc);box-shadow:0 0 0 .2vw var(--tc),0 0 2.4vw var(--tc),0 .6vw 1.6vw rgba(0,0,0,.4)}
 .card.out{opacity:.5;filter:grayscale(.85)}
-.card .badge{flex:none;width:3.3vw;height:3.3vw;border-radius:.9vw;display:grid;place-items:center;font-size:1.8vw;background:var(--tc);color:var(--snl-ink);box-shadow:inset 0 -.35vw 0 rgba(0,0,0,.22);border:.18vw solid var(--snl-paper);transform:rotate(-5deg)}
+.card .badge{flex:none;width:3.3vw;height:3.3vw;border-radius:.9vw;display:grid;place-items:center;font-size:1.8vw;background:var(--tc);color:var(--tg,var(--snl-ink));box-shadow:inset 0 -.35vw 0 rgba(0,0,0,.22);border:.18vw solid var(--snl-paper);transform:rotate(-5deg)}
 .card .body{flex:1;min-width:0}
 .card .row{display:flex;justify-content:space-between;align-items:baseline;gap:.5vw}
 .card .name{font-size:1.45vw;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
