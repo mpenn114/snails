@@ -26,6 +26,7 @@ The Christmas edition: nearly everything has been rebuilt after two rounds of pl
 - Snails climb everything except sheer walls. Ground that is too steep is striped near your snail,
   and a puff shows when it cannot climb.
 - Far smoother movement: no more getting stuck, trembling, or spinning after your turn.
+- Bigger maps, and snails start in open spots with a clear view.
 - Highlands rebuilt with terraces, ramps and open starting spots.
 
 ### Weapons and matches
