@@ -73,27 +73,31 @@ export function createPrewarm(view: GameView, isBuilt: () => boolean): Prewarm {
   let waited = 0;
   let started = false;
   let samples: ReturnType<typeof sampleLayers> | null = null;
-  let disposed = false;
+  let finished = false;
+  const cancel = new AbortController();
   let done: () => void = () => undefined;
   const ready = new Promise<void>((resolve) => (done = resolve));
   view.holdRendering?.(true);
   const finish = (): void => {
+    // Once only: a late compile must not release the hold a newer match took on this view.
+    if (finished) return;
+    finished = true;
     view.holdRendering?.(false);
     done();
   };
   return {
     ready,
     updater: (dt, state) => {
-      if (started || disposed) return;
+      if (started || finished) return;
       waited += dt;
       if (waited < MAX_WAIT && !(state && isBuilt())) return;
       started = true;
       if (!view.compile) return finish();
       samples = sampleLayers();
-      void view.compile(samples.group).then(finish, finish);
+      void view.compile(samples.group, cancel.signal).then(finish, finish);
     },
     dispose: () => {
-      disposed = true;
+      cancel.abort();
       samples?.dispose();
       finish();
     },

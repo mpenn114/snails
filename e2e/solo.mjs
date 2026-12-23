@@ -6,6 +6,11 @@ import { join, resolve } from 'node:path';
 import { chromium, fail, startServer, step, until, watch } from './lib.mjs';
 
 const shots = process.env.E2E_SHOTS ? resolve(process.env.E2E_SHOTS) : null;
+// Small unless screenshots are wanted: software GL cost grows with the pixel count.
+const viewport = shots ? { width: 1280, height: 720 } : { width: 640, height: 360 };
+/** Moves the mouse to a point given as fractions of the window. */
+const mouseTo = (page, fx, fy, options) =>
+  page.mouse.move(viewport.width * fx, viewport.height * fy, options);
 if (shots) mkdirSync(shots, { recursive: true });
 const TURNS = 3;
 const errors = [];
@@ -24,7 +29,7 @@ const myTurn = (page) =>
 /** Charges a short lob with the keyboard, or clicks the 3D view (fires at the set power). */
 async function shoot(page, withMouse) {
   if (withMouse) {
-    await page.mouse.move(640, 250);
+    await mouseTo(page, 0.5, 0.35);
     await page.mouse.down();
     await page.waitForTimeout(700);
     await page.mouse.up();
@@ -39,7 +44,7 @@ try {
   browser = await chromium.launch({
     args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const ctx = await browser.newContext({ viewport });
   const page = await ctx.newPage();
   const frames = watch(page, 'display', errors);
   await page.goto(`${base}/display/?tier=low`);
@@ -63,9 +68,9 @@ try {
     await page.keyboard.down('KeyD');
     await page.waitForTimeout(200);
     await page.keyboard.up('KeyD');
-    await page.mouse.move(640, 300);
+    await mouseTo(page, 0.5, 0.42);
     await page.mouse.down();
-    await page.mouse.move(650, 270, { steps: 5 });
+    await mouseTo(page, 0.51, 0.38, { steps: 5 });
     await page.mouse.up();
     await page.keyboard.press('Digit1');
     if (turn === 0) await shot(page, 'solo-turn');

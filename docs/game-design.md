@@ -29,9 +29,10 @@ Rules:
 
 ## Snail movement
 
-Snails are slow and committed.
+Snails are slow and committed, but never fiddly: they stick to what they crawl on.
 
-- **Crawl:** 1.2 m/s on flat ground (a snail is about 0.5 m long; a map is roughly 60 to 100 m wide).
+- **Crawl:** 1.5 m/s on flat ground (a snail is about 0.5 m long; a map is roughly 60 to 100 m wide),
+  with a short ramp up and down. The stick is analogue (`magnitude` 0..1 on `move`).
   Crawl leaves a visible **slime trail** that fades over about 20 s.
 - **Turning (two axes):** the move intent has a crawl axis (forward/back along the facing) and a turn
   axis (-1..1, `turnRate` 2.5 rad/s at full input, grounded only, also standing still). Turning is
@@ -43,10 +44,18 @@ Snails are slow and committed.
   movement (half each, pairs in team/snail order, ties broken by id).
 - **Slime trail:** Cosmetic and mechanical. Allies move 25% faster along fresh trail; enemies are
   unaffected. Trails are one of the tools for pathing and for the AI to read recent movement.
-- **Climbing:** Snails can climb slopes up to 70 degrees (other critters give up at 45). Above 70
-  degrees is a wall. Climbing speed scales down with slope. Overhangs are not climbable.
-- **Jump:** A "flop-hop": fixed forward arc of 2.5 m, 1 m high. Costs 1 jump charge; 2 jumps per
-  turn base.
+- **Climbing:** Snails cling to slopes up to 75 degrees (slower the steeper), crawl over ledges up
+  to about 0.6 m and slide along anything they cannot pass. Steeper faces are slid down. A snail
+  hemmed in (crater, shaft, crevice) that keeps pushing crawls up the wall and out. Sticky Climb
+  lets a snail crawl up sheer walls anywhere.
+- **Edges:** near a drop of more than 3 m, or water, a crawling snail slows; at the lip it holds for
+  0.4 s of continued pushing before going over. Jumps are not guarded.
+- **Jump:** A "flop-hop": about 3.5 m far and 2.2 m high on the flat, with slight mid-air steering.
+  A jump started against a wall rises first and carries over; clipping a ledge lip pulls the snail
+  up. A press just after leaving a ledge, or up to 0.15 s before touchdown, still counts.
+- **Knockback:** a knocked snail slides off steep ground and skids briefly to a stop.
+- **Input:** only the active snail takes move input, and it is dropped when the turn stops waiting
+  for it (shot in flight, settling).
 - **Backflip:** Higher, shorter arc (1.2 m forward-reversed, 2.5 m high), 1 charge, longer recovery
   (0.8 s without crawling or hopping). Sent as `move` with `backflip` (intent `backflip`).
 - **Move budget:** 8 s of crawling per turn (separate from the 45 s timer, so crawling is the real

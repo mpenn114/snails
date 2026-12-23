@@ -430,12 +430,20 @@ export class GameSession {
 
   private handleEvents(events: SimEvent[]): void {
     for (const e of events) {
-      if (e.type === 'turnStarted') this.notifyTurnStart();
-      else if (e.type === 'matchEnded' && !this.ended && !this.opts.trial) {
+      if (e.type === 'turnStarted') {
+        this.releaseSticks();
+        this.notifyTurnStart();
+      } else if (e.type === 'matchEnded' && !this.ended && !this.opts.trial) {
         this.ended = true;
         this.opts.onMatchEnd?.(e.winnerTeamId ?? null);
       }
     }
+  }
+
+  /** Forgets held stick input, so a later hop cannot replay last turn's direction. */
+  private releaseSticks(): void {
+    for (const c of this.control.values())
+      Object.assign(c, { direction: 0, turn: 0, magnitude: 1 });
   }
 
   private emitTimer(): void {

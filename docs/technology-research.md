@@ -75,7 +75,7 @@ Each of these changes the shell visibly (materials; see [snail-visuals.md](snail
 | Tech | Tier | Cost | Effect | Prereq |
 |---|---|---|---|---|
 | Lubricated Foot | 1 | 20 | Move budget +3 s; crawl speed +15%. | none |
-| Sticky Climb | 1 | 25 | Climb slopes up to 80 degrees. | none |
+| Sticky Climb | 1 | 25 | Crawl up sheer walls. | none |
 | Hop Training | 2 | 35 | +1 jump charge; jumps 30% longer. | Lubricated Foot |
 | Slime Rope | 2 | 35 | Unlocks the Slime Rope tool. | Sticky Climb |
 | Burrow | 3 | 55 | Once per match, retreat underground and resurface up to 10 m away next turn. | Hop Training |
@@ -191,7 +191,7 @@ stored: `teamStat` (adds, then muls), `weaponModifier`, `teamHasFlag`, `teamHasA
 `grantStock` counts the team's own turns in `research.stockTimers`. `hook` effects look up
 `registerTechHook(hookId, fn)`; the hook sees every sim event for teams that completed the tech.
 Stat bases: damage stats are multipliers (base 1), `crawlSpeed` m/s, `maxClimbDegrees` degrees
-(base 50), `jumpDistance` a multiplier on jump speed, `moveBudgetSeconds` the retreat window,
+(base 75; above 90 means sheer walls), `jumpDistance` a multiplier on jump speed, `moveBudgetSeconds` the retreat window,
 `calciumPerTurn` Calcium, `stockBonus` extra uses on every finite grant. 
 `retreatDamageTaken` (multiplier, applies to the active team's snails during the `retreat` phase),
 `projectileReflect` (fraction of a projectile hit returned to the firer, not for melee) and
