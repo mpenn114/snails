@@ -84,6 +84,7 @@ const HANDLERS: Handlers = {
         ? [{ id: 'barrelBurst' }]
         : [],
   snailJumped: (e) => [{ id: e.flip ? 'backflip' : e.air ? 'airJump' : 'jump' }],
+  climbBlocked: () => [],
   snailShelled: () => [{ id: 'retreat' }],
   snailRespawned: () => [{ id: 'hatch' }],
   // Tiny hops stay silent so slope bumps do not thud.
