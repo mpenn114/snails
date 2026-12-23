@@ -1,5 +1,6 @@
 import { forkMatch, livingSnails, type MatchSetup, type Rng } from '@snails/core';
 import { planRetreat } from '../movement/index.js';
+import { nearDrop } from './shove.js';
 import type { ThinkMeter } from './budget.js';
 import type { PersonalityProfile } from './personalities.js';
 import type { PlannedCommand } from './types.js';
@@ -32,6 +33,7 @@ export function planPostShotRetreat(
   rng: Rng,
   meter?: ThinkMeter,
   crawlTicks = RETREAT_TICKS,
+  wary = false,
 ): PlannedCommand[] | undefined {
   if (rng.next() >= profile.retreatChance) return undefined;
   if (meter?.expired()) return undefined;
@@ -49,6 +51,6 @@ export function planPostShotRetreat(
   const { state } = fork.sim;
   if (state.turn.phase !== 'retreat' || state.turn.activeTeamId !== teamId) return undefined;
   if (!livingSnails(state).some((s) => s.id === state.turn.activeSnailId)) return undefined;
-  const plan = planRetreat(fork, teamId, crawlTicks);
+  const plan = planRetreat(fork, teamId, crawlTicks, wary ? (at) => nearDrop(fork, at) : undefined);
   return plan.commands.length > 0 ? plan.commands : undefined;
 }
