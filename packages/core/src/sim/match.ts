@@ -36,6 +36,7 @@ import type { TerrainDescriptor, Vec3 } from '../state/types.js';
 import type { SdfGrid } from '../terrain/sdf-grid.js';
 import { spawnOn } from '../trials/spawn.js';
 import { generateMatchTerrain } from '../terrain/demo-map.js';
+import { hasOpenView } from '../terrain/spawn-view.js';
 import { DEFAULT_TERRAIN_CONFIG, findSpawnPoints } from '../terrain/generator.js';
 import type { TerrainGenConfig } from '../terrain/generator.js';
 import {
@@ -187,7 +188,14 @@ function spawnPoints(
 ): Vec3[] {
   const points = options.spawns
     ? options.spawns.map((s) => spawnOn(grid, s))
-    : findSpawnPoints(grid, descriptor, total, rng.terrain, SPAWN_SPACING);
+    : findSpawnPoints(
+        grid,
+        descriptor,
+        total,
+        rng.terrain,
+        SPAWN_SPACING,
+        options.terrain?.style === 'highlands' ? (p) => hasOpenView(grid, p) : undefined,
+      );
   if (points.length < total) throw new Error(`only ${points.length}/${total} spawn points found`);
   return points;
 }

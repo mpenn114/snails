@@ -214,7 +214,8 @@ function placeSpawns(
  * (horizontally). Spawns only land in the biggest connected standable region, so no team starts
  * walled off from the rest. If the normal random pass cannot place everyone, a fallback pass
  * tightens the spacing down to {@link MIN_FALLBACK_SPACING}, and only if that still falls short
- * are other regions allowed. May still return fewer.
+ * are other regions allowed. May still return fewer. With `prefer`, spots passing it are used
+ * first (highlands: an open view), as long as they are enough for everyone.
  */
 export function findSpawnPoints(
   grid: SdfGrid,
@@ -222,9 +223,17 @@ export function findSpawnPoints(
   count: number,
   rng: Rng,
   minSpacing: number,
+  prefer?: (p: Vec3) => boolean,
 ): Vec3[] {
   const map = analyzeReachability(grid, descriptor.waterLevel);
-  const main = placeSpawns(grid, descriptor, count, rng, minSpacing, mainRegionFilter(map));
+  const inMain = mainRegionFilter(map);
+  if (prefer) {
+    const cs = grid.cellSize;
+    const both: SpawnFilter = (x, z, y) => inMain(x, z, y) && prefer({ x: x * cs, y, z: z * cs });
+    const liked = placeSpawns(grid, descriptor, count, rng, minSpacing, both);
+    if (liked.length >= count) return liked;
+  }
+  const main = placeSpawns(grid, descriptor, count, rng, minSpacing, inMain);
   if (main.length >= count) return main;
   return placeSpawns(grid, descriptor, count, rng, minSpacing, () => true);
 }
