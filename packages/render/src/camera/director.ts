@@ -22,6 +22,8 @@ export type ShotKind =
 /** The caller's view of the frame; the director adds the sea level from the snapshot. */
 export type ViewContext = Omit<ShotContext, 'water'>;
 
+const gap = (a: Point3, b: Point3): number => Math.hypot(a.x - b.x, a.z - b.z);
+
 /** What the director wants the camera to do this frame. */
 export interface DirectorFrame {
   kind: ShotKind;
@@ -76,7 +78,7 @@ const SMOOTH: Record<ShotKind, number> = {
   establish: 0.8,
   intro: 0.55,
   aim: 0.6,
-  chase: 0.28,
+  chase: 0.14,
   impact: 0.35,
   reaction: 0.5,
   drown: 0.45,
@@ -226,7 +228,11 @@ export class Director {
     const cut =
       opening ||
       (kind !== prev &&
-        (kind === 'reaction' || kind === 'victory' || (still && kind !== 'follow')));
+        (kind === 'reaction' ||
+          kind === 'victory' ||
+          kind === 'impact' ||
+          kind === 'drown' ||
+          (still && kind !== 'follow')));
     const subjects = this.subjects(kind, s);
     const headroom = kind === 'victory' ? 0.17 : 0;
     const turn = TURN[kind] ?? 0;
@@ -253,6 +259,13 @@ export class Director {
     return pose;
   }
 
+  /** A spot on the ground raised clear of the soil, so that it can be seen at all. */
+  private surface(p: Point3, lift: number): Point3 {
+    let y = p.y;
+    for (let i = 0; this.sdf && i < 16 && this.sdf(p.x, y, p.z) < 0.2; i++) y += 0.25;
+    return { x: p.x, y: y + lift, z: p.z };
+  }
+
   /** The things a shot is about. */
   private subjects(kind: ShotKind, s: GameSnapshot): Point3[] {
     const snail = (id: string | null | undefined): Point3[] => {
@@ -268,12 +281,20 @@ export class Director {
       const from = shots.findSnail(s, this.activeId)?.snail.position;
       const dry = end && end.y > (s.terrain?.waterLevel ?? 0) + 0.1;
       const near = end && from && Math.hypot(end.x - from.x, end.z - from.z) < shots.AIM_NEAR;
-      return [...snail(this.activeId), ...(dry && near ? [shots.headOf(end, 0.6)] : [])];
+      return [...snail(this.activeId), ...(dry && near ? [this.surface(end, 0.6)] : [])];
     }
-    if (kind === 'impact' && h?.at)
-      return [shots.headOf(h.at, 0.8), ...(h.victims ?? []).flatMap(snail)];
+    if (kind === 'impact' && h?.at) {
+      const at = h.at;
+      // Only victims still beside the blast; one thrown across the map has its own shot.
+      const near = (h.victims ?? []).flatMap(snail).filter((p) => gap(p, at) < 8);
+      return [this.surface(at, 0.8), ...near.slice(0, 2)];
+    }
     if (kind === 'chase') return this.chaseSubjects(s);
-    if (kind === 'drown' && h?.at) return [{ ...h.at, y: (s.terrain?.waterLevel ?? h.at.y) + 0.5 }];
+    if (kind === 'drown' && h?.at) {
+      const splash = { ...h.at, y: (s.terrain?.waterLevel ?? h.at.y) + 0.5 };
+      const shore = shots.nearestSnail(s, h.at, h.snailId);
+      return shore && gap(shore, h.at) < 18 ? [splash, shots.headOf(shore, 0.4)] : [splash];
+    }
     if (kind === 'replay' && this.replay) return [shots.headOf(this.replay.impact, 0.8)];
     const crate = s.crates?.find((c) => !c.grounded);
     return kind === 'crate' && crate ? [{ ...crate.position }] : [];
@@ -286,7 +307,7 @@ export class Director {
     const water = s.terrain?.waterLevel ?? 0;
     const end = shots.predictLanding(p.position, p.velocity, water, this.sdf);
     const wet = end.y <= water + 0.1 && this.axis;
-    return [{ ...p.position }, shots.headOf(wet ? this.axis!.from : end, 0.5)];
+    return [{ ...p.position }, this.surface(wet ? this.axis!.from : end, 0.5)];
   }
 
   private turnChange(s: GameSnapshot): void {
@@ -398,7 +419,10 @@ export class Director {
       case 'drown': {
         const level = s.terrain?.waterLevel ?? at.y;
         const target = { x: at.x, y: level + 0.5, z: at.z };
-        return { target, yaw: this.lastYaw, pitch: 0.24, distance: 7 - h.t };
+        // Across the water towards dry land with a snail on it, never straight down at sea.
+        const shore = shots.nearestSnail(s, at, h.snailId);
+        if (!shore) return { target, yaw: this.lastYaw, pitch: 0.2, distance: 10 - h.t };
+        return shots.shorePose(target, shore, ctx);
       }
       case 'intro':
         return this.introPose(h, snail ?? null, s, ctx);

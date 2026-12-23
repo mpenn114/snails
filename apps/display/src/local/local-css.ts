@@ -62,7 +62,7 @@ export const LOCAL_CSS = `
 .lh-w svg{width:2.9vw;height:2.9vw;flex:none}
 .lh-keys{font-size:.95vw;font-weight:800;display:flex;gap:1.1vw;padding:.3vh 1vw;border-radius:999px;background:rgba(16,9,30,.75);white-space:nowrap}
 .lh-keys kbd{font-family:inherit;background:var(--snl-paper);color:var(--snl-ink);border-radius:.4vw;padding:0 .4vw;margin-right:.35vw}
-.lh-tip{position:absolute;left:50%;top:21vh;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.5vh;padding:1.2vh 1.8vw;border-radius:1.4vw;background:rgba(28,18,48,.93);border:.2vw solid #ffd166;box-shadow:0 .6vw 1.6vw rgba(0,0,0,.4);white-space:nowrap;animation:lh-tip .4s cubic-bezier(.2,1.5,.4,1)}
+.lh-tip{position:absolute;right:1.2vw;top:17vh;max-width:24vw;text-align:center;display:flex;flex-direction:column;align-items:center;gap:.5vh;padding:1.2vh 1.8vw;border-radius:1.4vw;background:rgba(28,18,48,.93);border:.2vw solid #ffd166;box-shadow:0 .6vw 1.6vw rgba(0,0,0,.4);animation:lh-tip .4s cubic-bezier(.2,1.5,.4,1)}
 .lh-tip b{font-size:1.6vw;color:#ffd166;font-weight:900}.lh-tip span{font-size:1.15vw;font-weight:800}
 .lh-tip kbd{font-family:inherit;background:var(--snl-paper);color:var(--snl-ink);border-radius:.4vw;padding:0 .4vw;margin:0 .15vw}
 @keyframes lh-tip{from{opacity:0;translate:0 -1.5vh}}

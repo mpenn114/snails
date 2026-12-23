@@ -24,6 +24,7 @@ import {
 import { clamp, dampStep, unwrapAngle, type DampState } from './damping.js';
 import { FollowTracker, type FollowFocus } from './follow-tracker.js';
 import type { Director } from './director.js';
+import { ViewWatch } from './view-watch.js';
 import { judgeView, ViewSolver, type Occluder } from './viewpoint.js';
 
 /** Camera behaviour. */
@@ -101,6 +102,9 @@ const DEFAULT_LIMITS: PoseLimits = {
 /** Pose limits used for the final camera placement: loose enough for the close/eye views. */
 const PLACEMENT_LIMITS: Partial<PoseLimits> = { minPitch: -0.5, minDistance: 0.4 };
 
+/** Smoothing time while mending a picture that broke the framing rules, in seconds. */
+const HASTE = 0.1;
+
 /** Fastest an eased directed shot changes each axis, per second (metres or radians). */
 const MAX_SPEED = { tx: 30, ty: 18, tz: 30, yaw: 2.2, pitch: 0.9, dist: 30 };
 
@@ -110,6 +114,12 @@ const AXES: readonly Axis[] = ['tx', 'ty', 'tz', 'yaw', 'pitch', 'dist'];
 /** A framed centre can fall inside a hill; lifts it out or the camera collapses onto it. */
 function liftOutOfRock(target: Point3, sdf: SdfSampler): void {
   for (let i = 0; i < 24 && sdf(target.x, target.y, target.z) < 0.7; i++) target.y += 0.5;
+}
+
+/** Barrels and crates from the snapshot: scenery that is not instanced. */
+function looseProps(s: GameSnapshot | null): { x: number; y: number; z: number; r: number }[] {
+  const list = [...(s?.objects ?? []), ...(s?.crates ?? [])];
+  return list.map((o) => ({ ...o.position, r: 0.6 }));
 }
 
 /**
@@ -143,6 +153,8 @@ export class CameraRig {
   private readonly solver = new ViewSolver();
   private scenery: readonly Occluder[] = [];
   private shotKind = '';
+  /** Verifies the picture really on screen. */
+  readonly watch = new ViewWatch();
   /** Fraction of the frame covered at the bottom by interface; directed shots sit above it. */
   bottomInset = 0;
   /** Blast shake; feed it with `addBlast`. Applied on top of the smoothed pose each frame. */
@@ -270,11 +282,17 @@ export class CameraRig {
     // Follow/eye poses are already limited (occlusion may legitimately go closer than the minimum).
     const close = this.currentMode === 'follow' || this.currentMode === 'eye';
     clampPose(desired, close ? { ...this.limits, ...PLACEMENT_LIMITS } : this.limits);
+    if (this.watch.wantsCut) {
+      this.needsSnap = true;
+      this.solver.reset();
+    }
     this.advanceSprings(desired, dt);
     this.transitionLeft = Math.max(0, this.transitionLeft - dt);
     this.shake.update(dt);
     this.applyPunch(dt);
     this.applyToCamera();
+    const live = this.currentMode === 'follow' && this.directed !== null;
+    this.watch.check(this.camera.position, this.pose().target, live, dt);
   }
 
   private applyPunch(dt: number): void {
@@ -319,17 +337,23 @@ export class CameraRig {
     if (!frame) return null;
     this.directed = frame.smooth;
     if (frame.cut) this.needsSnap = true;
+    // Framing shifts are part of the view that gets verified.
+    const tall = 2 * Math.tan(THREE.MathUtils.degToRad(this.baseFov) / 2) * frame.pose.distance;
+    frame.pose.target.y += (frame.headroom - this.bottomInset) * tall;
     if (!sdf) return frame.pose;
     liftOutOfRock(frame.pose.target, sdf);
     if (frame.kind !== this.shotKind) this.scenery = this.opts.occluders?.() ?? [];
     if (frame.cut) this.solver.reset();
     // Aiming stays close: the player judges the shot from behind the snail.
     const maxScale = frame.kind === 'aim' ? 1.35 : undefined;
+    // A picture that has gone bad is looked at again at once, not at the next re-check.
+    if (this.watch.report && !this.watch.report.valid) this.solver.reset();
     const query = {
       subjects: frame.subjects,
       sdf,
-      occluders: this.scenery,
+      occluders: [...this.scenery, ...looseProps(snapshot)],
       lens,
+      ...(this.bounds ? { bounds: this.bounds } : {}),
       ...(maxScale ? { maxScale } : {}),
     };
     const turn = frame.turn > 0 ? frame.turn : Math.PI;
@@ -337,9 +361,7 @@ export class CameraRig {
     const pose = this.solver.solve(frame.kind, frame.pose, query, turn, dt).pose;
     this.shotKind = frame.kind;
     this.enclosedFlag = !judgeView(pose, query).valid;
-    // Framing shifts are taken from the final distance, so a pulled-in camera keeps them.
-    const tall = 2 * Math.tan(THREE.MathUtils.degToRad(this.baseFov) / 2) * pose.distance;
-    pose.target.y += (frame.headroom - this.bottomInset) * tall;
+    this.watch.aim(pose, query);
     return pose;
   }
 
@@ -420,13 +442,15 @@ export class CameraRig {
       for (const a of AXES) s[a] = { value: goal[a], velocity: 0 };
       return;
     }
-    const t = this.smoothTime();
+    const t = this.watch.hurrying ? HASTE : this.smoothTime();
     const step = clamp(dt, 0, 0.25);
     for (const a of AXES) {
       const from = s[a].value;
       dampStep(s[a], goal[a], t, step);
       // Only a cut may move fast: an eased move never whips round or lunges.
       if (this.directed === null || this.currentMode !== 'follow') continue;
+      // A shell in flight must be kept up with.
+      if (this.shotKind === 'chase' || this.watch.hurrying) continue;
       const limit = MAX_SPEED[a] * step;
       s[a].value = clamp(s[a].value, from - limit, from + limit);
     }
