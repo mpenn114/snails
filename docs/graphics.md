@@ -237,3 +237,19 @@ Phone follow camera: a three-quarter view (about 40 degrees to the side, pitch 0
 - **Warm sun / cool fill**: the sun is warm and slightly stronger, the hemisphere ambient lower, and a shadowless cool-blue directional fill (`LOOK` in `style/palette.ts`, built in `environment/lighting.ts`) comes from the side opposite the sun. It lifts the shadow side with sky blue and acts as a rim light on snail silhouettes. All tiers get it (one cheap extra light).
 - **Snail skin finish** (`snail/body-sheen.ts`): High adds a toon-hard sun specular highlight, a fresnel sheen, procedural object-space speckle on the back and a warm translucency at grazing angles. Medium keeps the specular and fresnel sheen but drops the speckle. Low and Mobile keep the plain toon skin.
 - **Contact shadow** (`snail/contact-shadow.ts`): a soft dark blob (4.0 x 2.9 m, opacity 0.7, 0.05 m above the sole, polygon offset -6) under every snail, larger than the body so the fringe reads from low angles (all tiers, including Mobile where real shadows are off). It lies in the tilt group so it follows the ground normal, rotates with facing and hides while airborne or dead.
+
+## Adaptive quality
+
+On Auto (the default) the TV and each phone watch real frame times. When the 90th percentile of
+the last two seconds misses 60 fps by a quarter they step down one rung, at any moment; they step
+back up only just after a turn starts, after 15 s of headroom. No rung compiles a shader.
+
+- TV (`render-budget.ts`): resolution 100, 85, 72%, then shadows redrawn every third frame,
+  ambient occlusion off, resolution 60% and less grass. Capped at 60 fps.
+- Phone (`quality-governor.ts`): resolution, then a 30 fps cap. 30 fps while waiting for
+  your turn. Pixel ratio capped at 1.75.
+
+The rung is remembered per machine. Quality (Auto, Low, Medium, High) is in the TV menu (Esc) and
+the phone's settings. Frame times: press P or F3 on the TV, or use the phone's settings button.
+Integrated graphics start on Medium.
+
