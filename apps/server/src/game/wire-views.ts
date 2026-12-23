@@ -36,11 +36,14 @@ export function wireCrates(list: GameState['crates']): CrateState[] {
 /** Barrels, mushrooms and mines as wire states. */
 export function wireObjects(list: GameState['objects']): ObjectState[] {
   return (list ?? []).map((o) => ({
+    ...(o.fuse === undefined && o.armSeconds === undefined
+      ? {}
+      : { seconds: o.fuse ?? o.armSeconds }),
     id: o.id,
     kind: o.kind,
     position: o.position,
     lit: o.fuse !== undefined,
-    armed: (o.armIn ?? 0) === 0,
+    armed: (o.armIn ?? 0) === 0 && o.armSeconds === undefined,
   }));
 }
 

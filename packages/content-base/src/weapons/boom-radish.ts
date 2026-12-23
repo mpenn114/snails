@@ -16,7 +16,7 @@ export const boomRadish = {
       type: 'schedule',
       turns: 0,
       seconds: 5,
-      telegraph: { radius: 4.5, style: 'strike' },
+      telegraph: { radius: 4.5, style: 'radish' },
       effects: [
         { type: 'carve', radius: 3.5, power: 60 },
         { type: 'damage', radius: 4.5, maxDamage: 75, knockback: 18, falloff: 'linear' },
