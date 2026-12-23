@@ -5,11 +5,12 @@ import { clampKnob, onChange } from './joystick';
 import type { MoveDirection } from './joystick';
 import { createThrottle } from './throttle';
 import { stickToSteer } from './steering';
+import { stickSpeed } from './stick-speed';
 import { tryCapture } from '../platform/pointer';
 
 /** Joystick travel radius (px) and deadzone along the snail's screen facing. */
 const STICK_RADIUS = 60;
-const STICK_DEADZONE = 18;
+const STICK_DEADZONE = 10;
 /** Steering sends at ~20 Hz. */
 const AIM_INTERVAL_MS = 50;
 
@@ -82,13 +83,14 @@ function steerThrottle(client: ControllerClient): ReturnType<typeof createThrott
   });
 }
 
-/** Sends `move` (with `turn` when non-zero) only when the `direction|turn` key changes. */
+/** Sends `move` (with `turn` and a crawl speed) only when `direction|turn|speed` changes. */
 function moveSender(client: ControllerClient): (key: string) => void {
   return onChange<string>((key) => {
-    const [d, t] = key.split('|') as [MoveDirection, string];
+    const [d, t, s] = key.split('|') as [MoveDirection, string, string];
     const turnField = Number(t) === 0 ? {} : { turn: Number(t) };
-    client.send({ type: 'move', direction: d, ...turnField });
-  }, 'stop|0');
+    const speed = d === 'stop' || Number(s) >= 1 ? {} : { magnitude: Number(s) };
+    client.send({ type: 'move', direction: d, ...turnField, ...speed });
+  }, 'stop|0|1');
 }
 
 /**
@@ -105,6 +107,7 @@ export function bindJoystick(
 ): Gestures {
   let dir: MoveDirection = 'stop';
   let turn = 0;
+  let speed = 1;
   let steered = false;
   const steer = steerThrottle(client);
   const stopSteer = (): void => {
@@ -113,7 +116,7 @@ export function bindJoystick(
     steered = false;
   };
   const send = moveSender(client);
-  const sendMove = (): void => send(`${dir}|${turn}`);
+  const sendMove = (): void => send(`${dir}|${turn}|${speed}`);
   const off = trackPointer(stick, {
     move(dx, dy) {
       const k = clampKnob(dx, dy, STICK_RADIUS);
@@ -126,6 +129,7 @@ export function bindJoystick(
       const m = stickToMove(dx, dy, facing(), STICK_RADIUS, STICK_DEADZONE, dir);
       dir = m.direction;
       turn = m.turn;
+      speed = stickSpeed(Math.hypot(dx, dy), STICK_RADIUS, STICK_DEADZONE);
       sendMove();
     },
     up() {
@@ -133,6 +137,7 @@ export function bindJoystick(
       stopSteer();
       dir = 'stop';
       turn = 0;
+      speed = 1;
       sendMove();
     },
   });
@@ -142,6 +147,7 @@ export function bindJoystick(
       stopSteer();
       dir = 'stop';
       turn = 0;
+      speed = 1;
       sendMove();
     },
     dispose() {

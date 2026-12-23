@@ -46,7 +46,9 @@ async function setPower(page, power) {
   const box = await page.locator('.ctl-power-track').boundingBox();
   if (!box) {
     await shot(page, 'debug');
-    fail(`no slider: ${await page.evaluate(() => document.querySelector('.ctl').className + ' ' + innerWidth + 'x' + innerHeight)}`);
+    fail(
+      `no slider: ${await page.evaluate(() => document.querySelector('.ctl').className + ' ' + innerWidth + 'x' + innerHeight)}`,
+    );
   }
   const x = box.x + box.width / 2;
   await page.mouse.move(x, box.y + box.height * (1 - power));
@@ -255,6 +257,13 @@ async function playMap(browser, base, map, errors) {
     await setting(host, key, value);
   }
   await until('start', () => host.locator('.lobby .start:not([disabled])').count());
+  step(await host.evaluate(() => JSON.stringify({
+    turn: document.querySelector('.settings .turn').value,
+    snails: document.querySelector('.settings .snails').value,
+    status: document.querySelector('.lobby .status').textContent,
+  })));
+  const lobby = phones[0].frames.findLast((m) => m.type === 'lobbyState');
+  step(JSON.stringify(lobby.settings));
   await host.click('.lobby .start');
   await tvContext.close();
   const first = await onTurn(phones);
