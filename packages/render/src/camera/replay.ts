@@ -19,8 +19,8 @@ export interface ReplayMoment {
 }
 
 /** Ticks shown before and after the impact. */
-export const LEAD_TICKS = 80;
-export const TAIL_TICKS = 45;
+export const LEAD_TICKS = 48;
+export const TAIL_TICKS = 27;
 /** Horizontal metres from shooter to blast that count as a long shot. */
 export const LONG_SHOT = 20;
 /** Snapshot history kept, in ticks. */

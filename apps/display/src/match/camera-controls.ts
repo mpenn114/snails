@@ -59,9 +59,11 @@ export function aimWithCamera(
 export function mountManualCamera(canvas: HTMLElement, renderer: MatchRenderer): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let last: { x: number; y: number; pan: boolean } | null = null;
+  // Playing on this computer, the mouse and wheel aim; only a right-drag moves the camera.
+  const solo = (): boolean => document.body.classList.contains('local-play') && !last?.pan;
   const take = (): void => {
     const rig = renderer.cameraRig;
-    if (!rig) return;
+    if (!rig || solo()) return;
     renderer.skipReplay();
     rig.setMode('free');
     clearTimeout(timer);

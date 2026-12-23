@@ -247,6 +247,11 @@ export const GADGET_LAUNCHES: Readonly<Record<string, Design>> = {
     hiss(k, { dur: 0.05, g: 0.35, filter: { type: 'bandpass', f: 1400, q: 2 } });
     mallet(k, 330, 0.08, 0.3, 0.12);
   },
+  // A radish planted with a thump and a lit fuse.
+  'base:boom-radish': (k) => {
+    mallet(k, 180, 0, 0.55, 0.16);
+    hiss(k, { dur: 0.7, g: 0.3, filter: { type: 'highpass', f: 3200 } });
+  },
   // Husk creaking and knocking.
   'base:conker-splitter': (k) => {
     mallet(k, vary(k, 240), 0, 0.55, 0.14);
