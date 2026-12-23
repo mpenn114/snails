@@ -47,6 +47,7 @@ export class Cinema {
   private pending: { moment: ReplayMoment; wait: number } | null = null;
   private playing: { moment: ReplayMoment; clip: ReplayClip; scorch: number[] } | null = null;
   private replayedThisTurn = false;
+  private teams = 0;
   private reduced: boolean;
 
   constructor(
@@ -71,6 +72,7 @@ export class Cinema {
 
   /** Records a live snapshot. */
   snapshot(s: GameSnapshot): void {
+    this.teams = s.teams.length;
     if (this.opts.broadcast) this.recorder.snapshot(s);
   }
 
@@ -95,7 +97,9 @@ export class Cinema {
     if (events.some((e) => e.type === 'turnStarted')) this.replayedThisTurn = false;
     const landed = events.some((e) => e.type === 'explosion' || e.type === 'snailDrowned');
     const moment = landed && !this.replayedThisTurn ? this.recorder.judge() : null;
-    if (moment) this.pending = { moment, wait: 0 };
+    // With five or more teams only the big moments are worth the others' wait.
+    const minor = this.teams >= 5 && moment?.reason === 'long';
+    if (moment && !minor) this.pending = { moment, wait: 0 };
   }
 
   private impact(events: readonly SimEvent[]): void {

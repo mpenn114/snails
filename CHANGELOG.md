@@ -45,6 +45,7 @@ The Christmas edition: nearly everything has been rebuilt after two rounds of pl
 - A camera director: turn intros, shots followed to their landing, reactions, slow-motion replays
   and a hero shot for the winner.
 - New snails, hats, scenery, lighting, explosions, sounds, voices and music.
+- Quicker turns with four or more teams: about three seconds from one player to the next.
 - Each team's card shows what it is researching. Team colours stay clear through every shell upgrade.
 
 ### Playing
