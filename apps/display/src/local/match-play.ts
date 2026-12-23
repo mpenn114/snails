@@ -12,6 +12,8 @@ import { safeStorage } from '../hud/preferences';
 import { RESEARCH_TIP, createCoach, deedOf } from './coach';
 import { bindInput } from './input';
 import { createTurnControls } from './turn-controls';
+import { createSoloAim, type SoloAim } from './solo-aim';
+import type { MatchRenderer } from '@snails/render';
 import { createOverlays, type Overlays } from './overlays';
 import { hudMarkup, windowStart, type HudState } from './hud-view';
 import type { SoloSession } from './session';
@@ -29,6 +31,8 @@ interface State {
   selected: string | null;
   inventory: Map<string, InventoryView>;
   research: Map<string, WireTeamEntry>;
+  /** Power of each team's last shot, marked on the meter. */
+  lastPower: Map<string, number>;
   winner: string | null | undefined;
   passUntil: number;
 }
@@ -41,6 +45,7 @@ const fresh = (match: Start): State => ({
   selected: null,
   inventory: new Map(),
   research: new Map(),
+  lastPower: new Map(),
   winner: undefined,
   passUntil: 0,
 });
@@ -93,6 +98,8 @@ export interface MatchPlayDeps {
   onQuit(): void;
   /** A solo trial: no research, no versus end bar, restart instead of a new map. */
   trial?: boolean;
+  /** The TV's renderer, for the first-person view. */
+  renderer?: MatchRenderer | undefined;
 }
 
 class SoloMatch {
@@ -105,6 +112,7 @@ class SoloMatch {
   private readonly coach = createCoach(safeStorage());
   private tipFor = '';
   private readonly overlays: Overlays;
+  private readonly aim: SoloAim;
   private readonly offs: (() => void)[] = [];
   private readonly controls = createTurnControls({
     send: (m) => commander(this.s, this.deps.session)?.send(m),
@@ -117,9 +125,12 @@ class SoloMatch {
       return () => window.clearInterval(h);
     },
     weapon: () => weapons.find((w) => w.id === this.s.selected),
+    facing: () => this.aim.facing(),
+    fired: (power) => this.s.lastPower.set(this.s.turn?.teamId ?? '', power),
   });
 
   constructor(private readonly deps: MatchPlayDeps) {
+    this.aim = createSoloAim(deps.session.match, deps.renderer);
     this.s = fresh(deps.session.match);
     this.el.className = 'lh';
     this.bar.className = 'lh-bar';
@@ -190,6 +201,7 @@ class SoloMatch {
 
   private handle(m: ServerMessage): void {
     const s = this.s;
+    this.aim.handle(m);
     if (m.type === 'matchStarted') {
       this.s = fresh(m);
       this.overlays.close();
@@ -275,6 +287,8 @@ class SoloMatch {
       angle: this.controls.angle,
       power: this.controls.power,
       level: this.controls.level,
+      aiming: this.controls.aiming,
+      lastPower: s.lastPower.get(team?.id ?? ''),
       research: s.match.settings.research !== 'off',
       picks: mine ? researchPicks(s, team?.id) : [],
     };
@@ -282,6 +296,11 @@ class SoloMatch {
 
   private paint(): void {
     const state = this.hud();
+    // The first-person view and crosshair hang off this.
+    const aiming = state.mine && this.controls.aiming && this.s.phase === 'action';
+    document.body.classList.toggle('solo-aiming', aiming);
+    const { angle, yaw } = this.controls;
+    this.aim.look(aiming && !this.overlays.open ? { angle, facing: yaw } : null);
     const html = this.s.winner === undefined ? hudMarkup(state) : '';
     if (html !== this.last) this.bar.innerHTML = this.last = html;
     const passing = performance.now() < this.s.passUntil;
@@ -309,6 +328,8 @@ class SoloMatch {
 
   destroy(): void {
     this.offs.forEach((off) => off());
+    document.body.classList.remove('solo-aiming');
+    this.aim.dispose();
     this.controls.setActive(false);
     this.el.remove();
   }

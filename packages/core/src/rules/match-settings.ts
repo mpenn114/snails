@@ -71,8 +71,6 @@ export const MatchSettingsSchema = z.object({
   suddenDeathDrainRounds: z.number().int().min(1).max(20).default(5),
   /** Map hazards: exploding pufferball barrels and bouncy mushrooms. */
   hazards: z.enum(['off', 'on']).default('on'),
-  /** How much of the shot's arc the aiming phone shows. */
-  aimHelp: z.enum(['full', 'short']).default('full'),
   /** Fall damage preset. */
   fallDamage: z.enum(FALL_DAMAGE_SETTINGS).default('on'),
   /** When off, explosions do not damage teammates (self damage still applies). */

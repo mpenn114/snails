@@ -1,6 +1,6 @@
 // One turn played by a person: look, think, walk if far, face the enemy, aim, fire.
-import { NOISE, bearing, between, flatDistance, gauss, solveAim } from './brain.mjs';
-import { faceTowards, react, tried } from './drivers.mjs';
+import { bearing, between, flatDistance, gauss, profile, wrap } from './brain.mjs';
+import { react, tried, under } from './drivers.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Walk first when the nearest enemy is further than this (m). */
@@ -14,17 +14,39 @@ const nearest = (world, me) =>
 
 const where = (world, id) => {
   const p = world.update().snail(id)?.position;
-  return p ? `${p.x.toFixed(1)},${p.z.toFixed(1)}` : '';
+  // Height too: a jump on the spot lands where it started.
+  return p ? `${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}` : '';
 };
+
+/** Moves the aim until the read-outs match what the player wants. */
+async function aimAt(driver, world, id, yaw, deg, metrics) {
+  const facing = async () => (await driver.yaw()) ?? world.update().snail(id)?.facing ?? 0;
+  const read = async () => `${(await facing()).toFixed(3)}:${await driver.angle()}`;
+  let sign = 1;
+  await driver.takeAim();
+  for (let i = 0; i < 6 && (await driver.myTurn()); i++) {
+    const turn = wrap(yaw - (await facing()));
+    const lift = ((deg - (await driver.angle())) * Math.PI) / 180;
+    if (Math.abs(turn) < 0.09 && Math.abs(lift) < 0.07) return;
+    const seen = await tried(metrics, 'aim', read, () => driver.aimBy(turn * sign, lift));
+    if (!seen && driver.pad) {
+      const hit = await under(driver.page, driver.pad.x, driver.pad.y);
+      console.log(`[human] dead drag over: ${hit}`);
+    }
+    // Turned the wrong way: this control's left is the other way round.
+    if (Math.abs(wrap(yaw - (await facing()))) > Math.abs(turn) + 0.15) sign = -sign;
+  }
+}
 
 /** Walks towards the target; returns true when the snail could not get anywhere. */
 async function approach(driver, world, id, target, metrics) {
   const start = { ...world.snail(id).position };
-  await faceTowards(driver, world, id, bearing(start, target.position), metrics);
+  await aimAt(driver, world, id, bearing(start, target.position), await driver.angle(), metrics);
   const read = () => where(world, id);
   await tried(metrics, 'walk', read, () => driver.walk(between(1200, 2200)));
   const moved = () => flatDistance(world.update().snail(id)?.position ?? start, start);
   if (moved() >= 0.4) return false;
+  driver.otherWay?.();
   metrics.stuckEvents++;
   await tried(metrics, 'jump', read, () => driver.jump());
   await sleep(1200);
@@ -32,40 +54,34 @@ async function approach(driver, world, id, target, metrics) {
   return moved() < 0.4;
 }
 
-/** Plays the current turn for snail `id`. */
-export async function playTurn(driver, world, grid, id, metrics) {
+/** Plays the current turn for snail `id`, ranging from where the last shot fell. */
+export async function playTurn(driver, world, ranging, id, metrics) {
   const me = () => world.update().snail(id);
-  await sleep(between(1200, 2800));
+  await sleep(between(...profile.think));
   const target = nearest(world, me());
   if (!target) return;
   if (flatDistance(me().position, target.position) > FAR) {
     if (await approach(driver, world, id, target, metrics)) metrics.stuckTurns++;
   }
   if (!(await driver.myTurn())) return;
-  const from = me().position;
-  await faceTowards(
-    driver,
-    world,
-    id,
-    bearing(from, target.position) + gauss(NOISE.facing),
-    metrics,
-  );
-  const aim = solveAim(world, grid, from, target.position);
-  const wantDeg = ((aim.angle + gauss(NOISE.angle)) * 180) / Math.PI;
-  for (let i = 0; i < 3; i++) {
-    const now = await driver.angle();
-    const error = wantDeg - now;
-    if (!Number.isFinite(error) || Math.abs(error) < 4) break;
-    await tried(
-      metrics,
-      'aim',
-      () => driver.angle(),
-      () => driver.aimBy((error * Math.PI) / 180),
-    );
-  }
+  const from = { ...me().position };
+  const at = { ...target.position };
+  // What a player sees from the snail's eyes: is there ground in the way?
+  const blocked = await world.blocked?.(from, at);
+  const aim = ranging.aim(target.id, from, at, blocked);
+  await driver.takeAim();
+  await driver.nextTarget();
+  const deg = ((aim.angle + gauss(profile.angle)) * 180) / Math.PI;
+  await aimAt(driver, world, id, aim.yaw + gauss(profile.facing), deg, metrics);
   await react();
-  await driver.powerTo(Math.min(1, Math.max(0.1, aim.power + gauss(NOISE.power))));
+  await driver.powerTo(Math.min(1, Math.max(0.1, aim.power + gauss(profile.power))));
   const turn = world.turns;
+  world.impact = null;
   const fired = () => `${metrics.shots.bot}:${world.update().turns !== turn}`;
-  await tried(metrics, 'fire', fired, () => driver.fire(), 8000);
+  if (!(await tried(metrics, 'fire', fired, () => driver.fire(), 8000))) {
+    if (driver.pad) console.log('[human] dead fire tap');
+    return;
+  }
+  for (let i = 0; i < 40 && !world.update().impact; i++) await sleep(150);
+  if (world.impact) ranging.saw(target.id, from, at, world.impact);
 }

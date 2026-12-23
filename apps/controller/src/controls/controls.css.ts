@@ -28,10 +28,18 @@ export const CONTROLS_CSS = `
 .ctl-power-pct{padding:1px 8px;border-radius:999px;background:var(--snl-ink);color:var(--snl-paper);font:900 var(--snl-text-s) var(--snl-font);font-variant-numeric:tabular-nums}
 .ctl-power:focus-visible{outline:3px solid var(--snl-foam);border-radius:12px}
 .ctl.aiming .ctl-nudge{display:grid}
+.ctl-power-last{position:absolute;left:-6px;right:-6px;height:3px;margin-bottom:-1px;background:var(--snl-paper);box-shadow:0 0 0 1px var(--snl-ink);pointer-events:none}
+.ctl-power-last[hidden]{display:none}
+.ctl-cross{display:none;position:fixed;left:50%;top:28%;width:34px;height:34px;margin:-17px 0 0 -17px;pointer-events:none;border-radius:50%;border:2px solid var(--snl-paper);box-shadow:0 0 0 2px rgba(0,0,0,.5),inset 0 0 0 2px rgba(0,0,0,.5)}
+.ctl-cross::before,.ctl-cross::after{content:'';position:absolute;background:var(--snl-paper);box-shadow:0 0 0 1px rgba(0,0,0,.6)}
+.ctl-cross::before{left:50%;top:-9px;bottom:-9px;width:2px;margin-left:-1px}
+.ctl-cross::after{top:50%;left:-9px;right:-9px;height:2px;margin-top:-1px}
+.ctl.aiming .ctl-cross{display:block}
+@media (orientation:portrait){.ctl-cross{top:30%}}
 @media (orientation:portrait){body:has(.ctl.aiming) .spec-hp{display:none}}
 .ctl-nudge svg{width:20px;height:20px;pointer-events:none}
-.ctl-nudge{position:absolute;left:calc(12px + env(safe-area-inset-left));bottom:calc(12px + var(--safe-b));grid-template-areas:'. u .' 'l . r' '. d .';grid-template-columns:48px 48px 48px;gap:2px}
-.ctl-nudge button{width:48px;height:48px;border-radius:14px;border:2px solid rgba(var(--snl-paper-rgb),.5);background:rgba(var(--snl-ink-rgb),.7);color:var(--snl-paper);font:700 18px var(--snl-font);cursor:pointer}
+.ctl-nudge{position:absolute;left:calc(4px + env(safe-area-inset-left));bottom:calc(4px + var(--safe-b));grid-template-areas:'. u .' 'l d r';grid-template-columns:48px 48px 48px;gap:2px}
+.ctl-nudge button{width:48px;height:48px;border-radius:12px;opacity:.75;border:2px solid rgba(var(--snl-paper-rgb),.5);background:rgba(var(--snl-ink-rgb),.7);color:var(--snl-paper);font:700 18px var(--snl-font);cursor:pointer}
 .ctl-nudge button:active{background:var(--snl-accent);color:var(--snl-ink)}
 .ctl-nudge [data-n=up]{grid-area:u}.ctl-nudge [data-n=down]{grid-area:d}.ctl-nudge [data-n=left]{grid-area:l}.ctl-nudge [data-n=right]{grid-area:r}
 .ctl.aiming .ctl-next{display:flex}

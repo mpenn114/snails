@@ -74,8 +74,10 @@ export class TrialPlay {
       this.over.querySelector<HTMLElement>('button')?.focus();
       const stop = bindPads({
         press: (a) => {
-          if (a === 'aimDown' || a === 'turnRight' || a === 'back') moveFocus(this.over, 1);
-          else if (a === 'aimUp' || a === 'turnLeft' || a === 'forward') moveFocus(this.over, -1);
+          if (a === 'aimDown' || a === 'powerDown' || a === 'turnRight' || a === 'back')
+            moveFocus(this.over, 1);
+          else if (a === 'aimUp' || a === 'powerUp' || a === 'turnLeft' || a === 'forward')
+            moveFocus(this.over, -1);
           else if (a === 'jump') (document.activeElement as HTMLElement | null)?.click();
         },
         release: () => {},

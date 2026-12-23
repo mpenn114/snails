@@ -12,7 +12,7 @@ import {
   showLoadingScreen,
 } from '@snails/render';
 import type { QualityTier } from '@snails/render';
-import type { GameSnapshot } from '@snails/core';
+import type { GameSnapshot, Vec3 } from '@snails/core';
 import { aimWithCamera, mountManualCamera } from './match/camera-controls';
 import { mountReplayTag } from './hud/replay-tag';
 import { createDisplayAudio } from './audio/display-audio';
@@ -122,8 +122,14 @@ const adapter = new MatchAdapter({
     }
   },
 });
+// Read by e2e/human: per path, the first sample inside terrain (-1 for a clear one).
+(window as unknown as { __snailsArcs: unknown }).__snailsArcs = (paths: Vec3[][]) =>
+  paths.map((path) =>
+    path.findIndex((p, i) => i > 2 && renderer.terrainReplica?.grid.isSolid(p) === true),
+  );
 // Read by e2e/human to tell whether the active snail is on screen.
-(window as unknown as { __snailsCamera: unknown }).__snailsCamera = () => renderer.cameraRig?.camera;
+(window as unknown as { __snailsCamera: unknown }).__snailsCamera = () =>
+  renderer.cameraRig?.camera;
 (window as unknown as { __snailsTerrain: unknown }).__snailsTerrain = createTerrainProbe(
   () => renderer.terrainReplica,
 );

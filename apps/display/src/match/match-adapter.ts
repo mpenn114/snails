@@ -1,4 +1,6 @@
+import { aimAidFor, limitAimHint } from '@snails/core';
 import type { GameSnapshot, SimEvent, WeaponLaunchSpec } from '@snails/core';
+import { technologies } from '@snails/content-base';
 import type { MatchInit } from '@snails/render';
 import { WireSnapshotMapper } from '@snails/render';
 import { decodeEventBatch, decodeSnapshot, decodeTerrainHistory } from '@snails/protocol';
@@ -99,13 +101,20 @@ export class MatchAdapter {
         this.timerMs = m.remainingMs;
         return this.refresh();
       case 'aimPreview':
-        if (this.inMatch) this.deps.aim.set(m);
+        if (this.inMatch) this.aimPreview(m);
         return;
       case 'lobbyState':
         // Mid-match roster updates (disconnect/reconnect) carry phase 'match' and must not exit.
         return m.phase === 'lobby' ? this.backToLobby() : undefined;
       default:
     }
+  }
+
+  /** Draws the active aim only as far as the shooting team's research allows. */
+  private aimPreview(m: Extract<ServerMessage, { type: 'aimPreview' }>): void {
+    const team = this.last?.teams.find((t) => t.snails.some((s) => s.id === m.snailId));
+    const researched = this.research?.find((t) => t.id === team?.id)?.researched;
+    this.deps.aim.set(limitAimHint(aimAidFor(researched, technologies), m));
   }
 
   private start(m: MatchStarted): void {

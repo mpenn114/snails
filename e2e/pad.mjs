@@ -49,6 +49,7 @@ try {
   await press(page, 0);
   await page.waitForSelector('.lh-weapons', { timeout: 180000 });
   step('match started from the pad');
+  await press(page, 6, 900);
   await press(page, 2, 900);
   await until(
     'the pad shot is fired',
