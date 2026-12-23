@@ -68,38 +68,49 @@ vec3 tierApply(vec3 col, vec2 su) {
 export interface TierSurface {
   /** Colour of the tier's detail (chalk, bone, steel, glint), 0xRRGGBB. */
   overlay: number;
-  /** Share of the surface the detail covers; the rest keeps the team colour at full strength. */
+  /** Share of the surface the detail covers. */
   cover: number;
-  /** Depth of the light-and-dark relief, as a fraction of brightness either way. */
-  shade: number;
+  /** Share taken by dark grooves beside the detail; the rest keeps the team colour. */
+  groove: number;
   /** Detail bands along the spiral. */
   bands: number;
 }
 
+/** Brightness left in a groove. */
+export const GROOVE_LIGHT = 0.45;
+
 /** Chalky rim, calcified ridges, iron hoops and crystal facets, in tier order. */
 export const TIER_SURFACES: readonly TierSurface[] = [
-  { overlay: 0xf1ead8, cover: 0.06, shade: 0.05, bands: 12 },
-  { overlay: 0xefe4c2, cover: 0.06, shade: 0.05, bands: 20 },
-  { overlay: 0xc8d0dc, cover: 0.05, shade: 0.05, bands: 8 },
-  { overlay: 0xffffff, cover: 0.05, shade: 0.08, bands: 11 },
+  { overlay: 0xf1ead8, cover: 0.08, groove: 0.08, bands: 6 },
+  { overlay: 0xfff6d8, cover: 0.05, groove: 0.16, bands: 11 },
+  { overlay: 0xc8d0dc, cover: 0.09, groove: 0.14, bands: 5 },
+  { overlay: 0xffffff, cover: 0.065, groove: 0.12, bands: 7 },
 ];
 
 const float = (n: number): string => n.toFixed(3);
 const vec = (hex: number): string =>
   `vec3(${[16, 8, 0].map((shift) => float(((hex >> shift) & 255) / 255)).join(', ')})`;
 
-/** One tier's GLSL: relief shades the colour already there, detail covers only `cover` of it. */
+/** One tier's GLSL: a band of detail with a groove beside it, repeated along the spiral. */
 function tierBody(t: TierSurface, id: number, cheap: boolean): string {
-  const relief =
+  // Crystal breaks its bands into facets (skipped on the cheap shader).
+  const along =
     id === 3 && !cheap
-      ? 'h21(floor(vec2(s * 12.0, a * 6.0))) * 2.0 - 1.0'
-      : `sin(s * ${float(t.bands * 6.2832)})`;
-  // Iron is painted in linear space, so convert the overlay the same way.
-  return `col *= 1.0 + ${float(t.shade)} * (${relief});
-    float f = fract(s * ${float(t.bands)});
-    float k = 1.0 - smoothstep(${float(t.cover - 0.02)}, ${float(t.cover + 0.02)}, f);
+      ? `s * ${float(t.bands)} + 0.6 * abs(fract(a * 7.0) - 0.5) + 0.2 * h21(floor(vec2(s, a) * 7.0))`
+      : id === 3
+        ? `s * ${float(t.bands)} + 0.6 * abs(fract(a * 7.0) - 0.5)`
+        : `s * ${float(t.bands)}`;
+  const rivets =
+    id === 2
+      ? 'k = max(k, 1.0 - smoothstep(0.12, 0.18, length(vec2(fract(s * 20.0), fract(a * 8.0)) - 0.5)));'
+      : '';
+  return `float f = fract(${along});
+    float k = 1.0 - smoothstep(${float(t.cover - 0.01)}, ${float(t.cover + 0.01)}, f);
+    float g = step(${float(t.cover)}, f) * (1.0 - step(${float(t.cover + t.groove)}, f));
+    ${rivets}
+    col *= 1.0 - ${float(1 - GROOVE_LIGHT)} * g;
     col = mix(col, pow(${vec(t.overlay)}, vec3(2.2)), k);
-    ${id === 3 ? 'glow = vec3(0.12) * k;' : ''}
+    ${id === 3 ? 'glow = vec3(0.2) * k;' : ''}
     return col;`;
 }
 

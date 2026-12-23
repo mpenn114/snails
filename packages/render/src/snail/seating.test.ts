@@ -29,7 +29,7 @@ describe('team glyphs', () => {
     expect(PIP_SHAPE_COUNT).toBe(TEAM_GLYPHS.length);
   });
   it('follow the team colour, not the join order', () => {
-    expect(teamSlot(0xffd21f, 0)).toBe(2);
+    expect(teamSlot(0xeeee00, 0)).toBe(1);
     expect(teamSlot(0x123456, 5)).toBe(5);
   });
 });

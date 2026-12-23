@@ -41,7 +41,7 @@ export function cardHtml(b: TeamBar): string {
   );
 }
 
-const DARK_TEAM = '#7a1458';
+const DARK_TEAMS = new Set(['#1a46c8', '#660044']);
 
 interface Card {
   el: HTMLElement;
@@ -60,8 +60,8 @@ export function mountScoreboard(root: HTMLElement): { update: (bars: readonly Te
     const el = document.createElement('div');
     el.className = 'card plate';
     el.style.setProperty('--tc', safeColour(b.colour));
-    // The one dark shell colour needs a pale glyph on its badge.
-    if (b.colour.toLowerCase() === DARK_TEAM) el.style.setProperty('--tg', 'var(--snl-paper)');
+    // Dark shell colours need a pale glyph on its badge.
+    if (DARK_TEAMS.has(b.colour.toLowerCase())) el.style.setProperty('--tg', 'var(--snl-paper)');
     el.innerHTML = cardHtml(b);
     board.appendChild(el);
     return { el, health: b.health, pips: pipsHtml(b), research: researchHtml(b) };

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { colorDistance, hexToRgb, LIGHTING, PALETTE, TEAM_COLORS } from '../style/palette.js';
-import { TIER_SURFACES } from './shell-tier.js';
+import {
+  colorDistance,
+  hexToRgb,
+  LIGHTING,
+  PALETTE,
+  simulateCvd,
+  TEAM_COLORS,
+} from '../style/palette.js';
+import { GROOVE_LIGHT, TIER_SURFACES } from './shell-tier.js';
 
 /** How much closer to its own team than to any other a shell must stay (CIE76). */
 const MARGIN = 9;
@@ -22,29 +29,43 @@ function shell(team: number, tier: number): number {
   const t = TIER_SURFACES[tier];
   if (!t) return team;
   const over = linear(t.overlay);
-  return pack(linear(team).map((v, i) => v * (1 - t.cover) + over[i]! * t.cover));
+  const own = 1 - t.cover - t.groove + t.groove * GROOVE_LIGHT;
+  return pack(linear(team).map((v, i) => v * own + over[i]! * t.cover));
 }
 
 describe('shell tiers keep the team colour', () => {
   it('covers little of the shell with anything else', () => {
-    for (const t of TIER_SURFACES) expect(t.cover).toBeLessThanOrEqual(0.2);
+    for (const t of TIER_SURFACES) expect(t.cover + t.groove).toBeLessThanOrEqual(0.3);
     expect(LIGHTING.sunColor).toBe(PALETTE.sunLight);
   });
 
   for (const [when, light] of Object.entries(LIGHTS))
     it(`every team in every tier reads as itself at ${when}`, () => {
       for (const [i, team] of TEAM_COLORS.entries())
-        for (const tier of [-1, 0, 1, 2, 3])
-          for (const side of [-1, 1]) {
-            const brightness = 1 + side * (TIER_SURFACES[tier]?.shade ?? 0);
-            const seen = lit(shell(team, tier), light, brightness);
-            const own = colorDistance(seen, lit(team, light));
-            for (const [j, other] of TEAM_COLORS.entries())
-              if (j !== i)
-                expect(
-                  colorDistance(seen, lit(other, light)) - own,
-                  `team ${i} tier ${tier} looks like team ${j}`,
-                ).toBeGreaterThan(MARGIN);
-          }
+        for (const tier of [-1, 0, 1, 2, 3]) {
+          const seen = lit(shell(team, tier), light);
+          const own = colorDistance(seen, lit(team, light));
+          for (const [j, other] of TEAM_COLORS.entries())
+            if (j !== i)
+              expect(
+                colorDistance(seen, lit(other, light)) - own,
+                `team ${i} tier ${tier} looks like team ${j}`,
+              ).toBeGreaterThan(MARGIN);
+        }
     });
+
+  it('keeps the first six teams far apart in every pairing, and off the body colour', () => {
+    const views = [
+      (c: number) => c,
+      (c: number) => simulateCvd(c, 'protan'),
+      (c: number) => simulateCvd(c, 'deutan'),
+    ];
+    const six = TEAM_COLORS.slice(0, 6);
+    for (const light of Object.values(LIGHTS))
+      for (const view of views)
+        for (const [i, a] of six.entries())
+          for (const b of six.slice(i + 1))
+            expect(colorDistance(view(lit(a, light)), view(lit(b, light)))).toBeGreaterThan(25);
+    for (const c of six) expect(colorDistance(c, PALETTE.snailSkin)).toBeGreaterThan(25);
+  });
 });

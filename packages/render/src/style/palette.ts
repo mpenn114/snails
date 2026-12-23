@@ -97,30 +97,31 @@ export const TERRAIN_THEMES: Readonly<
 };
 
 /**
- * The 8 team shell colours, index = team slot. No two look alike (red and pink never meet), also
- * for colour-blind players; the first six, the usual game, are the furthest apart.
+ * The 8 team shell colours, index = team slot. Ordered so that a match with fewer teams takes the
+ * most distinct ones: the first six stay far apart in every pairing, also for colour-blind players,
+ * and none merges with the orange snail body.
  */
 export const TEAM_COLORS: readonly number[] = [
-  0xe5283f, // 0 cherry red
-  0x1a46c8, // 1 cobalt blue
-  0xffd21f, // 2 sunflower yellow
-  0x7a1458, // 3 deep plum
-  0xf6f4fa, // 4 pearl white
-  0xb07cff, // 5 lilac
-  0xff7a14, // 6 tangerine
-  0x12d0e6, // 7 cyan
+  0x1a46c8, // 0 cobalt blue
+  0xeeee00, // 1 lemon yellow
+  0xf6f4fa, // 2 pearl white
+  0xe5283f, // 3 cherry red
+  0x660044, // 4 deep plum
+  0x3399cc, // 5 sky blue
+  0xb07cff, // 6 lilac
+  0x8ff0c0, // 7 mint
 ];
 
 /** Team colour names, same order as {@link TEAM_COLORS}. */
 export const TEAM_COLOR_NAMES: readonly string[] = [
-  'cherry',
   'cobalt',
-  'sunflower',
-  'plum',
+  'lemon',
   'pearl',
+  'cherry',
+  'plum',
+  'sky',
   'lilac',
-  'tangerine',
-  'cyan',
+  'mint',
 ];
 
 /** Sun and sky light parameters. Angles in degrees, intensities in three.js units. */
