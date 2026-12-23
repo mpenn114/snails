@@ -28,11 +28,14 @@ export interface RendererLike {
   setPixelRatio(ratio: number): void;
   dispose(): void;
   /** Compiles the programs of `scene` ahead of use (WebGLRenderer has these two). */
-  compileAsync?(
+  compile?(
     scene: THREE.Object3D,
     camera: THREE.Camera,
-    target?: THREE.Scene,
-  ): Promise<unknown>;
+    targetScene?: THREE.Scene | null,
+  ): Set<THREE.Material>;
+  /** Per-object GPU state; a material's linked program is read from it. */
+  properties?: { get(object: unknown): unknown };
+  getContext?(): { isContextLost(): boolean };
   setRenderTarget?(target: THREE.WebGLRenderTarget | null): void;
 }
 
