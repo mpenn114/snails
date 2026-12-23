@@ -194,7 +194,7 @@ unlocks, crates and match settings.
 | 12 | Snail Mail | Utility | Teleport your snail to a marked spot after a 1 turn delay. | 0 | Utility branch unlock; telegraphed arrival point. |
 | 13 | Lettuce Wall | Utility | Grows a 5 x 2 m soil bank where it lands, for cover or trapping; never buries a snail. | 0 | 2 uses; available from the start. |
 | 14 | Dew Whirl | Thrown | Yanks snails within 5 m to the impact (into water, mines, barrels), then pops. | 10, r=1.5 m | 1 use; Eye-Stalk Optics. |
-| 15 | Pepper Sneeze | Melee | Burst at the muzzle that flings snails away: off ledges, into puddles. No crater. | 8, r=3 m + knockback 18 | 2 uses; available from the start. |
+| 15 | Pepper Sneeze | Melee | Burst at the muzzle that flings snails away: off ledges, into puddles. No crater. | 8, r=3 m + knockback 18 | 1 use; available from the start. |
 | 16 | Seed Pod Mine | Thrown | Stays where it lands, arms next turn, lasts 6 turns; beeps 1.5 s when a snail is within 1.5 m. | 30, r=2 m | 1 use (Spiked Whorl grants 2 more). Blasts set it off. |
 | 17 | Conker Splitter | Bouncing | 2 s fuse, then 6 bouncing conkers. | 10 each, r=1.2 m | 2 uses; Heavy Pebbles. |
 | 18 | Acid Rain | Area | Cloud for 3 turns that nibbles the ground away. | 3 per turn, r=3 m | 1 use; Beetle Calls. |

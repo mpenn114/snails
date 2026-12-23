@@ -86,7 +86,7 @@ function landing(weaponId: string, power: number): Vec3 {
 }
 
 describe('base:slime-grenade', () => {
-  it('deals 25 damage at the core, slimes the victim and leaves a goo splat', () => {
+  it('deals 48 damage at the core, slimes the victim and leaves a goo splat', () => {
     const at = landing('base:slime-grenade', 0.6);
     const { sim } = setup({ x: at.x, y: 6, z: at.z });
     const events = fire(sim, 'base:slime-grenade', 0.6);
@@ -96,7 +96,7 @@ describe('base:slime-grenade', () => {
     });
     const dealt = 100 - (sim.state.teams[1]?.snails[0]?.health ?? 0);
     expect(dealt).toBeGreaterThan(15);
-    expect(dealt).toBeLessThanOrEqual(25);
+    expect(dealt).toBeLessThanOrEqual(48);
     expect(sim.state.teams[1]?.snails[0]?.statuses?.[0]).toMatchObject({
       id: 'base:goo',
       turnsLeft: 2,

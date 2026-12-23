@@ -150,14 +150,14 @@ describe('Weaponry techs', () => {
 });
 
 describe('Shell and Armour techs', () => {
-  it('Calcified Shell raises max health 15, heals 15 and sets the material', () => {
+  it('Calcified Shell raises max health 10, heals 10 and sets the material', () => {
     const m = build();
     const s = teamA(m).snails[0]!;
     s.health = 40;
     const max = s.maxHealth;
     complete(m, 'calcified-shell');
-    expect(s.maxHealth).toBe(max + 15);
-    expect(s.health).toBe(55);
+    expect(s.maxHealth).toBe(max + 10);
+    expect(s.health).toBe(50);
     expect(byId('calcified-shell').visual?.shellMaterial).toBe('calcified');
   });
 
@@ -178,20 +178,20 @@ describe('Shell and Armour techs', () => {
     expect(b1.health).toBeLessThan(b1.maxHealth);
   });
 
-  it('Iron Plating takes 20% less blast damage and adds 10 max health', () => {
+  it('Iron Plating takes 10% less blast damage and adds 5 max health', () => {
     const m = build();
     const s = teamA(m).snails[0]!;
     const max = s.maxHealth;
     complete(m, 'iron-plating');
-    expect(s.maxHealth).toBe(max + 10); // the prerequisite is marked done, not researched
-    expect(stat(m, 'blastDamageTaken', 1)).toBeCloseTo(0.8);
+    expect(s.maxHealth).toBe(max + 5); // the prerequisite is marked done, not researched
+    expect(stat(m, 'blastDamageTaken', 1)).toBeCloseTo(0.9);
     expect(byId('iron-plating').visual?.shellMaterial).toBe('iron');
   });
 
-  it('Crystal Lattice blocks 80% in retreat and reflects 10% of projectile damage', () => {
+  it('Crystal Lattice blocks 50% in retreat and reflects 10% of projectile damage', () => {
     const m = build();
     complete(m, 'crystal-lattice');
-    expect(stat(m, 'retreatDamageTaken', 1)).toBeCloseTo(0.2);
+    expect(stat(m, 'retreatDamageTaken', 1)).toBeCloseTo(0.5);
     expect(stat(m, 'projectileReflect', 0)).toBeCloseTo(0.1);
     expect(byId('crystal-lattice').visual?.shellMaterial).toBe('crystal');
     const v = teamA(m).snails[0]!;
@@ -213,7 +213,7 @@ describe('Shell and Armour techs', () => {
     m.sim.state.turn.phase = 'retreat';
     m.sim.state.turn.activeTeamId = 'a';
     fire();
-    expect(400 - v.health).toBe(Math.round(hit * 0.2));
+    expect(400 - v.health).toBe(Math.round(hit * 0.5));
   });
 
   it('Regrowth heals 5 HP per turn for a snail that stayed put', () => {

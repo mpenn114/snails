@@ -4,8 +4,12 @@ import { ensureReachable, largestRegion } from './connect.js';
 import { analyzeReachability, nodeNear, type ReachabilityMap } from './reachability.js';
 import { ValueNoise } from './noise.js';
 import { SdfGrid } from './sdf-grid.js';
-import { materialForCell } from './strata.js';
+import { materialForCell as materialForCellImport } from './strata.js';
 import { TERRAIN_STYLE_IMPLS, type TerrainStyle } from './styles/index.js';
+
+// Bound locally: test transforms turn every use of an import into a getter call, and these are
+// used once or more per cell.
+const materialForCell = materialForCellImport;
 
 /** Parameters for the procedural terrain generator (lengths in metres). */
 export interface TerrainGenConfig {
@@ -70,7 +74,10 @@ export function generateTerrain(
   for (let z = 0; z < nz; z++) {
     for (let x = 0; x < nx; x++) {
       const h = field.surface(x, z);
-      for (let y = 0; y < ny; y++) {
+      // From `sky` up every cell is the same open air, so the column is filled in one go.
+      const top = field.openAbove ? Math.max(h, field.openAbove(x, z)) : Infinity;
+      const sky = Math.min(ny, Math.max(0, Math.ceil((top + band) / cs)));
+      for (let y = 0; y < sky; y++) {
         let v = y * cs - h;
         // The clamp below makes these no-ops once saturated, so their cost is skipped.
         if (field.add && v > -band) v = Math.min(v, field.add(x, y, z, h));
@@ -80,6 +87,13 @@ export function generateTerrain(
         // Material is laid out from the pre-cave surface height so strata ignore caves.
         grid.materials[i] =
           field.material?.(x, y, z, h) ?? materialForCell(noise, strata, x, y, z, h);
+      }
+      if (sky < ny) {
+        const air = field.material?.(x, sky, z, h) ?? materialForCell(noise, strata, x, sky, z, h);
+        for (let y = sky, i = grid.index(x, sky, z); y < ny; y++, i += nx) {
+          grid.data[i] = band;
+          grid.materials[i] = air;
+        }
       }
     }
   }

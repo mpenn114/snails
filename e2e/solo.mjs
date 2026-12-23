@@ -21,7 +21,7 @@ const sentCount = (frames, type) => frames.sent.filter((m) => m.type === type).l
 const myTurn = (page) =>
   until('the local player gets a turn', () => page.locator('.lh-weapons').count(), 120000);
 
-/** Charges a short lob with the keyboard or by holding the mouse button still on the 3D view. */
+/** Charges a short lob with the keyboard, or clicks the 3D view (fires at the set power). */
 async function shoot(page, withMouse) {
   if (withMouse) {
     await page.mouse.move(640, 250);

@@ -1,5 +1,10 @@
 import type { ClientMessage, ServerMessage } from '@snails/protocol';
 import type { MatchRenderer } from '@snails/render';
+import { bindPads } from '../local/input';
+import { moveFocus } from '../local/overlays';
+import { basePack } from '@snails/content-base';
+import { loadContentPacks } from '@snails/core';
+import { mountProfile, type ProfileScreens } from '../profile/profile';
 import { createDiorama } from './diorama';
 import type { LobbyScreen } from './lobby-view';
 import { MATCH_ACTION_EVENT, type MatchAction } from './match-actions';
@@ -31,6 +36,33 @@ export function actionMessage(action: MatchAction): ClientMessage {
     : { type: 'rematch', newMap: action === 'newMap' };
 }
 
+/** Lets a gamepad pick a button on the title screen (the other screens bind their own). */
+function bindTitlePad(root: HTMLElement): void {
+  bindPads({
+    press: (a) => {
+      const title = root.querySelector<HTMLElement>('.lobby');
+      const covered = root.querySelector('.s-screen:not([hidden])');
+      if (!title || title.hidden || covered || document.body.classList.contains('local-play'))
+        return;
+      if (a === 'turnRight' || a === 'aimDown' || a === 'back') moveFocus(title, 1);
+      else if (a === 'turnLeft' || a === 'aimUp' || a === 'forward') moveFocus(title, -1);
+      else if (a === 'jump') (document.activeElement as HTMLElement | null)?.click();
+    },
+    release: () => {},
+    drag: () => {},
+    power: () => {},
+  });
+}
+
+/** Stats, achievements and credits, with their buttons on the title screen. */
+function mountProgression(root: HTMLElement, lobby: LobbyScreen): ProfileScreens {
+  const weapons = loadContentPacks([basePack]).registries.weapons;
+  const profile = mountProfile(root, (id) => weapons.get(id)?.name ?? id);
+  lobby.onTrophies(() => profile.openShell());
+  lobby.onAbout(() => profile.openAbout());
+  return profile;
+}
+
 /**
  * Everything around a match on the TV: the living title diorama, solo play on this computer and
  * the rematch hook. Wraps the connection's message handler, so mount it after the others.
@@ -39,6 +71,7 @@ export function mountFrontDoor(deps: FrontDoorDeps): void {
   const diorama = createDiorama({ renderer: deps.renderer, still: deps.still });
   const local = mountLocalPlay({ root: deps.root, wsUrl: deps.wsUrl });
   deps.lobby.onSolo(() => local.openSetup());
+  bindTitlePad(deps.root);
   const trials = mountTrials({
     root: deps.root,
     wsUrl: deps.wsUrl,
@@ -49,6 +82,7 @@ export function mountFrontDoor(deps: FrontDoorDeps): void {
   window.addEventListener(MATCH_ACTION_EVENT, (e) =>
     deps.client.send(actionMessage((e as CustomEvent<MatchAction>).detail)),
   );
+  const profile = mountProgression(deps.root, deps.lobby);
   let inMatch = false;
   const previous = deps.client.onMessage;
   deps.client.onMessage = (m) => {
@@ -67,5 +101,7 @@ export function mountFrontDoor(deps: FrontDoorDeps): void {
     }
     local.handle(m);
     trials.handle(m);
+    // Last, so a trial's stars are saved before achievements look at them.
+    profile.handle(m);
   };
 }

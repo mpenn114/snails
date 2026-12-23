@@ -1,8 +1,8 @@
 import type { WeaponDefinition } from '@snails/core';
 
 /**
- * Conker Splitter: a fused husk (2 s) that bursts into six bouncing conkers, each 10 damage
- * (r = 1.2 m). Bank it into a pit for a very bad day.
+ * Conker Splitter: a fused husk (2 s) that bursts into six bouncing conkers, each 18 damage
+ * (r = 1.6 m), after the husk itself hits for 32. Bank it into a pit for a very bad day.
  */
 export const conkerSplitter = {
   id: 'base:conker-splitter',
@@ -13,12 +13,14 @@ export const conkerSplitter = {
   fuseSeconds: 2,
   motion: { kind: 'bounce', restitution: 0.5, friction: 0.2, rollDrag: 0.35 },
   effects: [
+    { type: 'carve', radius: 1.2, power: 12 },
+    { type: 'damage', radius: 2.2, maxDamage: 32, knockback: 8, falloff: 'linear' },
     {
       type: 'spawn',
       spawn: { what: 'projectiles', weaponId: 'base:conker', count: 6, speed: 7, spread: 0.9 },
     },
   ],
-  aiHint: { radius: 3, maxDamage: 26, knockback: 4 },
+  aiHint: { radius: 3, maxDamage: 45, knockback: 8 },
   ammo: 2,
   requiresTech: 'heavy-pebbles',
 } satisfies WeaponDefinition;
@@ -34,7 +36,7 @@ export const conker = {
   motion: { kind: 'bounce', restitution: 0.55, friction: 0.25, rollDrag: 0.5 },
   effects: [
     { type: 'carve', radius: 0.8, power: 9 },
-    { type: 'damage', radius: 1.2, maxDamage: 10, knockback: 4, falloff: 'linear' },
+    { type: 'damage', radius: 1.6, maxDamage: 18, knockback: 7, falloff: 'linear' },
   ],
   ammo: 0,
 } satisfies WeaponDefinition;

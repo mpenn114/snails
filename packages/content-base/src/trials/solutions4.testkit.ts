@@ -3,8 +3,7 @@ import type { TrialAction } from '@snails/core';
 /** A three-star script for every trial of chapter 4 (found by search, replayed by the test). */
 export const solutions: Record<string, TrialAction[]> = {
   conkered: [
-    { type: 'fire', weapon: 'base:conker-splitter', angle: 0.35, power: 0.165, facing: 0 },
-    { type: 'fire', weapon: 'base:conker-splitter', angle: 0.15, power: 0.255, facing: 0 },
+    { type: 'fire', weapon: 'base:conker-splitter', angle: 0.15, power: 0.21, facing: 0.07 },
   ],
   'egg-on-face': [{ type: 'fire', weapon: 'base:egg-timer', angle: 0.75, power: 0.75, facing: 0 }],
   seasoned: [{ type: 'fire', weapon: 'base:salt-shaker', angle: 0.75, power: 0.345, facing: 0 }],

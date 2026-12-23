@@ -55,6 +55,8 @@ function scanSpawn(spawn: Rec, out: WeaponStats): void {
   if (spawn.what === 'area') return scanArea(spawn.areaId, out);
   const child = subMunitions.find((w) => w.id === spawn.weaponId);
   if (!child) return;
+  // The card shows one sub-munition times their number, not the bigger blast that released them.
+  if (num(spawn.count) > 1) out.damage = 0;
   scan(child.effects, out);
   out.hits = Math.max(out.hits, num(spawn.count));
 }

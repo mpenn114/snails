@@ -83,9 +83,9 @@ describe('base:shell-bash', () => {
     const events = fire(sim, shellBash.id, 0, 0);
     const dmg = events.filter((e) => e.type === 'snailDamaged');
     expect(dmg).toHaveLength(1);
-    expect(dmg[0]).toMatchObject({ snailId: 'b1', amount: 20 });
+    expect(dmg[0]).toMatchObject({ snailId: 'b1', amount: 30 });
     const b = sim.state.teams[1]?.snails[0];
-    expect(b?.health).toBe(80);
+    expect(b?.health).toBe(70);
     expect(b?.velocity.x).toBeGreaterThan(8);
     expect(b?.grounded).toBe(false);
     const a = sim.state.teams[0]?.snails[0];

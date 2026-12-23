@@ -8,6 +8,7 @@ import {
   teamMarkerHtml,
   hatArtSvg,
 } from '@snails/render';
+import { hatEarned } from '../profile/store';
 import { readyCount } from './lobby-logic';
 import { injectDisplayMenuStyles } from './lobby-css';
 import { encodeQr, qrToSvg } from './qr';
@@ -70,7 +71,7 @@ function stateBadge(p: LobbyPlayer): string {
 /** One player card: avatar, team name, player, state and the snail names that will play. */
 /** The team's chosen hat, perched on its card portrait. */
 function hatBadge(hat: string | undefined): string {
-  return hat ? `<span class="hat">${hatArtSvg(hat)}</span>` : '';
+  return hat ? `<span class="hat${hatEarned(hat) ? ' gold' : ''}">${hatArtSvg(hat)}</span>` : '';
 }
 
 function teamCard(p: LobbyPlayer, snails: number, index: number, fresh: boolean): string {
@@ -130,7 +131,7 @@ const SOLO_BUTTON = `<button type="button" class="solo-btn"><span class="big">Pl
 
 /** The title screen markup for a model. */
 export function lobbyHtml(m: LobbyModel, fresh: ReadonlySet<string> = new Set()): string {
-  return `<header class="title-logo">${logoHtml('Slow. Slimy. Explosive.')}</header>
+  return `<nav class="title-links"><button type="button" class="trophy-btn">Trophy shell</button><button type="button" class="about-btn">Credits</button></nav><header class="title-logo">${logoHtml('Slow. Slimy. Explosive.')}</header>
     <section class="players">${playersHtml(m, fresh)}</section>
     <section class="join-panel">${joinHtml(m)}</section>
     <footer class="title-bar">${SOLO_BUTTON}${TRIALS_BUTTON}<div class="rules">${rulesHtml(m.settings)}</div></footer>`;
@@ -144,6 +145,8 @@ export interface LobbyScreen {
   onSolo(fn: () => void): void;
   /** Sets what the "Trials" button does. */
   onTrials(fn: () => void): void;
+  onTrophies(fn: () => void): void;
+  onAbout(fn: () => void): void;
 }
 
 /** Updates only the regions that changed, so animations do not restart on every roster message. */
@@ -166,7 +169,9 @@ export function mountLobbyScreen(root: HTMLElement): LobbyScreen {
   let built = false;
   let solo = (): void => {};
   let trialsFn = (): void => {};
+  const links = new Map<string, () => void>();
   el.addEventListener('click', (e) => {
+    for (const [sel, fn] of links) if ((e.target as HTMLElement).closest(sel)) fn();
     if ((e.target as HTMLElement).closest('.solo-btn')) solo();
     if ((e.target as HTMLElement).closest('.trials-btn')) trialsFn();
   });
@@ -191,6 +196,8 @@ export function mountLobbyScreen(root: HTMLElement): LobbyScreen {
       built = false;
       last.clear();
     },
+    onTrophies: (fn) => void links.set('.trophy-btn', fn),
+    onAbout: (fn) => void links.set('.about-btn', fn),
     onTrials: (fn) => {
       trialsFn = fn;
     },
