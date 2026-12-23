@@ -1,6 +1,13 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { EYE_HEIGHT, EyeCamera, eyeFov, eyePosition, lookDirection } from './eye-view.js';
+import {
+  EYE_HEIGHT,
+  EyeCamera,
+  eyeFov,
+  eyePosition,
+  hidesView,
+  lookDirection,
+} from './eye-view.js';
 
 const snail = { x: 10, y: 5, z: 10 };
 
@@ -36,6 +43,9 @@ describe('snail-eye view', () => {
     const rock = eyePosition(aim, { isSolid: (p) => p.y < 7 });
     expect(rock.y).toBeGreaterThanOrEqual(7);
     const crowd = eyePosition(aim, { others: [{ x: 10.5, y: 5, z: 10 }] });
+    // A snail a couple of metres ahead is shown see-through instead.
+    expect(hidesView(aim, { x: 12, y: 5, z: 10 })).toBe(true);
+    expect(hidesView(aim, { x: 8, y: 5, z: 10 })).toBe(false);
     expect(crowd.y).toBeGreaterThanOrEqual(5 + 1.7);
   });
 

@@ -1,6 +1,6 @@
 import { aimAidFor, limitAimHint, type AimAid } from '@snails/core';
 import { technologies } from '@snails/content-base';
-import { collectOccluders, createAimHint, EyeCamera } from '@snails/render';
+import { collectOccluders, createAimHint, EyeCamera, hidesView } from '@snails/render';
 import type { AimHint, MatchRenderer } from '@snails/render';
 import type { GameSnapshot, WeaponDefinition } from '@snails/core';
 import type { AimStore } from '../controls/aim-store';
@@ -155,17 +155,20 @@ export class AimView {
     aim: { angle: number; facing?: number },
   ): void {
     const grid = this.deps.renderer.terrainReplica?.grid;
-    const others = (this.snapshot?.teams ?? [])
+    const near = (this.snapshot?.teams ?? [])
       .flatMap((t) => t.snails)
-      .filter((n) => n.id !== snail.id && n.alive)
-      .map((n) => n.position);
+      .filter((n) => n.id !== snail.id && n.alive);
+    const others = near.map((n) => n.position);
+    const eye = {
+      position: snail.position,
+      facing: aim.facing ?? snail.facing,
+      angle: aim.angle,
+    };
+    this.deps.renderer.facing.setGhosts(
+      near.filter((n) => hidesView(eye, n.position)).map((n) => n.id),
+    );
     this.eyes.set(
-      {
-        position: snail.position,
-        facing: aim.facing ?? snail.facing,
-        angle: aim.angle,
-        zoom: this.deps.store.state.zoom,
-      },
+      { ...eye, zoom: this.deps.store.state.zoom },
       { others, props: this.scenery(), ...(grid ? { isSolid: (p) => grid.isSolid(p) } : {}) },
     );
   }
@@ -212,6 +215,7 @@ export class AimView {
   }
 
   private hide(): void {
+    this.deps.renderer.facing.setGhosts([]);
     this.props = null;
     const fired = (this.snapshot?.projectiles.length ?? 0) > 0;
     this.eyes.set(null, {}, fired ? WATCH_SECONDS : 0);

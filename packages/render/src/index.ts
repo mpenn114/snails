@@ -69,6 +69,7 @@ export {
   EyeCamera,
   eyeFov,
   eyePosition,
+  hidesView,
   lookDirection,
 } from './camera/eye-view.js';
 export type { EyeAim, EyeSurroundings } from './camera/eye-view.js';
