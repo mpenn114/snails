@@ -6,6 +6,8 @@ import type { TeamResearchView } from './research/shell-look.js';
 
 /** Everything the renderer needs to draw one snail (possibly interpolated). */
 export interface SnailView {
+  /** True while its tag, bar and turn marker are hidden (the local player is aiming). */
+  bare?: boolean;
   id: string;
   teamId: string;
   /** Team slot (index in the snapshot's team list); selects the shell pattern. */

@@ -1,3 +1,4 @@
+import { loadPrefs, updatePrefs } from './prefs-store';
 import { loadAudioSettings, saveAudioSettings } from '@snails/render';
 import { AUDIO_CHANGED_EVENT, MUTE_KEY } from '../feedback/audio';
 import {
@@ -39,10 +40,19 @@ function build(doc: Document): HTMLElement {
     <div class="a11y-panel" role="dialog" aria-label="Accessibility settings"><h2>Accessibility</h2>
       <div class="row" role="group" aria-label="Text size">${sizes}</div>
       <label><input type="checkbox" class="rm" /> Reduce motion</label>
+      <label><input type="checkbox" class="classic" /> Classic charge (hold Fire)</label>
       <div class="row"><button type="button" class="tut-again">How to play</button></div>
       <label><input type="checkbox" class="snd-mute" /> Mute sound</label>
       <label>Volume <input type="range" class="snd-vol" min="0" max="100" step="5" aria-label="Volume" /></label></div>`;
   return root;
+}
+
+/** The "Classic charge" option: hold Fire to charge power instead of the slider. */
+function wireClassicCharge(el: HTMLElement, storage: Storage | undefined): void {
+  const box = el.querySelector<HTMLInputElement>('.classic');
+  if (!box) return;
+  box.checked = loadPrefs(storage).classicCharge;
+  box.addEventListener('change', () => updatePrefs(storage, { classicCharge: box.checked }));
 }
 
 /**
@@ -82,6 +92,7 @@ export function mountA11yPanel(
     b.addEventListener('click', () => set({ ...s, textSize: b.dataset.size as TextSize }));
   }
   rm.addEventListener('change', () => set({ ...s, reducedMotion: rm.checked }));
+  wireClassicCharge(el, storage);
   el.querySelector('.tut-again')?.addEventListener('click', () => {
     saveTutorialSeen(storage, false);
     panel.classList.remove('on');

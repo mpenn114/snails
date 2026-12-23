@@ -5,7 +5,7 @@ import {
   chromium,
   devices,
   fail,
-  holdFire,
+  tapFire,
   startServer,
   step,
   teamOf,
@@ -125,7 +125,7 @@ try {
       await active.page.waitForTimeout(300);
       if (done()) break;
       if (tries > 0) retries.push(Date.now());
-      await holdFire(active.page, 600);
+      await tapFire(active.page);
       const until10 = Date.now() + 10000;
       while (!done() && Date.now() < until10) await active.page.waitForTimeout(250);
     }

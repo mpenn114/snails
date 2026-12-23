@@ -373,9 +373,10 @@ export class SnailMesh {
     this.bodyGroup.visible = true;
     this.contactShadow.rotation.y = v.facing;
     this.contactShadow.visible = v.alive && v.grounded !== false;
-    this.barGroup.visible = v.alive;
-    this.nameTag.visible = v.alive && v.isActive;
-    this.marker.set(v.alive && v.isActive, v.colour);
+    const tagged = v.alive && v.bare !== true;
+    this.barGroup.visible = tagged;
+    this.nameTag.visible = tagged && v.isActive;
+    this.marker.set(tagged && v.isActive, v.colour);
     this.labels.set(v.health, v.maxHealth, v.colour, slot, v.name, v.alive && v.isActive);
     wearHat(this.rig, this.assets, this.hatOverride ?? v.hat ?? defaultHat(this.hatKey));
     this.applyResearch(v);

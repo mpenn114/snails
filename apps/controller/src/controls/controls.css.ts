@@ -15,7 +15,29 @@ export const CONTROLS_CSS = `
 .ctl-knob{position:absolute;left:50%;top:50%;width:44%;height:44%;margin:-22% 0 0 -22%;border-radius:50%;pointer-events:none;
   background:radial-gradient(circle at 36% 30%,#fffdf6,#e9dcb8 60%,#c9b68a);border:2.5px solid var(--snl-ink);box-shadow:0 5px 0 rgba(0,0,0,.28),0 6px 14px rgba(0,0,0,.35)}
 .ctl-aim{position:absolute;right:0;top:20%;bottom:0;width:50%}
-.ctl-aimvis{position:absolute;width:26px;height:26px;margin:-13px;border-radius:50%;border:3px solid var(--snl-foam);box-shadow:0 0 0 2px rgba(0,0,0,.35);display:none}
+.ctl.aiming .ctl-aim{inset:0;width:auto}
+.ctl.aiming .ctl-stick,.ctl.aiming .ctl-jump,.ctl.aiming .ctl-flip,.ctl.aiming .ctl-pills{display:none}
+.ctl.aiming .ctl-wbtn{--dx:var(--arc);--dy:0px}
+.ctl-power,.ctl-nudge,.ctl-next{display:none}
+.ctl.aiming .ctl-power{display:flex}
+.ctl-power{--p:50%;position:absolute;right:calc(10px + var(--safe-r));bottom:calc(var(--cy) + var(--fire) / 2 + 14px);width:64px;height:min(250px,calc(100% - var(--cy) - var(--fire) / 2 - 84px));
+  flex-direction:column;align-items:center;gap:6px;cursor:ns-resize}
+.ctl-power-track{position:relative;flex:1;width:30px;border-radius:16px;background:rgba(var(--snl-ink-rgb),.8);border:2.5px solid var(--snl-paper);box-shadow:0 4px 12px rgba(0,0,0,.35);pointer-events:none}
+.ctl-power-fill{position:absolute;left:3px;right:3px;bottom:3px;height:calc(var(--p) - 6px);border-radius:12px;background:linear-gradient(0deg,#9ae4ee,#ffd23e 60%,#ff5a36);background-attachment:fixed}
+.ctl-power-knob{position:absolute;left:50%;bottom:var(--p);width:56px;height:26px;margin:0 0 -13px -28px;border-radius:13px;background:linear-gradient(180deg,#fffdf6,#e2d0a2);border:2.5px solid var(--snl-ink);box-shadow:0 3px 0 rgba(0,0,0,.35)}
+.ctl-power-pct{padding:1px 8px;border-radius:999px;background:var(--snl-ink);color:var(--snl-paper);font:900 var(--snl-text-s) var(--snl-font);font-variant-numeric:tabular-nums}
+.ctl-power:focus-visible{outline:3px solid var(--snl-foam);border-radius:12px}
+.ctl.aiming .ctl-nudge{display:grid}
+@media (orientation:portrait){body:has(.ctl.aiming) .spec-hp{display:none}}
+.ctl-nudge svg{width:20px;height:20px;pointer-events:none}
+.ctl-nudge{position:absolute;left:calc(12px + env(safe-area-inset-left));bottom:calc(12px + var(--safe-b));grid-template-areas:'. u .' 'l . r' '. d .';grid-template-columns:48px 48px 48px;gap:2px}
+.ctl-nudge button{width:48px;height:48px;border-radius:14px;border:2px solid rgba(var(--snl-paper-rgb),.5);background:rgba(var(--snl-ink-rgb),.7);color:var(--snl-paper);font:700 18px var(--snl-font);cursor:pointer}
+.ctl-nudge button:active{background:var(--snl-accent);color:var(--snl-ink)}
+.ctl-nudge [data-n=up]{grid-area:u}.ctl-nudge [data-n=down]{grid-area:d}.ctl-nudge [data-n=left]{grid-area:l}.ctl-nudge [data-n=right]{grid-area:r}
+.ctl.aiming .ctl-next{display:flex}
+.ctl-next{position:absolute;left:calc(12px + env(safe-area-inset-left));bottom:calc(172px + var(--safe-b));min-height:48px;padding:0 14px;align-items:center;gap:8px;border-radius:999px;
+  border:2px solid rgba(var(--snl-paper-rgb),.5);background:rgba(var(--snl-ink-rgb),.82);color:var(--snl-paper);font:800 var(--snl-text-s) var(--snl-font);cursor:pointer}
+.ctl-next .snl-icon{width:22px;height:22px;pointer-events:none}
 .ctl-btn{--s:var(--side);--dx:0px;--dy:0px;--lip:#171322;position:absolute;width:var(--s);height:var(--s);padding:0;
   right:calc(var(--cx) + var(--dx) - var(--s) / 2);bottom:calc(var(--cy) + var(--dy) - var(--s) / 2);
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;border-radius:50%;border:2.5px solid var(--snl-ink);
@@ -54,7 +76,7 @@ export const CONTROLS_CSS = `
 .ctl-shell-time{position:absolute;top:-8px;right:-4px;min-width:32px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center;background:var(--snl-paper);color:var(--snl-ink);border:2.5px solid var(--snl-ink);font:900 var(--snl-text-m) var(--snl-font)}
 .ctl-shell-time:empty{display:none}
 .ctl.retreat .ctl-btn.ctl-shell{display:flex}
-.ctl.retreat .ctl-fire,.ctl.retreat .ctl-pills,.ctl.retreat .ctl-aim{display:none}
+.ctl.retreat .ctl-fire,.ctl.retreat .ctl-pills,.ctl.retreat .ctl-aim,.ctl.retreat .ctl-power,.ctl.retreat .ctl-nudge,.ctl.retreat .ctl-next{display:none}
 .ctl.retreat .ctl-aimbtn,.ctl.retreat .ctl-wbtn{opacity:.3;pointer-events:none}
 .ctl-gauge{position:absolute;width:134px;height:134px;right:calc(var(--cx) - 67px);bottom:calc(var(--cy) - 67px);pointer-events:none;display:none}
 .ctl-gauge.on,.ctl-gauge.hint{display:block}
