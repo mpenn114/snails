@@ -60,3 +60,4 @@ export * from './snail/snail-expression.js';
 export { runStudio } from './snail-studio.js';
 export * from './effects/emote-bubbles.js';
 export * from './effects/ghost-shot.js';
+export { showLoadingScreen, LOADING_TIPS } from './style/loading-screen.js';

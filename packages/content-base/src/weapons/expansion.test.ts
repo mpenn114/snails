@@ -107,6 +107,24 @@ describe('expansion weapons', () => {
     expect(Math.abs(enemy(m).position.x - near.x)).toBeLessThan(before);
   });
 
+  it.each([2.5, 4, 5.5])('Dew Whirl gathers a snail %s m away in the eye, then blasts it', (d) => {
+    const m = match();
+    const at = spot(m);
+    const eye = { x: at.x - d, y: at.y - 0.4, z: at.z };
+    step(m, 30);
+    let closest = Infinity;
+    const events = detonate(m, 'dew-whirl', eye);
+    for (let i = 0; i < 60; i++) {
+      closest = Math.min(
+        closest,
+        Math.hypot(enemy(m).position.x - eye.x, enemy(m).position.z - eye.z),
+      );
+      events.push(...step(m, 1));
+    }
+    expect(closest).toBeLessThan(1.5);
+    expect(events.some((e) => e.type === 'snailDamaged' && e.snailId === enemy(m).id)).toBe(true);
+  });
+
   it('Pepper Sneeze shoves hard without carving', () => {
     const m = match();
     step(m, 30);
@@ -122,17 +140,26 @@ describe('expansion weapons', () => {
     expect(m.sim.terrain.data.filter((v) => v < 0).length).toBe(solid);
   });
 
-  it('Seed Pod Mine arms next turn, then beeps and pops when a snail is near', () => {
+  it('Seed Pod Mine arms after 2 s and catches a snail already standing there', () => {
     const m = match();
     const at = spot(m);
-    detonate(m, 'seed-pod-mine', { x: at.x + 1, y: at.y - 0.4, z: at.z });
-    const mine = m.sim.state.objects?.find((o) => o.kind === 'mine');
-    expect(mine?.armIn).toBe(1);
+    const events = detonate(m, 'seed-pod-mine', { x: at.x + 1, y: at.y - 0.4, z: at.z });
     expect(enemy(m).health).toBe(100);
-    const events = turns(m, 2);
+    events.push(...step(m, 240));
     expect(events.some((e) => e.type === 'objectTriggered')).toBe(true);
     expect(enemy(m).health).toBeLessThan(100);
     expect(m.sim.state.objects?.filter((o) => o.kind === 'mine')).toHaveLength(0);
+  });
+
+  it('Boom Radish goes off five seconds after it lands, for 75 on a direct hit', () => {
+    const m = match();
+    const at = spot(m);
+    const events = detonate(m, 'boom-radish', { x: at.x, y: at.y, z: at.z });
+    events.push(...step(m, 120));
+    expect(enemy(m).health).toBe(100);
+    events.push(...step(m, 180));
+    expect(events.some((e) => e.type === 'scheduledFired')).toBe(true);
+    expect(enemy(m).health).toBeLessThanOrEqual(40);
   });
 
   it('Conker Splitter bursts into six conkers', () => {

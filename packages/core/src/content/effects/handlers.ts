@@ -50,6 +50,7 @@ const damage: EffectHandler<EffectOf<'damage'>> = (ctx, e, at, source) => {
       maxDamage: techWeaponStat(ctx, source, 'damage', e.maxDamage),
       knockback: e.knockback ?? 0,
       falloff: e.falloff ?? 'linear',
+      ...(e.lift !== undefined ? { lift: e.lift } : {}),
     },
     source,
     e.announce !== false,

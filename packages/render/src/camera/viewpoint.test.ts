@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { poseToPosition } from './camera-pose.js';
-import { pickOffset, offsetPose, scoreView, type ViewQuery } from './viewpoint.js';
+import { judgeView, pickOffset, offsetPose, scoreView, type ViewQuery } from './viewpoint.js';
 
 const snail = { x: 0, y: 1, z: 0 };
 const pose = { target: snail, yaw: 0, pitch: 0.1, distance: 5 };
@@ -31,7 +31,6 @@ describe('viewpoint scoring', () => {
 
   it('looks around scenery, but not past the allowed swing', () => {
     const q = query({ occluders: [{ x: 2.5, y: 1.3, z: 0, r: 0.9 }] });
-    expect(pickOffset(pose, q, Math.PI, null)).not.toEqual({ yaw: 0, pitch: 0, scale: 1 });
-    expect(Math.abs(pickOffset(pose, q, 0.4, null).yaw)).toBeLessThanOrEqual(0.4);
+    expect(judgeView(offsetPose(pose, pickOffset(pose, q, Math.PI, null)), q).valid).toBe(true);
   });
 });

@@ -58,6 +58,7 @@ export function scheduleEffect(
       ownerSnailId: source.ownerSnailId,
       position,
       turnsLeft: e.turns,
+      ...(e.turns === 0 ? { secondsLeft: e.seconds ?? 1 } : {}),
       ...(stuckTo ? { stickSnailId: stuckTo.id } : {}),
       effects: e.effects.map((x) => ({ ...x })),
       telegraph: { radius: e.telegraph.radius, style: e.telegraph.style ?? 'strike' },
@@ -77,19 +78,10 @@ export function scheduleEffect(
   }
 }
 
-/**
- * Turn-start hook body: every scheduled effect spends one turn; those reaching 0 are removed
- * and their effects run at their position, in creation order (`scheduledFired` first). If the
- * active snail dies, its turn is skipped.
- */
-export function processScheduledAtTurnStart(ctx: EffectContext): void {
-  const due: ScheduledEffect[] = [];
-  for (const s of ctx.state.scheduled) {
-    s.turnsLeft -= 1;
-    if (s.turnsLeft <= 0) due.push(s);
-  }
+/** Removes `due` from the queue and runs their effects, announcing each. */
+function fire(ctx: EffectContext, due: ScheduledEffect[]): void {
   if (due.length === 0) return;
-  ctx.state.scheduled = ctx.state.scheduled.filter((s) => s.turnsLeft > 0);
+  ctx.state.scheduled = ctx.state.scheduled.filter((s) => !due.includes(s));
   for (const s of due) {
     ctx.emit({
       type: 'scheduledFired',
@@ -102,8 +94,35 @@ export function processScheduledAtTurnStart(ctx: EffectContext): void {
   skipTurnIfActiveDead(ctx);
 }
 
-/** Registers the `scheduled` turn-start hook for `content`. */
+/**
+ * Turn-start hook body: every effect waiting on turns spends one; those reaching 0 are removed
+ * and their effects run at their position, in creation order (`scheduledFired` first). If the
+ * active snail dies, its turn is skipped.
+ */
+export function processScheduledAtTurnStart(ctx: EffectContext): void {
+  const due: ScheduledEffect[] = [];
+  for (const s of ctx.state.scheduled) {
+    if (s.secondsLeft !== undefined) continue;
+    s.turnsLeft -= 1;
+    if (s.turnsLeft <= 0) due.push(s);
+  }
+  fire(ctx, due);
+}
+
+/** Per-tick body: counts down the same-turn effects and runs those whose time is up. */
+export function processScheduledTick(ctx: EffectContext): void {
+  const due: ScheduledEffect[] = [];
+  for (const s of ctx.state.scheduled ?? []) {
+    if (s.secondsLeft === undefined) continue;
+    s.secondsLeft -= ctx.dt;
+    if (s.secondsLeft <= 0) due.push(s);
+  }
+  fire(ctx, due);
+}
+
+/** Registers the delayed-effect system and turn-start hook for `content`. */
 export function registerScheduledHook(sim: Simulation, content: MatchContent): void {
+  sim.addSystem('scheduled', (ctx) => processScheduledTick(withContent(ctx, content)));
   sim.registerTurnStartHook('scheduled', (ctx) =>
     processScheduledAtTurnStart(withContent(ctx, content)),
   );

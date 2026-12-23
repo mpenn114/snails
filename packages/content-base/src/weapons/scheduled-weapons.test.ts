@@ -140,7 +140,7 @@ describe('base:spore-cloud', () => {
 });
 
 describe('base:beetle-barrage', () => {
-  it('schedules six telegraphed shells across a line, 2 turns ahead, with no immediate damage', () => {
+  it('schedules six telegraphed shells across a line, seconds ahead, with no immediate damage', () => {
     const at = landing('base:beetle-barrage');
     const sim = setup({ x: at.x, y: 6, z: at.z });
     const events = fire(sim, 'base:beetle-barrage');
@@ -150,27 +150,24 @@ describe('base:beetle-barrage', () => {
     expect(new Set(sim.state.scheduled.map((s) => s.groupId)).size).toBe(1);
     const xs = sim.state.scheduled.map((s) => s.position.x);
     expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(12);
-    expect(sim.state.scheduled.every((s) => s.turnsLeft === 2)).toBe(true);
+    expect(sim.state.scheduled.every((s) => s.turnsLeft === 0 && (s.secondsLeft ?? 0) > 0)).toBe(
+      true,
+    );
     expect(sim.state.scheduled.every((s) => Math.abs(s.position.y - 5.5) < 0.2)).toBe(true);
     expect(events.some((e) => e.type === 'snailDamaged')).toBe(false);
   });
 
-  it('shows the line for one full turn, then lands 30 damage per shell', () => {
+  it('lands about two seconds later in the same turn, 30 damage per shell', () => {
     const at = landing('base:beetle-barrage');
     // The line spans x +/- 6 around the target with shells every 2.4 m; stand on the second one.
     const sim = setup({ x: at.x - 3.6, y: 6, z: at.z });
     const victim = sim.state.teams[1]?.snails[0];
-    fire(sim, 'base:beetle-barrage');
-    const first = nextTurn(sim);
-    expect(first.some((e) => e.type === 'scheduledFired')).toBe(false);
-    expect(sim.state.scheduled).toHaveLength(6);
-    expect(victim?.health).toBe(100);
-    const second = nextTurn(sim);
-    expect(second.filter((e) => e.type === 'scheduledFired')).toHaveLength(6);
+    const events = fire(sim, 'base:beetle-barrage');
+    for (let i = 0; i < 180; i++) events.push(...sim.step());
+    expect(events.filter((e) => e.type === 'scheduledFired')).toHaveLength(6);
     expect(sim.state.scheduled).toHaveLength(0);
-    expect(second.filter((e) => e.type === 'terrainCarved')).toHaveLength(6);
-    const dmg = second.filter((e) => e.type === 'snailDamaged' && e.snailId === 'b1');
-    expect(dmg.length).toBeGreaterThanOrEqual(1);
+    expect(events.filter((e) => e.type === 'terrainCarved')).toHaveLength(6);
+    const dmg = events.filter((e) => e.type === 'snailDamaged' && e.snailId === 'b1');
     expect(dmg[0]).toMatchObject({ cause: 'explosion', sourceSnailId: 'a1' });
     expect(victim?.health).toBeLessThan(100);
     expect(victim?.health).toBeGreaterThanOrEqual(100 - 30 * 3);

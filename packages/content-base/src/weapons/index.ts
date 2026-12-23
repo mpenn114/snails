@@ -1,3 +1,4 @@
+import { boomRadish } from './boom-radish.js';
 import type { WeaponDefinition } from '@snails/core';
 import { acidRain } from './acid-rain.js';
 import { beetleBarrage } from './beetle-barrage.js';
@@ -39,6 +40,7 @@ export {
   dewWhirl,
   pepperSneeze,
   seedPodMine,
+  boomRadish,
   conkerSplitter,
   acidRain,
   eggTimer,
@@ -70,6 +72,7 @@ export const weapons: WeaponDefinition[] = [
   dewWhirl,
   pepperSneeze,
   seedPodMine,
+  boomRadish,
   conkerSplitter,
   acidRain,
   eggTimer,

@@ -1,4 +1,4 @@
-import type { SimEvent, Vec3 } from '@snails/core';
+import type { GameSnapshot, SimEvent, Vec3 } from '@snails/core';
 import type { MatchRenderer } from '@snails/render';
 
 /** Hooks a capture script uses to set off blasts and step time (see `e2e/vfx-sheet.mjs`). */
@@ -6,6 +6,10 @@ export interface BoomHooks {
   __boom?: (radius: number, weaponId: string, x: number, z: number) => Promise<Vec3>;
   __advance?: (frames: number, stride?: number) => Promise<void>;
   __look?: (at: Vec3, distance: number) => void;
+  /** Splashes into the first open water found walking away from the origin. */
+  __splash?: (radius: number) => Vec3;
+  /** Crawls the first snail along +x for `steps` steps, to lay a slime trail. */
+  __walk?: (steps: number) => Promise<Vec3>;
 }
 
 const FRAME_MS = 1000 / 60;
@@ -32,6 +36,35 @@ export function installBoomHooks(
   w.__look = (at, distance) => {
     pose.look = { x: at.x, y: at.y + distance * 0.1, z: at.z };
     pose.eye = { x: at.x + distance * 0.4, y: at.y + distance * 0.65, z: at.z + distance * 0.65 };
+  };
+  w.__splash = (radius) => {
+    let x = origin.x;
+    const z = origin.z;
+    while (surface(renderer, x, z, -1) > 0 && x < origin.x + 80) x += 1;
+    x += 3;
+    // The splash layer is internal to the renderer; only this capture harness reaches in.
+    const { built } = renderer as unknown as {
+      built: { splashes: { spawn(s: { x: number; z: number; radius: number }): void } };
+    };
+    built.splashes.spawn({ x, z, radius });
+    return { x, y: 0, z };
+  };
+  w.__walk = async (steps) => {
+    const { buffer } = renderer as unknown as {
+      buffer: { getState(): { snapshot: GameSnapshot } | null };
+    };
+    const snapshot = structuredClone(buffer.getState()!.snapshot);
+    const snail = snapshot.teams[0]!.snails[0]!;
+    const lift = snail.position.y - surface(renderer, snail.position.x, snail.position.z, 0);
+    for (let i = 0; i < steps; i++) {
+      const x = snail.position.x + 0.15;
+      const y = surface(renderer, x, snail.position.z, snail.position.y) + lift;
+      snail.position = { x, y, z: snail.position.z };
+      snapshot.tick += 3;
+      renderer.pushSnapshot(structuredClone(snapshot));
+      await frame(100);
+    }
+    return snail.position;
   };
   w.__boom = async (radius, weaponId, dx, dz) => {
     const x = origin.x + dx;
