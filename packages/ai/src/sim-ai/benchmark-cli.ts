@@ -3,6 +3,7 @@ import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { loadContentPacks, TERRAIN_STYLES, type TerrainStyle } from '@snails/core';
 import { basePack } from '@snails/content-base';
+import { formatKnockback } from './knockback.js';
 import { formatBench, runBenchMatch, type BenchRow } from './benchmark.js';
 
 /**
@@ -63,6 +64,7 @@ async function runAll(): Promise<void> {
   };
   await Promise.all(Array.from({ length: availableParallelism() }, worker));
   console.log(formatBench(rows));
+  console.log(`\n${formatKnockback(loadContentPacks([basePack]).registries)}`);
 }
 
 const child = TERRAIN_STYLES.find((s) => s === arg('child'));
