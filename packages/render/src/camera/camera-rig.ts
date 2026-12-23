@@ -150,7 +150,7 @@ export class CameraRig {
   private scenery: readonly Occluder[] = [];
   private readonly walk = new WalkCamera();
   private walking = false;
-  private walkedId: string | undefined;
+  private walkedId: string | null | undefined;
   private shotKind = '';
   /** Verifies the picture really on screen. */
   readonly watch = new ViewWatch();
