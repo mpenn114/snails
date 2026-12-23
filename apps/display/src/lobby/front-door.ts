@@ -1,5 +1,5 @@
 import type { ClientMessage, ServerMessage } from '@snails/protocol';
-import type { MatchRenderer } from '@snails/render';
+import type { InsetRenderer, MatchRenderer } from '@snails/render';
 import { bindPads } from '../local/input';
 import { moveFocus } from '../local/overlays';
 import { basePack } from '@snails/content-base';
@@ -25,6 +25,8 @@ export interface FrontDoorDeps {
   lobby: LobbyScreen;
   wsUrl: string;
   still: boolean;
+  /** The TV's WebGL renderer, once a match has one. */
+  gl(): InsetRenderer | null;
   /** Ends the TV's victory sequence when someone asks for the lobby. */
   dismissVictory(): void;
 }
@@ -73,7 +75,11 @@ function mountProgression(root: HTMLElement, lobby: LobbyScreen): ProfileScreens
  */
 export function mountFrontDoor(deps: FrontDoorDeps): void {
   const diorama = createDiorama({ renderer: deps.renderer, still: deps.still });
-  const local = mountLocalPlay({ root: deps.root, wsUrl: deps.wsUrl });
+  const local = mountLocalPlay({
+    root: deps.root,
+    wsUrl: deps.wsUrl,
+    view: { renderer: deps.renderer, gl: deps.gl },
+  });
   deps.lobby.onSolo(() => local.openSetup());
   bindTitlePad(deps.root);
   const trials = mountTrials({

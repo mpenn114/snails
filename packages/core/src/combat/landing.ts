@@ -1,5 +1,7 @@
-import { predictHits, predictShot } from '@snails/core';
-import type { GameSnapshot, SdfGrid, Vec3, WeaponDefinition } from '@snails/core';
+import type { GameSnapshot, Vec3 } from '../state/types.js';
+import type { SdfGrid } from '../terrain/sdf-grid.js';
+import type { WeaponDefinition } from '../content/types.js';
+import { predictHits, predictShot } from './predict-shot.js';
 
 /** A snail named on the landing read-out. */
 export interface LandingSnail {

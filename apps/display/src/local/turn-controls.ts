@@ -9,9 +9,9 @@ const MAX_ANGLE = Math.PI / 2 - 0.02;
 const AIM_RATE = 1.1;
 /** Radians of elevation per dragged pixel. */
 const DRAG_AIM = 0.006;
-/** Turn input per dragged pixel, and how fast the drag turn fades per tick. */
-const DRAG_TURN = 0.06;
-const DRAG_DECAY = 0.55;
+/** Radians of yaw per dragged pixel, and the turn speed of held keys and sticks (rad/s). */
+const DRAG_YAW = 0.006;
+const YAW_RATE = 1.8;
 
 /** Power a turn starts with when none was set yet. */
 const DEFAULT_POWER = 0.6;
@@ -25,6 +25,8 @@ export interface TurnDeps {
   every(fn: () => void, ms: number): () => void;
   /** The currently selected weapon. */
   weapon(): WeaponLike | undefined;
+  /** The active snail's yaw as the server has it. */
+  facing?(): number | undefined;
 }
 
 /** Turns held actions and drags into protocol intents for one active turn. */
@@ -43,6 +45,8 @@ export interface TurnControls {
   readonly angle: number;
   /** The set power: what a click or the shoot button fires with. */
   readonly level: number;
+  /** Yaw aimed this turn (undefined until the player turns). */
+  readonly yaw: number | undefined;
   /** Charge level while holding fire, else null. */
   readonly power: number | null;
 }
@@ -52,33 +56,40 @@ interface State {
   angle: number;
   level: number;
   power: number | null;
-  dragTurn: number;
+  /** Absolute yaw aimed this turn; null keeps the snail's own. */
+  yaw: number | null;
+  /** An aim change not yet sent. */
+  dirty: boolean;
   lastMove: string;
   lastSteer: number;
   active: boolean;
   guided: boolean;
 }
 
-const turnInput = (s: State): number => {
-  const keys = (s.held.has('turnLeft') ? 1 : 0) - (s.held.has('turnRight') ? 1 : 0);
-  const v = keys !== 0 ? keys : s.dragTurn;
-  return Math.round(Math.max(-1, Math.min(1, v)) * 10) / 10;
-};
+/** Steering input of a guided shot from the held turn keys. */
+const turnInput = (s: State): number => held(s, 'turnLeft', 'turnRight');
 
-/** Sends a move or steer intent when the held input changed. */
+/** Sends a walk or steer intent when the held input changed. Aiming never moves the snail. */
 function syncMove(s: State, deps: TurnDeps): void {
-  const turn = turnInput(s);
   if (s.guided) {
+    const turn = turnInput(s);
     if (turn !== s.lastSteer) deps.send({ type: 'steer', input: -turn });
     s.lastSteer = turn;
     return;
   }
   const fwd = s.held.has('forward') ? 'right' : s.held.has('back') ? 'left' : 'stop';
-  const key = `${fwd}:${turn}`;
-  if (!s.active || key === s.lastMove) return;
-  s.lastMove = key;
-  deps.send({ type: 'move', direction: fwd, turn });
+  if (!s.active || fwd === s.lastMove) return;
+  s.lastMove = fwd;
+  deps.send({ type: 'move', direction: fwd, turn: 0 });
 }
+
+/** The current aim as an intent. */
+const aimIntent = (s: State): ClientMessage => ({
+  type: 'aim',
+  angle: s.angle,
+  power: s.level,
+  ...(s.yaw === null ? {} : { facing: s.yaw }),
+});
 
 function makeCharge(s: State, deps: TurnDeps): FireCharge {
   return createFireCharge({
@@ -103,48 +114,76 @@ function freshState(): State {
     angle: Math.PI / 4,
     level: DEFAULT_POWER,
     power: null,
-    dragTurn: 0,
-    lastMove: 'stop:0',
+    yaw: null,
+    dirty: false,
+    lastMove: 'stop',
     lastSteer: 0,
     active: false,
     guided: false,
   };
 }
 
-/** Changes of elevation and set power, relayed so the TV arc follows. */
+/** Changes of elevation, yaw and set power; `tick` relays them so the TV arc follows. */
 function aimers(
   s: State,
   deps: TurnDeps,
-  charge: FireCharge,
-): { aim(next: number): void; adjust(delta: number): void } {
-  const send = (): void => {
-    if (!charge.charging) deps.send({ type: 'aim', angle: s.angle, power: s.level });
-  };
+): { aim(next: number): void; turn(delta: number): void; adjust(delta: number): void } {
   return {
     aim: (next) => {
       const angle = Math.max(-MAX_ANGLE, Math.min(MAX_ANGLE, next));
       if (!s.active || angle === s.angle) return;
       s.angle = angle;
-      send();
+      s.dirty = true;
+    },
+    turn: (delta) => {
+      if (!s.active || s.guided || delta === 0) return;
+      const from = s.yaw ?? deps.facing?.() ?? 0;
+      s.yaw = Math.atan2(Math.sin(from + delta), Math.cos(from + delta));
+      s.dirty = true;
     },
     adjust: (delta) => {
       const level = Math.max(0.05, Math.min(1, s.level + delta));
       if (!s.active || level === s.level) return;
       s.level = level;
-      send();
+      s.dirty = true;
     },
   };
 }
 
+/** Sends the aim if it changed since the last time. */
+function flush(s: State, deps: TurnDeps, charging: boolean): void {
+  if (!s.dirty || charging) return;
+  s.dirty = false;
+  deps.send(aimIntent(s));
+}
+
 /** Fires at once with the set power (utilities and melee take none). */
 function shoot(s: State, deps: TurnDeps): void {
-  if (needsCharge(deps.weapon())) deps.send({ type: 'aim', angle: s.angle, power: s.level });
+  if (s.dirty || needsCharge(deps.weapon())) deps.send(aimIntent(s));
+  s.dirty = false;
   deps.send({ type: 'fire' });
 }
 
 /** Held stick, key and trigger input, applied once per tick. */
 function held(s: State, plus: Action, minus: Action): number {
   return (s.held.has(plus) ? 1 : 0) - (s.held.has(minus) ? 1 : 0);
+}
+
+/** Applies held input for `dt` seconds and relays what changed. */
+function advance(
+  s: State,
+  deps: TurnDeps,
+  charging: boolean,
+  to: ReturnType<typeof aimers>,
+  dt: number,
+): void {
+  const dir = held(s, 'aimUp', 'aimDown');
+  if (dir !== 0) to.aim(s.angle + dir * AIM_RATE * dt);
+  const push = held(s, 'powerUp', 'powerDown');
+  if (push !== 0) to.adjust(push * POWER_RATE * dt);
+  to.turn(turnInput(s) * YAW_RATE * dt);
+  flush(s, deps, charging);
+  syncMove(s, deps);
 }
 
 /**
@@ -154,13 +193,16 @@ function held(s: State, plus: Action, minus: Action): number {
 export function createTurnControls(deps: TurnDeps): TurnControls {
   const s = freshState();
   const charge = makeCharge(s, deps);
-  const { aim, adjust } = aimers(s, deps, charge);
+  const { aim, turn, adjust } = aimers(s, deps);
   return {
     adjust,
     press(a) {
       s.held.add(a);
       if (!s.active) return;
-      if (a === 'fire') charge.press();
+      if (a === 'fire') {
+        flush(s, deps, false);
+        charge.press();
+      }
       if (a === 'cancel') charge.cancel();
       if (a === 'shoot' && !charge.charging) shoot(s, deps);
       if (a === 'jump' || a === 'backflip') deps.send({ type: a });
@@ -174,30 +216,28 @@ export function createTurnControls(deps: TurnDeps): TurnControls {
     },
     drag(dx, dy) {
       if (!s.active) return;
-      s.dragTurn = Math.max(-1, Math.min(1, s.dragTurn - dx * DRAG_TURN));
+      turn(-dx * DRAG_YAW);
       aim(s.angle - dy * DRAG_AIM);
-      syncMove(s, deps);
     },
-    tick(dt) {
-      const dir = held(s, 'aimUp', 'aimDown');
-      const push = held(s, 'powerUp', 'powerDown');
-      if (push !== 0) adjust(push * POWER_RATE * dt);
-      if (dir !== 0) aim(s.angle + dir * AIM_RATE * dt);
-      s.dragTurn = Math.abs(s.dragTurn) < 0.1 ? 0 : s.dragTurn * DRAG_DECAY;
-      syncMove(s, deps);
-    },
+    tick: (dt) => advance(s, deps, charge.charging, { aim, turn, adjust }, dt),
     announce() {
-      if (s.active) deps.send({ type: 'aim', angle: s.angle, power: s.level });
+      if (s.active) deps.send(aimIntent(s));
     },
     setActive(active, guided = false) {
       if (!active) charge.cancel();
-      if (active && !s.active) s.lastMove = 'stop:0';
+      if (active && !s.active) {
+        s.lastMove = 'stop';
+        s.yaw = null;
+      }
       s.active = active;
       s.guided = guided;
       if (!guided) s.lastSteer = 0;
     },
     get angle() {
       return s.angle;
+    },
+    get yaw() {
+      return s.yaw ?? undefined;
     },
     get level() {
       return s.level;

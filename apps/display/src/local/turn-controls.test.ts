@@ -24,6 +24,16 @@ describe('turn controls', () => {
     expect(sent.filter((m) => m.type === 'aim').at(-1)).toMatchObject({ power: controls.level });
   });
 
+  it('turns by absolute facing without ever moving the snail', () => {
+    const { sent, controls } = setup();
+    controls.drag(-100, 0);
+    controls.press('turnLeft');
+    controls.tick(0.5);
+    expect(controls.yaw).toBeCloseTo(1.5);
+    expect(sent.filter((m) => m.type === 'move')).toEqual([]);
+    expect(sent.at(-1)).toMatchObject({ type: 'aim', facing: controls.yaw });
+  });
+
   it('keeps power within range and ignores input out of turn', () => {
     const { sent, controls } = setup();
     controls.adjust(5);

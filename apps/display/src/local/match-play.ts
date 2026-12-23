@@ -12,6 +12,7 @@ import { safeStorage } from '../hud/preferences';
 import { RESEARCH_TIP, createCoach, deedOf } from './coach';
 import { bindInput } from './input';
 import { createTurnControls } from './turn-controls';
+import { createSoloAim, type SoloAim, type SoloAimState, type SoloView } from './solo-aim';
 import { createOverlays, type Overlays } from './overlays';
 import { hudMarkup, windowStart, type HudState } from './hud-view';
 import type { SoloSession } from './session';
@@ -93,6 +94,8 @@ export interface MatchPlayDeps {
   onQuit(): void;
   /** A solo trial: no research, no versus end bar, restart instead of a new map. */
   trial?: boolean;
+  /** The TV's picture, for the landing cam. */
+  view?: SoloView | undefined;
 }
 
 class SoloMatch {
@@ -105,6 +108,7 @@ class SoloMatch {
   private readonly coach = createCoach(safeStorage());
   private tipFor = '';
   private readonly overlays: Overlays;
+  private readonly aim: SoloAim;
   private readonly offs: (() => void)[] = [];
   private readonly controls = createTurnControls({
     send: (m) => commander(this.s, this.deps.session)?.send(m),
@@ -117,9 +121,11 @@ class SoloMatch {
       return () => window.clearInterval(h);
     },
     weapon: () => weapons.find((w) => w.id === this.s.selected),
+    facing: () => this.aim.facing(),
   });
 
   constructor(private readonly deps: MatchPlayDeps) {
+    this.aim = createSoloAim(deps.root, deps.session.match, deps.view);
     this.s = fresh(deps.session.match);
     this.el.className = 'lh';
     this.bar.className = 'lh-bar';
@@ -190,6 +196,7 @@ class SoloMatch {
 
   private handle(m: ServerMessage): void {
     const s = this.s;
+    this.aim.handle(m);
     if (m.type === 'matchStarted') {
       this.s = fresh(m);
       this.overlays.close();
@@ -282,6 +289,7 @@ class SoloMatch {
 
   private paint(): void {
     const state = this.hud();
+    this.aim.show(this.aimState(state));
     const html = this.s.winner === undefined ? hudMarkup(state) : '';
     if (html !== this.last) this.bar.innerHTML = this.last = html;
     const passing = performance.now() < this.s.passUntil;
@@ -293,6 +301,14 @@ class SoloMatch {
       const text = `<small>Pass the controls to</small>`;
       this.pass.innerHTML = `${text}${name.replace(/[<>&]/g, '')}`;
     }
+  }
+
+  /** What the landing cam should show: only while this player can shoot. */
+  private aimState(state: HudState): SoloAimState | null {
+    const id = this.s.selected;
+    if (!state.mine || this.s.phase !== 'action' || this.overlays.open || !id) return null;
+    const { angle, level, power, yaw } = this.controls;
+    return { weaponId: id, angle, power: power ?? level, facing: yaw };
   }
 
   /** The next first-time hint, only while the player can act on it. */
@@ -310,6 +326,7 @@ class SoloMatch {
   destroy(): void {
     this.offs.forEach((off) => off());
     this.controls.setActive(false);
+    this.aim.dispose();
     this.el.remove();
   }
 }

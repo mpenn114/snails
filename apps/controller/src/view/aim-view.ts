@@ -1,10 +1,9 @@
-import { createAimHint } from '@snails/render';
+import { createAimHint, LandingView, type InsetCamera, type InsetRenderer } from '@snails/render';
+import { computeLanding } from '@snails/core';
 import type { AimHint, MatchRenderer } from '@snails/render';
 import type { GameSnapshot, WeaponDefinition } from '@snails/core';
 import type { AimStore } from '../controls/aim-store';
 import { aimHintInput, resolveAim } from './aim-input';
-import { computeLanding } from './landing';
-import { LandingView, type InsetCamera, type InsetRenderer } from './landing-view';
 import { nextTarget, yawToward } from './next-target';
 
 /** Inputs of the 3D aim view. */

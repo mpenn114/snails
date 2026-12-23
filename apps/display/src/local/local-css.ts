@@ -71,6 +71,7 @@ export const LOCAL_CSS = `
 .lh-nudge{pointer-events:auto;display:flex;gap:.6vw;align-items:center;padding:.6vh 1vw;border-radius:1vw;background:rgba(28,18,48,.94);border:.18vw solid #ffd666;font-size:1vw}
 .lh-nudge button{font-family:inherit;font-weight:800;font-size:1vw;color:inherit;background:#4a3a6b;border:0;border-radius:.7vw;padding:.6vh .9vw;cursor:pointer}
 .lh-nudge small{opacity:.7}
+.lh-cam .ctl-land{top:auto;left:1vw;bottom:13vh;width:19vw;z-index:9}.lh-cam .ctl-land canvas{width:19vw;height:10.86vw}.lh-cam .ctl-land{font-size:1vw}
 .lh-pass{position:absolute;left:50%;top:30%;transform:translateX(-50%);padding:2vh 3vw;border-radius:2vw;text-align:center;background:rgba(28,18,48,.94);border:.3vw solid var(--tc,#888);font-size:3vw;font-weight:900;animation:s-in .4s}
 .lh-pass small{display:block;font-size:1.3vw;opacity:.8}
 .lh-modal{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:auto;background:rgba(16,9,30,.45)}
