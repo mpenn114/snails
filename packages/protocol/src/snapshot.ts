@@ -346,6 +346,19 @@ function encodeScheduled(e: ScheduledState): z.infer<typeof WireScheduled> {
   ];
 }
 
+/** Wire tuples back to scheduled effects. */
+function decodeScheduled(list: z.infer<typeof WireScheduled>[] | undefined): ScheduledState[] {
+  return (list ?? []).map(([id, groupId, px, py, pz, radius, turnsLeft, style, secs]) => ({
+    id,
+    groupId,
+    position: dv(px, py, pz),
+    radius: dq(radius),
+    turnsLeft,
+    style: style === 1 ? ('arrival' as const) : ('strike' as const),
+    ...(secs > 0 ? { secondsLeft: dq(secs) } : {}),
+  }));
+}
+
 function encodeCrate(c: CrateState): z.infer<typeof WireCrate> {
   return [c.id, c.defId, q(c.position.x), q(c.position.y), q(c.position.z), c.grounded ? 1 : 0];
 }
@@ -418,17 +431,7 @@ export function decodeSnapshot(m: Snapshot): DecodedSnapshot {
       magnitude: dq(magnitude),
     })),
     areas: decodeAreas(m.areas),
-    scheduled: (m.scheduled ?? []).map(
-      ([id, groupId, px, py, pz, radius, turnsLeft, style, secs]) => ({
-        id,
-        groupId,
-        position: dv(px, py, pz),
-        radius: dq(radius),
-        turnsLeft,
-        style: style === 1 ? ('arrival' as const) : ('strike' as const),
-        ...(secs > 0 ? { secondsLeft: dq(secs) } : {}),
-      }),
-    ),
+    scheduled: decodeScheduled(m.scheduled),
     crates: (m.crates ?? []).map(([id, defId, px, py, pz, grounded]) => ({
       id,
       defId,
