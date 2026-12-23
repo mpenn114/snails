@@ -48,10 +48,16 @@ export function summarise(name, m, world, seconds) {
     left.set(team, (left.get(team) ?? 0) + Math.max(0, s.health));
   }
   const times = m.turnSeconds;
+  const rounds = Math.ceil(world.turns / teams);
+  // Unfinished matches: project from how fast health has been going.
+  const start =
+    (world.match?.settings.startingHealth ?? 100) * (world.match?.teams[0]?.snails.length ?? 3);
+  const worst = Math.max(0, ...[...left.values()].map((h) => start - h));
   return {
     scenario: name,
     finished: Boolean(world.ended),
-    rounds: Math.ceil(world.turns / teams),
+    rounds,
+    projectedRounds: world.ended ? rounds : worst ? Math.round((rounds * start) / worst) : null,
     healthLeft: [...left.values()].map(Math.round).join('/'),
     botShots: m.shots.bot,
     botHitRate: pct(m.hits.bot, m.shots.bot),

@@ -59,14 +59,15 @@ export function soloDriver(page) {
     walk: (ms) => hold('KeyW', ms),
     jump: () => page.keyboard.press('Space'),
     async aimBy(radians) {
-      const px = Math.max(-200, Math.min(200, -radians / 0.006));
-      await page.mouse.move(480, 270);
-      await page.mouse.move(480, 270 + px, { steps: 4 });
+      const px = Math.max(-150, Math.min(150, -radians / 0.006));
+      await page.mouse.move(320, 180);
+      await page.mouse.move(320, 180 + px, { steps: 3 });
     },
     async powerTo(target) {
       const now = await power();
       const notches = Math.round((target * 100 - now) / 4);
-      for (let i = 0; i < Math.abs(notches); i++) await page.mouse.wheel(0, notches > 0 ? -100 : 100);
+      for (let i = 0; i < Math.abs(notches); i++)
+        await page.mouse.wheel(0, notches > 0 ? -100 : 100);
     },
     async fire() {
       await page.mouse.down();
@@ -99,8 +100,14 @@ export function phoneDriver(page, sent) {
     power: () => number(page, PHONE.power, /(\d+)%/),
     turn: (dir, ms) => drag(page, PHONE.stick, dir > 0 ? -45 : 45, 0, ms),
     walk: (ms) => drag(page, PHONE.stick, 0, -45, ms),
-    jump: () => page.locator(PHONE.jump).last().click({ timeout: 3000 }).catch(() => {}),
-    aimBy: (radians) => drag(page, PHONE.aimArea, 0, Math.max(-150, Math.min(150, -radians / 0.006))),
+    jump: () =>
+      page
+        .locator(PHONE.jump)
+        .last()
+        .click({ timeout: 3000 })
+        .catch(() => {}),
+    aimBy: (radians) =>
+      drag(page, PHONE.aimArea, 0, Math.max(-150, Math.min(150, -radians / 0.006))),
     // Power is the length of the hold on Fire, so it is set and fired in one go.
     powerTo: async function (target) {
       this.holdMs = Math.max(200, target * 1800);

@@ -43,14 +43,25 @@ export async function playTurn(driver, world, grid, id, metrics) {
   }
   if (!(await driver.myTurn())) return;
   const from = me().position;
-  await faceTowards(driver, world, id, bearing(from, target.position) + gauss(NOISE.facing), metrics);
+  await faceTowards(
+    driver,
+    world,
+    id,
+    bearing(from, target.position) + gauss(NOISE.facing),
+    metrics,
+  );
   const aim = solveAim(world, grid, from, target.position);
   const wantDeg = ((aim.angle + gauss(NOISE.angle)) * 180) / Math.PI;
   for (let i = 0; i < 3; i++) {
     const now = await driver.angle();
     const error = wantDeg - now;
     if (!Number.isFinite(error) || Math.abs(error) < 4) break;
-    await tried(metrics, 'aim', () => driver.angle(), () => driver.aimBy((error * Math.PI) / 180));
+    await tried(
+      metrics,
+      'aim',
+      () => driver.angle(),
+      () => driver.aimBy((error * Math.PI) / 180),
+    );
   }
   await react();
   await driver.powerTo(Math.min(1, Math.max(0.1, aim.power + gauss(NOISE.power))));

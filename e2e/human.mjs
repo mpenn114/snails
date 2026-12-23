@@ -37,7 +37,9 @@ if (args[0] === '--one') {
   const [mode, style] = args[1].split('-');
   await runScenario(mode, style, minutes);
 } else {
-  const names = args.length ? args : ['solo', 'party'].flatMap((m) => styles.map((s) => `${m}-${s}`));
+  const names = args.length
+    ? args
+    : ['solo', 'party'].flatMap((m) => styles.map((s) => `${m}-${s}`));
   const rows = [];
   for (const name of names) {
     rows.push(await child(name));

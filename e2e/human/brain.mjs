@@ -1,6 +1,10 @@
 // What the bot "knows" and decides: the state a player would see on the TV, and a rough,
 // imprecise aim solution. It never sends messages itself; drivers.mjs presses the buttons.
-import { predictTrajectory, RngStreams, generateMatchTerrain } from '../../packages/core/dist/index.js';
+import {
+  predictTrajectory,
+  RngStreams,
+  generateMatchTerrain,
+} from '../../packages/core/dist/index.js';
 import { decodeEventBatch, decodeSnapshot } from '../../packages/protocol/dist/index.js';
 import { basePack } from '../../packages/content-base/dist/index.js';
 
@@ -39,8 +43,9 @@ function handle(w, m, onEvent) {
     for (const t of m.teams) for (const s of t.snails) w.teamOf.set(s.id, t.id);
   } else if (m.type === 'snapshot') w.snap = decodeSnapshot(m);
   else if (m.type === 'turnStart') {
+    // The server repeats it when a client resyncs: one turn per change of snail.
+    if (m.snailId !== w.turn?.snailId) w.turns++;
     w.turn = m;
-    w.turns++;
   } else if (m.type === 'aimPreview' && !m.melee) w.launch = m.launch;
   else if (m.type === 'eventBatch')
     for (const e of decodeEventBatch(m)) {

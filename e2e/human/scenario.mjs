@@ -15,9 +15,13 @@ async function startSolo(tv, style) {
 }
 
 async function startParty(browser, base, tv, style, errors) {
-  await tv.waitForFunction(() => document.querySelector('.lobby .code')?.textContent?.trim(), null, {
-    timeout: 120000,
-  });
+  await tv.waitForFunction(
+    () => document.querySelector('.lobby .code')?.textContent?.trim(),
+    null,
+    {
+      timeout: 120000,
+    },
+  );
   const code = (await tv.locator('.lobby .code').first().textContent()).trim();
   const phones = [];
   for (const name of ['Ann', 'Bob']) {
@@ -66,8 +70,10 @@ function driverFor(world, mode, solo, phones) {
   const player = world.players.find((p) => p.id === world.turn.activePlayerId);
   if (!player || player.cpu) return null;
   if (mode === 'solo') return solo;
-  return phones.find((p) => p.frames.some((f) => f.playerId === player.id))?.driver ??
-    phones[player.teamId === world.match.teams[0].id ? 0 : 1].driver;
+  return (
+    phones.find((p) => p.frames.some((f) => f.playerId === player.id))?.driver ??
+    phones[player.teamId === world.match.teams[0].id ? 0 : 1].driver
+  );
 }
 
 async function playMatch({ world, mode, solo, phones, metrics, deadline }) {
@@ -81,6 +87,7 @@ async function playMatch({ world, mode, solo, phones, metrics, deadline }) {
     grid ??= buildGrid(world.match);
     done = world.turns;
     const driver = driverFor(world, mode, solo, phones);
+    console.log(`[human] turn ${done}: ${world.turn.teamId} ${driver ? 'bot' : 'cpu'}`);
     if (!driver) continue;
     const ready = await until('controls', () => driver.myTurn(), 30000).catch(() => false);
     if (!ready || world.update().turns !== done) continue;
@@ -105,7 +112,7 @@ export async function runScenario(mode, style, minutes) {
   });
   const started = Date.now();
   try {
-    const ctx = await browser.newContext({ viewport: { width: 960, height: 540 } });
+    const ctx = await browser.newContext({ viewport: { width: 640, height: 360 } });
     const tv = await ctx.newPage();
     const frames = watch(tv, 'display', errors);
     await tv.goto(`${base}/display/?tier=low`);
