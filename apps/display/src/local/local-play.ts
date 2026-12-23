@@ -4,6 +4,7 @@ import { bindPads } from './input';
 import { injectLocalStyles } from './local-css';
 import { createMatchPlay, type MatchPlay } from './match-play';
 import { moveFocus } from './overlays';
+import type { MatchRenderer } from '@snails/render';
 import { startSolo, startTrialSession, type SoloSession } from './session';
 import {
   initialSetup,
@@ -18,6 +19,7 @@ import { setupHtml } from './setup-view';
 export interface LocalPlayDeps {
   root: HTMLElement;
   wsUrl: string;
+  renderer?: MatchRenderer;
 }
 
 /** Solo and pass-and-play on the TV's own computer. */
@@ -102,6 +104,7 @@ class LocalPlayController implements LocalPlay {
       root: this.deps.root,
       session,
       trial,
+      renderer: this.deps.renderer,
       onQuit: () => this.quit(),
     });
   }

@@ -5,6 +5,8 @@ import type { Action } from './bindings';
 
 /** Aim elevation limits (the server clamps to +-90 degrees). */
 const MAX_ANGLE = Math.PI / 2 - 0.02;
+/** A turn's aim starts nearly flat: a hard, straight throw is the normal shot. */
+const START_ANGLE = (8 * Math.PI) / 180;
 /** Elevation speed of held keys and sticks, radians per second. */
 const AIM_RATE = 1.1;
 /** Radians of elevation per dragged pixel. */
@@ -117,7 +119,7 @@ function makeCharge(s: State, deps: TurnDeps): FireCharge {
 function freshState(): State {
   return {
     held: new Set(),
-    angle: Math.PI / 4,
+    angle: START_ANGLE,
     level: DEFAULT_POWER,
     power: null,
     yaw: null,
@@ -246,6 +248,7 @@ export function createTurnControls(deps: TurnDeps): TurnControls {
       if (active && !s.active) {
         s.lastMove = 'stop';
         s.yaw = null;
+        s.angle = START_ANGLE;
       }
       s.active = active;
       if (!active) s.aiming = false;

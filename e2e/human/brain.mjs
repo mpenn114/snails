@@ -67,10 +67,11 @@ function handle(w, m, onEvent) {
     }
 }
 
-/** Range of a full-power lob on flat ground, as a player learns it (m). */
-const FULL_RANGE = 40;
-/** The elevation a casual player lobs at (radians). */
-const LOB = Math.PI / 4;
+/** How far a full-power throw at the usual elevation carries, as a player learns it (m). */
+const FULL_RANGE = 45;
+/** The normal shot is flat and hard; a lob is for going over something (radians). */
+const FLAT = (10 * Math.PI) / 180;
+const LOB = (45 * Math.PI) / 180;
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -79,13 +80,16 @@ export function createRanging() {
   const memory = new Map();
   return {
     /** A first guess from the look of the distance, or the last shot corrected. */
-    aim(targetId, from, to) {
+    aim(targetId, from, to, blocked = false) {
       const fix = memory.get(targetId) ?? {
         power: Math.sqrt(flatDistance(from, to) / FULL_RANGE) * (1 + gauss(profile.guess / 2)),
         yaw: 0,
       };
       memory.set(targetId, fix);
-      return { angle: LOB, power: clamp(fix.power, 0.12, 1), yaw: bearing(from, to) + fix.yaw };
+      // Holding over the target by eye: higher for a longer throw or a target above.
+      const rise = Math.atan2(to.y - from.y, Math.max(3, flatDistance(from, to)));
+      const angle = blocked ? LOB : FLAT + rise;
+      return { angle, power: clamp(fix.power, 0.2, 1), yaw: bearing(from, to) + fix.yaw };
     },
     /** The shot came down at `impact`: go longer or shorter, more left or right. */
     saw(targetId, from, to, impact) {

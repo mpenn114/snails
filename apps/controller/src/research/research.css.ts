@@ -109,8 +109,8 @@ export const RESEARCH_CSS = `
   .rs-nudge>div button{flex-direction:row;min-height:48px}
   .rs-nudge>div .snl-icon{width:26px;height:26px;flex:none}
 }
-/* Never over the aiming controls: it swallowed drags and the Fire tap. */
-body:has(.ctl.aiming) .rs-nudge{display:none}
+/* Never over the controls: it swallowed drags and the Fire tap. */
+body:has(.ctl.mine) .rs-nudge{display:none}
 @media (prefers-reduced-motion:reduce){.rs-open.idle,.rs-nudge{animation:none}}
 @media (prefers-reduced-motion:reduce){.rs-card.affordable .rs-orb{animation:none}.rs-detail{animation:none}}
 `;

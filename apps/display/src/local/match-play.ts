@@ -12,7 +12,8 @@ import { safeStorage } from '../hud/preferences';
 import { RESEARCH_TIP, createCoach, deedOf } from './coach';
 import { bindInput } from './input';
 import { createTurnControls } from './turn-controls';
-import { createSoloAim } from './solo-aim';
+import { createSoloAim, type SoloAim } from './solo-aim';
+import type { MatchRenderer } from '@snails/render';
 import { createOverlays, type Overlays } from './overlays';
 import { hudMarkup, windowStart, type HudState } from './hud-view';
 import type { SoloSession } from './session';
@@ -97,6 +98,8 @@ export interface MatchPlayDeps {
   onQuit(): void;
   /** A solo trial: no research, no versus end bar, restart instead of a new map. */
   trial?: boolean;
+  /** The TV's renderer, for the first-person view. */
+  renderer?: MatchRenderer | undefined;
 }
 
 class SoloMatch {
@@ -109,7 +112,7 @@ class SoloMatch {
   private readonly coach = createCoach(safeStorage());
   private tipFor = '';
   private readonly overlays: Overlays;
-  private readonly aim = createSoloAim();
+  private readonly aim: SoloAim;
   private readonly offs: (() => void)[] = [];
   private readonly controls = createTurnControls({
     send: (m) => commander(this.s, this.deps.session)?.send(m),
@@ -127,6 +130,7 @@ class SoloMatch {
   });
 
   constructor(private readonly deps: MatchPlayDeps) {
+    this.aim = createSoloAim(deps.session.match, deps.renderer);
     this.s = fresh(deps.session.match);
     this.el.className = 'lh';
     this.bar.className = 'lh-bar';
@@ -293,7 +297,10 @@ class SoloMatch {
   private paint(): void {
     const state = this.hud();
     // The first-person view and crosshair hang off this.
-    document.body.classList.toggle('solo-aiming', state.mine && this.controls.aiming);
+    const aiming = state.mine && this.controls.aiming && this.s.phase === 'action';
+    document.body.classList.toggle('solo-aiming', aiming);
+    const { angle, yaw } = this.controls;
+    this.aim.look(aiming && !this.overlays.open ? { angle, facing: yaw } : null);
     const html = this.s.winner === undefined ? hudMarkup(state) : '';
     if (html !== this.last) this.bar.innerHTML = this.last = html;
     const passing = performance.now() < this.s.passUntil;
@@ -322,6 +329,7 @@ class SoloMatch {
   destroy(): void {
     this.offs.forEach((off) => off());
     document.body.classList.remove('solo-aiming');
+    this.aim.dispose();
     this.controls.setActive(false);
     this.el.remove();
   }

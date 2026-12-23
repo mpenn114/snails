@@ -127,6 +127,19 @@ export async function runScenario(mode, style, minutes) {
     await until('match start', () => world.update().match && world.snap, 180000);
     const camera = watchCamera(tv, world, metrics);
     const deadline = Date.now() + minutes * 60000;
+    world.blocked = (a, b) =>
+      tv.evaluate(
+        ([p, q]) => {
+          const at = (t, k) => p[k] + (q[k] - p[k]) * t;
+          const line = Array.from({ length: 40 }, (_, i) => ({
+            x: at(i / 40, 'x'),
+            y: at(i / 40, 'y') + 1,
+            z: at(i / 40, 'z'),
+          }));
+          return window.__snailsArcs([line])[0] >= 0;
+        },
+        [a, b],
+      );
     await playMatch({
       world,
       mode,

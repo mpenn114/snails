@@ -14,7 +14,8 @@ const nearest = (world, me) =>
 
 const where = (world, id) => {
   const p = world.update().snail(id)?.position;
-  return p ? `${p.x.toFixed(1)},${p.z.toFixed(1)}` : '';
+  // Height too: a jump on the spot lands where it started.
+  return p ? `${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}` : '';
 };
 
 /** Moves the aim until the read-outs match what the player wants. */
@@ -45,6 +46,7 @@ async function approach(driver, world, id, target, metrics) {
   await tried(metrics, 'walk', read, () => driver.walk(between(1200, 2200)));
   const moved = () => flatDistance(world.update().snail(id)?.position ?? start, start);
   if (moved() >= 0.4) return false;
+  driver.otherWay?.();
   metrics.stuckEvents++;
   await tried(metrics, 'jump', read, () => driver.jump());
   await sleep(1200);
@@ -64,7 +66,9 @@ export async function playTurn(driver, world, ranging, id, metrics) {
   if (!(await driver.myTurn())) return;
   const from = { ...me().position };
   const at = { ...target.position };
-  const aim = ranging.aim(target.id, from, at);
+  // What a player sees from the snail's eyes: is there ground in the way?
+  const blocked = await world.blocked?.(from, at);
+  const aim = ranging.aim(target.id, from, at, blocked);
   await driver.takeAim();
   await driver.nextTarget();
   const deg = ((aim.angle + gauss(profile.angle)) * 180) / Math.PI;

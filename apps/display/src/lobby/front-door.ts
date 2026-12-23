@@ -75,7 +75,11 @@ function mountProgression(root: HTMLElement, lobby: LobbyScreen): ProfileScreens
  */
 export function mountFrontDoor(deps: FrontDoorDeps): void {
   const diorama = createDiorama({ renderer: deps.renderer, still: deps.still });
-  const local = mountLocalPlay({ root: deps.root, wsUrl: deps.wsUrl });
+  const local = mountLocalPlay({
+    root: deps.root,
+    wsUrl: deps.wsUrl,
+    renderer: deps.renderer,
+  });
   deps.lobby.onSolo(() => local.openSetup());
   bindTitlePad(deps.root);
   const trials = mountTrials({

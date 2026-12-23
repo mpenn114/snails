@@ -59,6 +59,8 @@ function weaponsHtml(s: HudState): string {
     .join('');
 }
 
+const CROSSHAIR = '<div class="lh-cross" aria-hidden="true"></div>';
+
 /** Where the last shot's power was, to correct from. */
 const tickHtml = (last: number | undefined): string =>
   last === undefined ? '' : `<b class="lh-last" style="left:${Math.round(last * 100)}%"></b>`;
@@ -107,6 +109,6 @@ export function hudMarkup(s: HudState): string {
       ? `${s.aiming ? 'Click' : 'Right-click to aim, then click'} to ${fireLabel(chosen).toLowerCase()} &mdash; ${esc(chosen?.name ?? '')} at ${power}%`
       : `${power}%`;
   return `${nudge}${status}<div class="lh-row"><div class="lh-angle">${angleSvg(s.angle)}<span>${Math.round((s.angle * 180) / Math.PI)}&deg;</span></div>
-    <div class="lh-mid"><div class="lh-power"><i style="width:${power}%"></i>${tickHtml(s.lastPower)}<span>${label}</span></div>
+    <div class="lh-mid">${s.aiming ? CROSSHAIR : ''}<div class="lh-power"><i style="width:${power}%"></i>${tickHtml(s.lastPower)}<span>${label}</span></div>
     <div class="lh-weapons">${weaponsHtml(s)}</div></div></div><div class="lh-keys">${keysHtml(s.research !== false, true)}</div>`;
 }

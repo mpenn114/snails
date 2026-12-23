@@ -44,6 +44,12 @@ export function moveFocus(box: ParentNode, step: number): void {
   list[(at + step + list.length) % Math.max(1, list.length)]?.focus();
 }
 
+/** Which way a button moves the focus through a menu (0 for none). */
+function focusStep(a: string): number {
+  if (['aimDown', 'powerDown', 'turnRight', 'back'].includes(a)) return 1;
+  return ['aimUp', 'powerUp', 'turnLeft', 'forward'].includes(a) ? -1 : 0;
+}
+
 /**
  * Creates the overlays inside the HUD root.
  * @param parent HUD root
@@ -97,10 +103,7 @@ export function createOverlays(parent: HTMLElement, deps: OverlayDeps): Overlays
       if (kind === null) return false;
       if (a === 'menu' && kind !== 'end') close();
       else if (a === 'research' && kind === 'research') close();
-      else if (a === 'aimDown' || a === 'powerDown' || a === 'turnRight' || a === 'back')
-        moveFocus(el, 1);
-      else if (a === 'aimUp' || a === 'powerUp' || a === 'turnLeft' || a === 'forward')
-        moveFocus(el, -1);
+      else if (focusStep(a)) moveFocus(el, focusStep(a));
       else if (a === 'jump') (document.activeElement as HTMLElement | null)?.click();
       else if (a === 'cancel' && kind !== 'end') close();
       return true;

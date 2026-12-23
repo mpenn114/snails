@@ -120,10 +120,24 @@ export function phoneDriver(page, sent) {
   // A patch of bare screen: clear of the stick, the buttons and the top bar.
   const pad = { x: size.width * 0.42, y: size.height * 0.5 };
   const setAimMode = async (on) => {
-    if ((await count(page, PHONE.aiming)) > 0 !== on) await tap(page, PHONE.aimButton);
+    if ((await count(page, PHONE.aiming)) > 0 === on) return;
+    await tap(page, PHONE.aimButton);
+    // Like a player, wait to see the controls change before touching them.
+    const state = on ? 'attached' : 'detached';
+    await page.waitForSelector(PHONE.aiming, { state, timeout: 6000 }).catch(() => {});
   };
+  // The stick is screen-relative: forward is wherever the snail faces in the picture. Like a
+  // player, try a direction and switch to the next one when the snail does not set off.
+  const pushes = [
+    [0, -45],
+    [45, 0],
+    [-45, 0],
+    [0, 45],
+  ];
+  let push = 0;
   return {
     page,
+    otherWay: () => (push = (push + 1) % pushes.length),
     pad,
     myTurn: async () => (await count(page, PHONE.mine)) > 0,
     yaw: async () => lastAim()?.facing,
@@ -132,7 +146,7 @@ export function phoneDriver(page, sent) {
     async walk(ms) {
       await setAimMode(false);
       const stick = await centre(page, PHONE.stick);
-      if (stick) await drag(page, stick, 0, -45, ms);
+      if (stick) await drag(page, stick, ...pushes[push], ms);
     },
     async jump() {
       await setAimMode(false);

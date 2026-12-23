@@ -197,8 +197,8 @@ function subscribe(
       who.hotSeat = m.settings.controlMode === 'hotSeat';
     }),
     client.on('turnStart', (t) => {
-      // At the start of our turn, and as our wait begins (the turn after ours).
-      who.due = who.myTeams.includes(t.teamId) || who.myTeams.includes(who.activeTeam ?? '');
+      // As our wait begins (the turn after ours): never over the controls while we play.
+      who.due = !who.myTeams.includes(t.teamId) && who.myTeams.includes(who.activeTeam ?? '');
       who.activeTeam = t.teamId;
       resetHold();
       render();
