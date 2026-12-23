@@ -62,10 +62,10 @@ export class PhonePerf {
   }
 
   /** Records a frame; true when the rung changed. */
-  frame(dtMs: number, gl: PerfRenderer | null): boolean {
+  frame(dtMs: number, gl: PerfRenderer | null, jsMs = 0): boolean {
     const now = this.now();
     this.meter.push(dtMs, now);
-    if (this.overlay && gl && now - this.shownAt >= 500) this.show(gl, now);
+    if (this.overlay && gl && now - this.shownAt >= 500) this.show(gl, now, jsMs);
     // Frames held back to 30 on purpose say nothing about the phone.
     if (this.waiting || this.pinned !== null) return false;
     const change = this.governor.pushFrame(dtMs, now, now - this.turnAt < BETWEEN_TURNS_MS);
@@ -77,7 +77,7 @@ export class PhonePerf {
     this.setOverlay(false);
   }
 
-  private show(gl: PerfRenderer, now: number): void {
+  private show(gl: PerfRenderer, now: number, jsMs: number): void {
     this.shownAt = now;
     this.gpu ??= detectGpu(document) ?? 'GPU name hidden by the browser';
     this.overlay?.show(
@@ -88,6 +88,7 @@ export class PhonePerf {
         width: gl.domElement.width,
         height: gl.domElement.height,
         ...this.meter.stats(),
+        jsMs,
         calls: gl.info.render.calls,
         triangles: gl.info.render.triangles,
       }),

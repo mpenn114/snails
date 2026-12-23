@@ -343,7 +343,8 @@ export class PhoneView {
       probe?.(dt);
       if (this.hidden || dt <= 0) return;
       const gl = this.glRenderer as unknown as PerfRenderer | null;
-      if (this.perf.frame(dt * 1000, gl)) this.applyQualityLevel();
+      const { avgUpdateMs, avgRenderMs } = view.loop.timings;
+      if (this.perf.frame(dt * 1000, gl, avgUpdateMs + avgRenderMs)) this.applyQualityLevel();
     });
     this.scalePixelRatio(level.pixelRatioScale);
     if (this.hidden) view.loop.stop();

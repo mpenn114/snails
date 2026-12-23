@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import { detectGpu, type QualityTier } from '../quality.js';
+import { detectGpu } from '../quality.js';
 import type { GameView } from '../view.js';
 import { FrameMeter } from './frame-meter.js';
 import { LadderGovernor } from './ladder-governor.js';
@@ -100,18 +100,19 @@ class TvPerfControl implements TvPerf {
     if (!this.overlay || now - this.shownAt < OVERLAY_EVERY_MS) return;
     this.shownAt = now;
     this.gpu ??= detectGpu(this.opts.doc) ?? 'GPU name hidden by the browser';
-    this.overlay.show(overlayLines(this.stats(view.tier, gl, calls, triangles)));
+    this.overlay.show(overlayLines(this.stats(view, gl, calls, triangles)));
   }
 
-  private stats(tier: QualityTier, gl: THREE.WebGLRenderer, calls: number, triangles: number) {
+  private stats(view: GameView, gl: THREE.WebGLRenderer, calls: number, triangles: number) {
     const canvas = gl.domElement;
     return {
       gpu: this.gpu ?? '',
-      quality: `${this.auto ? `auto ${this.governor.level}` : 'manual'} (${tier})`,
+      quality: `${this.auto ? `auto ${this.governor.level}` : 'manual'} (${view.tier})`,
       scale: this.budget.resolution,
       width: canvas.width,
       height: canvas.height,
       ...this.meter.stats(),
+      jsMs: view.loop.timings.avgUpdateMs + view.loop.timings.avgRenderMs,
       calls,
       triangles,
     };

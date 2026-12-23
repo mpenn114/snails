@@ -472,7 +472,7 @@ export class CameraRig {
       dampStep(s[a], goal[a], t, step);
       // Only a cut may move fast: an eased move never whips round or lunges.
       if (this.directed === null || this.currentMode !== 'follow') continue;
-        if (this.watch.hurrying) continue;
+      if (this.watch.hurrying) continue;
       const limit = MAX_SPEED[a] * step;
       s[a].value = clamp(s[a].value, from - limit, from + limit);
     }
