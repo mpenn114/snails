@@ -24,6 +24,11 @@ function makePlayer(ws: WebSocket, id: string, listeners: Set<(m: ServerMessage)
   listeners.add((m) => {
     if (m.type === 'lobbyState') lobby = m;
   });
+  // Solo players have no screen of their own to load.
+  listeners.add((m) => {
+    if (m.type === 'matchStarted' && ws.readyState === 1)
+      ws.send(JSON.stringify({ type: 'loaded' }));
+  });
   const listen = (fn: (m: ServerMessage) => void): (() => void) => {
     listeners.add(fn);
     return () => listeners.delete(fn);

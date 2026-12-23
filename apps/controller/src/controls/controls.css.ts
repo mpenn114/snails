@@ -36,6 +36,7 @@ export const CONTROLS_CSS = `
 .ctl-cross::after{top:50%;left:-9px;right:-9px;height:2px;margin-top:-1px}
 .ctl.aiming .ctl-cross{display:block}
 @media (orientation:portrait){.ctl-cross{top:30%}}
+@media (orientation:portrait){.ctl.aiming .ctl-aimbtn{--dx:78px;--dy:84px}.ctl.aiming .ctl-wbtn{--dx:100px;--dy:172px}.ctl.aiming .ctl-eyes{left:54%;width:118px}}
 @media (orientation:portrait){body:has(.ctl.aiming) .spec-hp{display:none}}
 .ctl-nudge svg{width:20px;height:20px;pointer-events:none}
 .ctl-nudge{position:absolute;left:calc(4px + env(safe-area-inset-left));bottom:calc(4px + var(--safe-b));grid-template-areas:'. u .' 'l d r';grid-template-columns:48px 48px 48px;gap:2px}

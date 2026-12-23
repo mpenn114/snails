@@ -1,4 +1,5 @@
 import { TrialRun } from './trial-run.js';
+import { LoadHold } from './load-hold.js';
 import type { TrialDefinition } from '@snails/core';
 import {
   isTerrainEvent,
@@ -38,6 +39,11 @@ export interface MatchRunnerOptions {
   cpuThinkMs?: number;
   /** How long the final state stays up (winner screen) before the room returns to the lobby. Default 30000 (rematch buttons end it sooner). */
   endHoldMs?: number;
+  /**
+   * Longest the first turn waits for the TV and the active phone to report `loaded`, ms.
+   * Default 0: no waiting (the app passes 8000).
+   */
+  loadHoldMs?: number;
   /** Play this solo trial instead of a versus match. */
   trial?: TrialDefinition;
 }
@@ -132,6 +138,8 @@ function viewerTeams(member: Member): readonly string[] {
   return member.role === 'controller' ? member.teamIds : [];
 }
 
+const isScreen = (member: Member): boolean => member.role === 'display';
+
 /**
  * Runs one match for a room: owns the {@link GameSession}, broadcasts its output to every
  * client, authorises intents (`perPlayer`: the turn's rotating commander; `hotSeat`: any phone
@@ -153,6 +161,7 @@ export class MatchRunner implements ActiveMatch {
   private stopped = false;
   private skipTimer: unknown = null;
   private endTimer: unknown = null;
+  private hold: LoadHold | null = null;
   private readonly teamPlayers = new Map<string, string[]>();
   private readonly now: () => number;
   private readonly fans: Social;
@@ -210,7 +219,33 @@ export class MatchRunner implements ActiveMatch {
     this.broadcast(this.session.matchStartedMessage());
     this.broadcast(this.latest);
     this.broadcastInventory();
-    this.session.start();
+    this.hold = this.holdForLoading();
+    this.hold.check();
+  }
+
+  private holdForLoading(): LoadHold {
+    const go = (): void => {
+      this.session.start();
+      this.membersChanged();
+    };
+    return new LoadHold(() => this.screensToAwait(), go, {
+      capMs: this.opts.loadHoldMs ?? 0,
+      ...(this.opts.setTimeout ? { setTimeout: this.opts.setTimeout } : {}),
+      ...(this.opts.clearTimeout ? { clearTimeout: this.opts.clearTimeout } : {}),
+    });
+  }
+
+  /** Connected clients whose loading holds up the first turn: every TV and the active phone. */
+  private screensToAwait(): string[] {
+    const commander = this.session.nextCommander;
+    return [...this.room.members.values()]
+      .filter((m) => m.connected && (m.role === 'display' || m.id === commander))
+      .map((m) => m.id);
+  }
+
+  /** A client finished loading the match. */
+  loaded(member: Member): void {
+    this.hold?.loaded(member.id);
   }
 
   /** Sends `matchStarted`, the terrain history, a fresh snapshot and the current turn state to a (re)joining member. */
@@ -222,11 +257,12 @@ export class MatchRunner implements ActiveMatch {
         tick: this.session.tick,
         events: [...this.terrainLog],
       });
-    member.send(filterMessage(this.session.snapshot(), viewerTeams(member)));
+    member.send(filterMessage(this.session.snapshot(), viewerTeams(member), isScreen(member)));
     member.send(this.session.inventoryMessage());
     if (this.trial?.latest) member.send(this.trial.latest);
     const turn = this.session.currentTurn();
-    if (!turn) return;
+    // The first turn has not been announced while screens are still loading.
+    if (!turn || this.hold?.holding) return;
     member.send({ type: 'turnStart', ...turn.info });
     if (turn.remainingMs !== null)
       member.send({ type: 'turnTimer', remainingMs: turn.remainingMs });
@@ -238,6 +274,7 @@ export class MatchRunner implements ActiveMatch {
    * and turn start.
    */
   membersChanged(): void {
+    if (this.hold?.holding) return this.hold.check();
     this.clearSkip();
     const teamId = this.session.activeTeamId;
     if (this.stopped || !teamId) return;
@@ -308,6 +345,7 @@ export class MatchRunner implements ActiveMatch {
   /** Stops the session and pending timers. */
   stop(): void {
     this.stopped = true;
+    this.hold?.cancel();
     if (this.endTimer !== null) (this.opts.clearTimeout ?? clearTimeout)(this.endTimer as never);
     this.endTimer = null;
     this.session.stop();
@@ -327,7 +365,8 @@ export class MatchRunner implements ActiveMatch {
   }
 
   private broadcast(msg: ServerMessage): void {
-    for (const m of this.room.members.values()) m.send(filterMessage(msg, viewerTeams(m)));
+    for (const m of this.room.members.values())
+      m.send(filterMessage(msg, viewerTeams(m), isScreen(m)));
   }
 
   private rejectNotYourTurn(member: Member): void {

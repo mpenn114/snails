@@ -1,6 +1,5 @@
 import {
   completedEffects,
-  suggestResearch,
   type GameState,
   type TechnologyDefinition,
   type TechRegistry,
@@ -26,10 +25,6 @@ export function researchFields(
     researching: t.research?.active != null,
     ...(t.researched.length > 0 ? { researched: [...t.researched] } : {}),
     ...teamFlags(t, techs),
-    // Public so the TV can mark a team that forgot to research (it says nothing about which).
-    ...(techs?.list && suggestResearch(state as GameState, t, techs.list(), techs, 1).length > 0
-      ? { idle: true }
-      : {}),
     ...(t.research ? { research: structuredClone(t.research) } : {}),
   }));
   return { research: state.research, teams };
@@ -56,9 +51,14 @@ function viewerHas(snap: Snapshot, viewerTeams: readonly string[], wanted: strin
 /**
  * Removes private research data a viewer may not see. `viewerTeams` is the set of teams the
  * recipient controls: empty for a display, one team for a controller, several for a hot-seat phone.
+ * `screen` marks the TV, which shows what every team is researching.
  */
-export function filterMessage(msg: ServerMessage, viewerTeams: readonly string[]): ServerMessage {
-  if (msg.type === 'snapshot') return filterSnapshot(msg, viewerTeams);
+export function filterMessage(
+  msg: ServerMessage,
+  viewerTeams: readonly string[],
+  screen = false,
+): ServerMessage {
+  if (msg.type === 'snapshot') return filterSnapshot(msg, viewerTeams, screen);
   if (msg.type === 'eventBatch') {
     if (!msg.events.some(isHiddenFrom(viewerTeams))) return msg;
     return { ...msg, events: msg.events.filter((e) => !isHiddenFrom(viewerTeams)(e)) };
@@ -67,7 +67,11 @@ export function filterMessage(msg: ServerMessage, viewerTeams: readonly string[]
 }
 
 /** Strips other teams' `research` objects from a snapshot (the `researching` flag stays). */
-export function filterSnapshot(snap: Snapshot, viewerTeams: readonly string[]): Snapshot {
+export function filterSnapshot(
+  snap: Snapshot,
+  viewerTeams: readonly string[],
+  screen = false,
+): Snapshot {
   const { nextWind, ...rest } = snap;
   const out: Snapshot = nextWind && viewerHas(snap, viewerTeams, SEES_NEXT_WIND) ? snap : rest;
   if (!out.teams) return out;
@@ -75,13 +79,16 @@ export function filterSnapshot(snap: Snapshot, viewerTeams: readonly string[]): 
   return {
     ...out,
     teams: out.teams.map((t) => {
-      if (!t.research || scout || viewerTeams.includes(t.id)) return t;
+      const active = t.research?.active;
+      const current = active ? { techId: active.techId, turnsLeft: active.turnsLeft } : undefined;
+      if (!t.research || scout || viewerTeams.includes(t.id))
+        return screen && current ? { ...t, current } : t;
       return {
         id: t.id,
         ...(t.researching === undefined ? {} : { researching: t.researching }),
         ...(t.researched === undefined ? {} : { researched: t.researched }),
         ...(t.flags ? { flags: t.flags } : {}),
-        ...(t.idle ? { idle: true } : {}),
+        ...(screen && current ? { current } : {}),
       };
     }),
   };

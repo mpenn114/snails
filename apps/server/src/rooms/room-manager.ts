@@ -17,6 +17,9 @@ export interface Timers {
   clear(handle: unknown): void;
 }
 
+/** Longest a real match waits for its screens to load before the first turn, ms. */
+export const LOAD_HOLD_MS = 8000;
+
 /** Options for {@link RoomManager}. */
 export interface RoomManagerOptions {
   /** Random source in [0,1) for room codes. */

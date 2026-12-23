@@ -1,5 +1,6 @@
 import type { ControllerClient } from '../net/client';
 import { safeStorage } from '../platform/ios';
+import { whenLoaded } from '../view/load-gate';
 import { AUDIO_CHANGED_EVENT, audioContextFactory, createAudioEngine } from './audio';
 import type { AudioEngine, AudioWindow } from './audio';
 import { createCuePlanner } from './cues';
@@ -37,8 +38,13 @@ function bindMessages(
 ): () => void {
   const onMsg = (msg: Parameters<typeof planner.plan>[0]): void => {
     for (const cue of planner.plan(msg)) {
-      audio.play(cue);
-      playHaptic(cue, haptics);
+      const signal = (): void => {
+        audio.play(cue);
+        playHaptic(cue, haptics);
+      };
+      // "Your turn" is no use behind the loading screen.
+      if (cue.kind === 'turnStart') whenLoaded(signal);
+      else signal();
     }
   };
   const offs = (
