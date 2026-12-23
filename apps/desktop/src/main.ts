@@ -8,6 +8,10 @@ import { pickFreePort } from './port.js';
 
 const PREFERRED_PORT = 3000;
 
+// Laptops with two GPUs otherwise often run web content on the integrated one. Hardware
+// acceleration is Electron's default and nothing here turns it off.
+app.commandLine.appendSwitch('force_high_performance_gpu');
+
 /** Gathers environment facts used for path resolution. */
 function pathInputs(): PathInputs {
   const here = path.dirname(fileURLToPath(import.meta.url));

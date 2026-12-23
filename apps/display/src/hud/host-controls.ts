@@ -32,6 +32,8 @@ export interface HostDeps {
   synth: Synth;
   renderer: MatchRenderer;
   tier: QualityTier;
+  /** Turns adaptive quality on or off. */
+  setAutoQuality?: (auto: boolean) => void;
   reducedMotion: boolean;
   /** Skip the victory / awards screen. */
   skip: () => void;
@@ -45,7 +47,8 @@ export function applyReducedMotion(renderer: MatchRenderer, reduced: boolean): v
 
 function controlsFor(deps: HostDeps): PauseControls {
   const { synth, renderer } = deps;
-  let tier: MenuTier = MENU_TIERS.find((t) => t === deps.tier) ?? 'low';
+  const detected: MenuTier = MENU_TIERS.find((t) => t === deps.tier) ?? 'low';
+  let tier: MenuTier | 'auto' = loadPrefs().tier ?? 'auto';
   let reduced = deps.reducedMotion;
   const levels = { ...DEFAULT_LEVELS, ...loadAudioSettings(safeStorage()).levels };
   const saveSound = (): void =>
@@ -74,8 +77,9 @@ function controlsFor(deps: HostDeps): PauseControls {
     tier: () => tier,
     setTier: (t) => {
       tier = t;
-      renderer.setTier(t);
-      savePrefs({ ...loadPrefs(), tier: t });
+      renderer.setTier(t === 'auto' ? detected : t);
+      deps.setAutoQuality?.(t === 'auto');
+      savePrefs({ ...loadPrefs(), tier: t === 'auto' ? null : t });
     },
     reducedMotion: () => reduced,
     setReducedMotion: (r) => {

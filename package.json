@@ -22,6 +22,7 @@
     "sim:ai": "pnpm build:packages && pnpm sim:ai:run",
     "sim:ai:run": "node packages/ai/dist/sim-ai/cli.js",
     "sim:balance": "pnpm build:packages && node packages/ai/dist/balance/cli.js",
+    "sim:bench": "pnpm build:packages && node packages/ai/dist/sim-ai/benchmark-cli.js",
     "e2e": "node e2e/smoke.mjs && node e2e/demo.mjs && node e2e/solo.mjs && node e2e/trials.mjs && node e2e/pad.mjs",
     "shots": "node e2e/shots.mjs",
     "perf": "node e2e/perf.mjs",
