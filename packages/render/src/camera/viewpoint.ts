@@ -1,4 +1,10 @@
-import { poseToPosition, type CameraPose, type Point3 } from './camera-pose.js';
+import {
+  clampPoint,
+  poseToPosition,
+  type CameraPose,
+  type Point3,
+  type WorldBounds,
+} from './camera-pose.js';
 import type { SdfSampler } from './camera-occlusion.js';
 import type { Lens } from './shot-math.js';
 
@@ -17,6 +23,8 @@ export interface ViewQuery {
   sdf: SdfSampler;
   occluders: readonly Occluder[];
   lens: Lens;
+  /** The box the lens is kept inside, so a pose is judged where the camera would really be. */
+  bounds?: WorldBounds;
   /** Furthest the distance may be stretched to find a view (unlimited when omitted). */
   maxScale?: number;
 }
@@ -107,8 +115,7 @@ export const MAX_WALL = 0.25;
 const TOWER_ALLOWANCE = 0.08;
 
 /** Share of the picture covered by terrain or scenery close to the lens (ray sampled). */
-export function wallShare(pose: CameraPose, q: ViewQuery): number {
-  const eye = poseToPosition(pose);
+export function wallShare(eye: Point3, pose: CameraPose, q: ViewQuery): number {
   const { f, r, u } = basis(pose);
   const tanV = Math.tan((q.lens.fov * Math.PI) / 360);
   const tanH = tanV * q.lens.aspect;
@@ -167,24 +174,61 @@ export interface ViewReport {
   score: number;
 }
 
+/** A prop this close in front of the lens spoils the picture, in metres. */
+const PROP_CLOSE = 2.2;
+
+/** Whether a piece of scenery sits right in front of the lens. */
+function propInFace(eye: Point3, f: Point3, props: readonly Occluder[]): boolean {
+  return props.some((o) => {
+    const d = { x: o.x - eye.x, y: o.y - eye.y, z: o.z - eye.z };
+    const ahead = d.x * f.x + d.y * f.y + d.z * f.z;
+    return ahead > 0 && Math.hypot(d.x, d.y, d.z) - o.r < PROP_CLOSE;
+  });
+}
+
+/** Whether the whole of a snail-sized subject (feet to hat) is inside the safe area. */
+function wholeFramed(eye: Point3, pose: CameraPose, p: Point3, lens: Lens): boolean {
+  return [-0.3, 0, 0.45].every((up) => framed(eye, pose, { ...p, y: p.y + up }, lens));
+}
+
+/** The lens position a pose really ends up at. */
+function eyeOf(pose: CameraPose, q: ViewQuery): Point3 {
+  const eye = poseToPosition(pose);
+  if (q.bounds) clampPoint(eye, q.bounds);
+  return eye;
+}
+
 /** Checks a pose against the rules and scores it. */
 export function judgeView(pose: CameraPose, q: ViewQuery): ViewReport {
-  const eye = poseToPosition(pose);
+  return judgeFrom(eyeOf(pose, q), pose, q);
+}
+
+/** Judges the picture actually on screen, from where the lens is and what it looks at. */
+export function judgeCamera(eye: Point3, target: Point3, q: ViewQuery): ViewReport {
+  const d = { x: eye.x - target.x, y: eye.y - target.y, z: eye.z - target.z };
+  const distance = Math.max(0.1, Math.hypot(d.x, d.y, d.z));
+  const pose = { target, distance, yaw: Math.atan2(d.z, d.x), pitch: Math.asin(d.y / distance) };
+  return judgeFrom(eye, pose, q);
+}
+
+function judgeFrom(eye: Point3, pose: CameraPose, q: ViewQuery): ViewReport {
   if (q.sdf(eye.x, eye.y, eye.z) < 0.4 || inSphere(eye.x, eye.y, eye.z, q.occluders))
     return { valid: false, visible: 0, wall: 1, score: -100 };
   // Scenery the subject is standing inside cannot be avoided from anywhere.
   const near = q.occluders.filter(
     (o) => !q.subjects.some((p) => Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z) < o.r),
   );
-  const { r } = basis(pose);
+  const { f, r } = basis(pose);
   const shares = q.subjects.map((p) =>
-    framed(eye, pose, p, q.lens) ? silhouette(eye, p, r, q, near) : 0,
+    wholeFramed(eye, pose, p, q.lens) ? silhouette(eye, p, r, q, near) : 0,
   );
   const visible = shares.length ? Math.min(...shares) : 1;
   const mean = shares.length ? shares.reduce((a, b) => a + b, 0) / shares.length : 1;
-  const wall = wallShare(pose, { ...q, occluders: near });
-  const valid = visible >= 0.5 && wall <= MAX_WALL;
-  return { valid, visible, wall, score: (valid ? 20 : 0) + visible * 3 + mean * 3 - wall * 8 };
+  const wall = wallShare(eye, pose, { ...q, occluders: near });
+  const prop = propInFace(eye, f, near);
+  const valid = visible >= 0.5 && wall <= MAX_WALL && !prop;
+  const score = (valid ? 20 : 0) + visible * 3 + mean * 3 - wall * 8 - (prop ? 3 : 0);
+  return { valid, visible, wall, score };
 }
 
 /** The score of a pose (see {@link judgeView}). */
@@ -202,8 +246,9 @@ export function candidates(turn: number, wide = false): ViewOffset[] {
   const out: ViewOffset[] = [];
   for (const yaw of YAWS) {
     if (!wide && Math.abs(yaw) > turn) continue;
-    for (const pitch of wide ? [0.3, 0.6, 0.9, 1.15] : [0, 0.16, 0.36, 0.55])
-      for (const scale of wide ? [1.35, 1.8, 2.4] : [1, 1.35]) out.push({ yaw, pitch, scale });
+    for (const pitch of wide ? [0.3, 0.6, 0.9, 1.25] : [0, 0.16, 0.36, 0.55])
+      for (const scale of wide ? [0.65, 1, 1.35, 1.8, 2.4, 3.2] : [1, 1.35])
+        out.push({ yaw, pitch, scale });
   }
   return out;
 }
@@ -240,6 +285,8 @@ export function pickOffset(
     }
     if (report.valid) break;
   }
+  if (!report.valid && q.subjects.length > 1)
+    return pickOffset(pose, { ...q, subjects: q.subjects.slice(0, 1) }, turn, current);
   return best;
 }
 
