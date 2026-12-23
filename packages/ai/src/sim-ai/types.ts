@@ -4,6 +4,7 @@ import {
   type MatchOptions,
   type MatchSettingsInput,
   type MatchSetup,
+  type SimEvent,
   type TerrainStyle,
 } from '@snails/core';
 
@@ -14,6 +15,8 @@ import type { Difficulty, Personality } from '../cpu/types.js';
 export interface AiTeamSpec {
   difficulty: Difficulty;
   personality: Personality;
+  /** Aim like a casual human (see `CASUAL_PROFILE`). */
+  casual?: boolean;
 }
 
 /** Options of one headless AI match. */
@@ -33,6 +36,8 @@ export interface AiMatchOptions {
   style?: TerrainStyle;
   /** Called after every simulation step (read-only observation, e.g. for tests). */
   onStep?: (match: MatchSetup) => void;
+  /** Called with every event of the match itself (never of the CPUs' look-ahead copies). */
+  onEvent?: (event: SimEvent, match: MatchSetup) => void;
 }
 
 /** An error thrown by a CPU during a match (the match carries on by ending the turn). */

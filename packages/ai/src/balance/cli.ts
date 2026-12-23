@@ -32,3 +32,7 @@ const out = arg('out');
 if (out) writeFileSync(out, JSON.stringify(report, null, 2));
 else console.log(JSON.stringify(report));
 console.error(formatDashboard(report));
+console.error(
+  'Note: match length here is not real. This bot never moves and ignores terrain when aiming;\n' +
+    'use `pnpm sim:bench` for turns, rounds and weapon shares.',
+);
