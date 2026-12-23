@@ -1,3 +1,6 @@
+import type { ClimbBlockedEvent, SnailJumpedEvent } from './movement-events.js';
+
+export type { ClimbBlockedEvent, SnailJumpedEvent };
 import type { MatchStatus, TurnPhase, Vec3 } from '../state/types.js';
 import type { GadgetEvent } from './gadget-events.js';
 import type { ChunkId } from '../terrain/sdf-grid.js';
@@ -163,15 +166,6 @@ export interface SnailLandedEvent {
   snailId: string;
   impactSpeed: number;
   fallDistance: number;
-}
-
-/** A snail launched itself into a jump (`air` for an extra mid-air jump). */
-export interface SnailJumpedEvent {
-  type: 'snailJumped';
-  /** True for a backflip. */
-  flip?: boolean;
-  snailId: string;
-  air: boolean;
 }
 
 /** A command failed validation. */
@@ -407,6 +401,7 @@ export type SimEvent =
   | SnailDrownedEvent
   | SnailLandedEvent
   | SnailJumpedEvent
+  | ClimbBlockedEvent
   | CommandRejectedEvent
   | StatusAppliedEvent
   | StatusExpiredEvent
@@ -459,6 +454,7 @@ export const SIM_EVENT_TYPES: readonly SimEventType[] = [
   'snailDrowned',
   'snailLanded',
   'snailJumped',
+  'climbBlocked',
   'snailShelled',
   'snailRespawned',
   'commandRejected',

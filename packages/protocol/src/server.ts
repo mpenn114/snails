@@ -111,6 +111,7 @@ export const AimPreview = z.object({
     gravityScale: z.number(),
     windScale: z.number(),
     projectileRadius: z.number(),
+    fromBody: z.boolean().optional(),
   }),
   /**
    * That weapon's motion parameters (`{ kind: 'drill', length, ... }`), omitted for plain

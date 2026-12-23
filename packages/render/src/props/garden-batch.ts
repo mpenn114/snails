@@ -124,7 +124,9 @@ export class GardenBatch {
     this.spots.forEach((s, i) => {
       const r = (this.opts.fadeRadius as number) * s.scale + 0.35;
       const mid = (this.opts.fadeHeight as number) * s.scale * 0.5;
-      const hidden = snails.some((snail) => occludes(this.eye, snail, s, mid, r));
+      // A tall piece right at the lens fills the picture whether or not it hides a snail.
+      const atLens = Math.hypot(s.x - this.eye.x, s.y + mid - this.eye.y, s.z - this.eye.z) < 3 + r;
+      const hidden = atLens || snails.some((snail) => occludes(this.eye, snail, s, mid, r));
       const target = hidden ? 1 : 0;
       const cur = fades.getX(i);
       if (cur === target) return;

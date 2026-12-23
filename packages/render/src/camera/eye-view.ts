@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { LAUNCH_HEIGHT } from '@snails/core';
 import type { Point3 } from './camera-pose.js';
 
 /** Height of a snail's eyes above its position (metres). */
-export const EYE_HEIGHT = 1.25;
+export const EYE_HEIGHT = LAUNCH_HEIGHT;
 /** How far ahead of the snail's middle its eyes are (metres). */
 const EYE_FORWARD = 0.3;
 /** Aim elevations are kept just short of straight up or down, where "look at" breaks down. */

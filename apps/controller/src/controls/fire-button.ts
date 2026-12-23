@@ -52,6 +52,15 @@ export function aimSource(
   };
 }
 
+/** Shakes the button to say no; always true, so the press goes no further. */
+function refuse(button: HTMLElement): boolean {
+  button.classList.remove('refused');
+  void button.offsetWidth; // restarts the shake
+  button.classList.add('refused');
+  navigator.vibrate?.([30, 40, 30]);
+  return true;
+}
+
 /** DOM events (pointer, keyboard, focus loss) of the Fire button feeding the charge controller. */
 function bindFireEvents(
   button: HTMLElement,
@@ -173,10 +182,13 @@ export function wireFireButton(o: FireButtonOptions): { cancel(): void; dispose(
       return () => clearInterval(h);
     },
   });
-  // Never shoot blind: with a set power the first tap only brings up the aim.
+  // Never shoot blind: with a set power the first tap only brings up the aim. A shot that rock
+  // blocks at point blank shakes the button instead.
   const lineUp = (): boolean => {
     const s = o.store?.state;
-    if (o.classic() || !o.needsCharge() || !s || s.aimMode) return false;
+    if (o.classic() || !s) return false;
+    if (s.aimMode && s.blocked) return refuse(o.button);
+    if (!o.needsCharge() || s.aimMode) return false;
     o.store?.setAimMode(true);
     return o.store?.state.aimMode === true;
   };

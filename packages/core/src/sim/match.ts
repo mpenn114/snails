@@ -194,7 +194,8 @@ function spawnPoints(
         total,
         rng.terrain,
         SPAWN_SPACING,
-        options.terrain?.style === 'highlands' ? (p) => hasOpenView(grid, p) : undefined,
+        // Open sky and room behind, for the player's eye and the camera; dropped if too few.
+        (p) => hasOpenView(grid, p),
       );
   if (points.length < total) throw new Error(`only ${points.length}/${total} spawn points found`);
   return points;

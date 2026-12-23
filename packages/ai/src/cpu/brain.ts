@@ -11,6 +11,8 @@ import { planMovement } from '../movement/index.js';
 import type { ScoreWeights } from '../targeting/index.js';
 import { ThinkMeter } from './budget.js';
 import { digTowards } from './dig.js';
+import { predictImpact } from '../solver/predict.js';
+import type { SolverAim } from '../solver/index.js';
 import { humanAim } from './accuracy.js';
 import { CASUAL_PROFILE, DIFFICULTY_PROFILES, type DifficultyProfile } from './difficulty.js';
 import { planPostShotRetreat } from './retreat.js';
@@ -285,7 +287,13 @@ function imperfect(
   const target = snails.find((s) => s.id === pick.targetId);
   if (pick.melee || !me || !target) return pick;
   const memory = options.memory ?? new Map();
-  const aim = humanAim(pick.aim, me.position, target, diff.accuracy, memory, rng);
+  const weapon = match.weapons.list().find((w) => w.id === pick.weaponId)!;
+  const { state } = match.sim;
+  const lands = (a: SolverAim): boolean => {
+    const at = predictImpact(state, match.sim.terrain, me, weapon, a);
+    return at.hitTerrain && at.position.y > state.terrain.waterLevel;
+  };
+  const aim = humanAim(pick.aim, me.position, target, diff.accuracy, memory, rng, lands);
   return { ...pick, aim };
 }
 
