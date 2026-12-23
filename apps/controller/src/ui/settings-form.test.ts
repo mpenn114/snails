@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MatchSettings } from '@snails/protocol';
+import { MATCH_PRESETS, MatchSettings } from '@snails/protocol';
 import {
   SETTING_FIELDS,
   paintSettingFields,
@@ -48,6 +48,19 @@ describe('lobby settings form', () => {
       'huge',
     ]);
     expect(readSettingFields(fakeRoot({ mapSize: { value: 'large' } })).mapSize).toBe('large');
+  });
+
+  it('offers the default and every preset value of every select', () => {
+    const all = [{}, ...MATCH_PRESETS.map((p) => p.patch)].map((p) => MatchSettings.parse(p));
+    for (const f of SETTING_FIELDS) {
+      if (f.kind !== 'select') continue;
+      const offered = f.options.map((o) => o[0]);
+      for (const s of all) expect(offered, f.key).toContain(String(s[f.key] ?? 'off'));
+    }
+  });
+
+  it('sends nothing for a select left blank', () => {
+    expect(readSettingFields(fakeRoot({ suddenDeathRound: { value: '' } }))).toEqual({});
   });
 
   it('reads values back as typed settings', () => {
