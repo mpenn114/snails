@@ -181,7 +181,7 @@ unlocks, crates and match settings.
 
 | # | Name | Category | Behaviour | Damage | Notes |
 |---|---|---|---|---|---|
-| 1 | Pebble Toss | Projectile | Plain stone lobbed with power control. | 40 direct, r=2.5 m | Infinite ammo; the default. |
+| 1 | Pebble Toss | Projectile | Plain stone lobbed with power control. | 40 direct, r=3.5 m | Infinite ammo; the default. |
 | 2 | Salt Shaker | Projectile | Cluster of 5 salt grains, spread by power. Salt is the snail's nemesis. | 18 each, r=1.5 m | Salt does an extra 4 damage per turn to the target for 2 turns (burn-like). |
 | 3 | Slime Grenade | Thrown | 3 s fuse; bursts into sticky goo. | 48, r=3.5 m | Goo slows snails in radius by 50% for 1 turn. |
 | 4 | Pebble Roller | Bouncing | Heavy round stone; rolls downhill and bounces; 4 s fuse. | 45, r=3 m | 3 uses. Great on slopes; terrain-dependent. Terrain never detonates it (bounce motion); only the fuse or a snail does. |

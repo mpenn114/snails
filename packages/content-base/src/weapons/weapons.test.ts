@@ -87,7 +87,7 @@ describe('base:pebble-toss', () => {
 
   it('misses a snail well outside the radius', () => {
     const at = landing('base:pebble-toss', 0.6);
-    const sim = setup({ x: at.x + 4, y: 6, z: at.z });
+    const sim = setup({ x: at.x + 5, y: 6, z: at.z });
     fire(sim, 'base:pebble-toss', 0.6);
     expect(sim.state.teams[1]?.snails[0]?.health).toBe(100);
   });

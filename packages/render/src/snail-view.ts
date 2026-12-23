@@ -8,6 +8,8 @@ import type { TeamResearchView } from './research/shell-look.js';
 export interface SnailView {
   /** True while its tag, bar and turn marker are hidden (the local player is aiming). */
   bare?: boolean;
+  /** See-through: it stands in front of the local player's eyes. */
+  ghost?: boolean;
   id: string;
   teamId: string;
   /** Team slot (index in the snapshot's team list); selects the shell pattern. */
