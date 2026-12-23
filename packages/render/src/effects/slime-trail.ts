@@ -15,7 +15,7 @@ const LIFE = 14;
 const SPACING = 0.22;
 /** A jump longer than this (teleport, respawn) leaves no patch. */
 const MAX_STEP = 2;
-const RADIUS = 0.2;
+const RADIUS = 0.3;
 
 const VERT = `
 attribute float born; uniform float uTime;
@@ -33,9 +33,9 @@ void main(){
   float fade = 1.0 - smoothstep(0.5, 1.0, vAge);
   float n = fract(sin(dot(floor(vWorld.xz * 22.0), vec2(12.9898, 78.233))) * 43758.5453);
   float spark = step(0.93, n) * (0.5 + 0.5 * sin(uTime * 4.0 + n * 90.0));
-  float a = edge * fade * (0.3 + spark * 0.7);
+  float a = edge * fade * (0.45 + spark * 0.55);
   if (a < 0.01) discard;
-  gl_FragColor = vec4(mix(vec3(0.72, 0.93, 0.86), vec3(1.0), spark), a);
+  gl_FragColor = vec4(mix(vec3(0.82, 0.96, 0.92), vec3(1.0), spark), a);
 }`;
 
 /** Trails behind every living snail on the ground. */
@@ -95,7 +95,7 @@ export class SlimeTrail {
       RADIUS * 2,
       at(0, -RADIUS) - at(0, RADIUS),
     ).normalize();
-    this.dummy.position.set(x, h + 0.04, z);
+    this.dummy.position.set(x, h + 0.1, z);
     this.dummy.quaternion.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, normal);
     this.dummy.scale.setScalar(RADIUS);
     this.dummy.updateMatrix();

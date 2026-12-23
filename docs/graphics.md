@@ -191,18 +191,18 @@ Measured after the low poly restyle with `pnpm build && NODE_PATH=$(npm root -g)
 
 | View | Draw calls (budget) | Triangles (budget) | Textures | Programs | Geometries |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Harness High | 504 (800) | 1.37 M (1.5 M) | 61 | 63 | 258 |
-| Harness Medium | 470 (700) | 937k (1.0 M) | 34 | 54 | 257 |
-| Harness Low | 499 (600) | 735k (800k) | 27 | 52 | 261 |
-| Harness Mobile (390x844) | 169 (250) | 198k (250k) | 33 | 46 | 255 |
-| Phone view (Mobile tier, live match) | 94 (250) | 140k (250k) | 18 | 47 | 122 |
+| Harness High | 482 (800) | 1.36 M (1.5 M) | 61 | 54 | 263 |
+| Harness Medium | 444 (700) | 924k (1.0 M) | 35 | 44 | 261 |
+| Harness Low | 460 (600) | 721k (800k) | 29 | 43 | 266 |
+| Harness Mobile (390x844) | 185 (250) | 226k (250k) | 28 | 40 | 259 |
+| Phone view (Mobile tier, live match) | 85 (250) | 139k (250k) | 17 | 43 | 72 |
 
 Programs include the warm-up set linked at match start, so more are live up front than are drawn in one frame.
 
 Notes:
 
 - Budgets are ceilings, and tiers must be monotonic (a lower tier never costs more than the one above). High uses the targets above (< 800 calls, < 1.5 M triangles); the others are derived.
-- Terrain chunks dominate triangles (roughly 400k to 700k on the three desktop tiers). Snails use LOD0 (up to 12000 triangles) on High only and LOD1 (under 3000) on every other tier, hats included. Draw calls, triangles and textures are within budget on every tier. Every view is within the 64-program budget, High narrowly (63).
+- Terrain chunks dominate triangles (roughly 400k to 700k on the three desktop tiers). Snails use LOD0 (up to 12000 triangles) on High only and LOD1 (under 3000) on every other tier, hats included. Draw calls, triangles and textures are within budget on every tier. Every view is within the 64-program budget (High 54).
 - Textures and programs on High include the post-processing chain's render targets and shaders; programs compile once at load.
 - Per-object triangle budgets are in `TRIANGLE_BUDGETS` (`style/palette.ts`) and are covered by unit tests.
 - Prop count was trialled as a lever (low 170 to 110, medium 300 to 260): it changed draw calls by under 2%, so it was not trimmed. No tier exceeded its budget, so no trims were made to `quality.ts`.

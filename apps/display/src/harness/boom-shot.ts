@@ -1,4 +1,4 @@
-import type { SimEvent, Vec3 } from '@snails/core';
+import type { GameSnapshot, SimEvent, Vec3 } from '@snails/core';
 import type { MatchRenderer } from '@snails/render';
 
 /** Hooks a capture script uses to set off blasts and step time (see `e2e/vfx-sheet.mjs`). */
@@ -8,6 +8,8 @@ export interface BoomHooks {
   __look?: (at: Vec3, distance: number) => void;
   /** Splashes into the first open water found walking away from the origin. */
   __splash?: (radius: number) => Vec3;
+  /** Crawls the first snail along +x for `steps` steps, to lay a slime trail. */
+  __walk?: (steps: number) => Promise<Vec3>;
 }
 
 const FRAME_MS = 1000 / 60;
@@ -46,6 +48,23 @@ export function installBoomHooks(
     };
     built.splashes.spawn({ x, z, radius });
     return { x, y: 0, z };
+  };
+  w.__walk = async (steps) => {
+    const { buffer } = renderer as unknown as {
+      buffer: { getState(): { snapshot: GameSnapshot } | null };
+    };
+    const snapshot = structuredClone(buffer.getState()!.snapshot);
+    const snail = snapshot.teams[0]!.snails[0]!;
+    const lift = snail.position.y - surface(renderer, snail.position.x, snail.position.z, 0);
+    for (let i = 0; i < steps; i++) {
+      const x = snail.position.x + 0.15;
+      const y = surface(renderer, x, snail.position.z, snail.position.y) + lift;
+      snail.position = { x, y, z: snail.position.z };
+      snapshot.tick += 3;
+      renderer.pushSnapshot(structuredClone(snapshot));
+      await frame(100);
+    }
+    return snail.position;
   };
   w.__boom = async (radius, weaponId, dx, dz) => {
     const x = origin.x + dx;
