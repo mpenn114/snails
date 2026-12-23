@@ -101,6 +101,8 @@ function silhouette(
 export const NEAR_WALL = 4;
 /** Largest share of the picture near terrain may cover. */
 export const MAX_WALL = 0.25;
+/** Extra share that rock standing above the subject, further off, may take. */
+const TOWER_ALLOWANCE = 0.08;
 
 /** Share of the picture covered by terrain or scenery close to the lens (ray sampled). */
 export function wallShare(pose: CameraPose, q: ViewQuery): number {
@@ -109,6 +111,7 @@ export function wallShare(pose: CameraPose, q: ViewQuery): number {
   const tanV = Math.tan((q.lens.fov * Math.PI) / 360);
   const tanH = tanV * q.lens.aspect;
   let wall = 0;
+  let tower = 0;
   let total = 0;
   for (const sy of [0.8, 0.4, 0, -0.4, -0.8]) {
     for (const sx of [-0.85, -0.6, -0.36, -0.12, 0.12, 0.36, 0.6, 0.85]) {
@@ -119,7 +122,7 @@ export function wallShare(pose: CameraPose, q: ViewQuery): number {
       };
       const l = Math.hypot(d.x, d.y, d.z);
       total++;
-      const reach = Math.max(NEAR_WALL, pose.distance * 2);
+      const reach = Math.max(12, pose.distance * 2.5);
       for (let t = 0.3; t <= reach; t += t < NEAR_WALL ? 0.35 : 0.8) {
         const k = t / l;
         const x = eye.x + d.x * k;
@@ -127,14 +130,15 @@ export function wallShare(pose: CameraPose, q: ViewQuery): number {
         const z = eye.z + d.z * k;
         if (q.sdf(x, y, z) < 0 || inSphere(x, y, z, q.occluders)) {
           // Further off, only rock rising above the subject walls the picture in.
-          if (t > NEAR_WALL && y < pose.target.y + 1.2) break;
-          wall++;
+          if (t <= NEAR_WALL) wall++;
+          else if (y >= pose.target.y + 1.2) tower++;
           break;
         }
       }
     }
   }
-  return wall / total;
+  // Distant cliffs may fill a little more of the picture than rock at the lens.
+  return Math.max(wall / total, (wall + tower) / total - TOWER_ALLOWANCE);
 }
 
 /** Whether a point falls inside the picture of a pose. */
