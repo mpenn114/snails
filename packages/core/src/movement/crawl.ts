@@ -19,7 +19,9 @@ const LEDGE_REACH = 0.3;
 /** Surface-normal height at which crawling is at full speed. */
 const FULL_SPEED_NY = 0.85;
 /** Speed share left on the steepest surface. */
-const STEEP_SPEED = 0.5;
+const STEEP_SPEED = 0.4;
+/** A step dropping further than this (m) is a fall, not a snap to the ground below. */
+const FALL_STEP = 0.2;
 
 function unit(v: Vec3): Vec3 | null {
   const len = Math.hypot(v.x, v.y, v.z);
@@ -228,6 +230,13 @@ export function crawl(
   const next = motion.climbing
     ? ledgeAhead(ctx, from, heading, 0.15, cfg)
     : stepOrSlide(ctx, snail, heading, ds, cfg);
+  if (next && !motion.climbing && from.y - next.y > FALL_STEP) {
+    const out = { x: next.x, y: from.y, z: next.z };
+    if (isFree(ctx.terrain, out, cfg.radius)) {
+      snail.position = out;
+      return 'fell';
+    }
+  }
   if (next && !motion.climbing) {
     snail.position = next;
     const gained = Math.hypot(next.x - from.x, next.z - from.z) + Math.abs(next.y - from.y);

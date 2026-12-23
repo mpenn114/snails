@@ -33,6 +33,7 @@ import { capPixelRatio, isIos } from '../platform/ios';
 import type { PlatformNavigator } from '../platform/ios';
 import { TERRAIN_TEXTURES } from '../terrain-textures';
 import { hideCrowdingSnail } from './snail-clearance';
+import { crowdingSnails } from './walk-ghosts';
 
 /** Aim camera zoom on a portrait screen (below 1: further back). */
 const PORTRAIT_ZOOM = 0.75;
@@ -83,6 +84,8 @@ export class PhoneView {
   private extras: PhoneExtras | null = null;
   private playerId: string | null = null;
   private aiming = false;
+  private ghosted = false;
+  private snailIds: string[] = [];
   private aimStore: AimStore | null = null;
   private aimView: AimView | null = null;
   private research: DecodedSnapshot['teams'];
@@ -197,6 +200,7 @@ export class PhoneView {
       r.pushSnapshot(snap);
       // Aim view first: it must know a shot has left before the camera drops aim mode.
       this.aimView?.onSnapshot(snap);
+      this.snailIds = snap.teams.flatMap((t) => t.snails.map((n) => n.id));
       this.overlay?.onSnapshot(snap);
     } else if (msg.type === 'terrainHistory') {
       r.applyTerrainHistory(decodeTerrainHistory(msg) as unknown as SimEvent[]);
@@ -250,9 +254,28 @@ export class PhoneView {
       const layer = r.snailLayer;
       const camera = r.view?.camera;
       if (layer && camera) hideCrowdingSnail(layer, camera.position, overlay.activeSnailId);
+      this.ghostCrowd(r, overlay.activeSnailId);
     });
     this.overlay = overlay;
     this.startAimView(r, overlay);
+  }
+
+  /** While moving, snails crowding the lens go see-through (the aim view handles its own). */
+  private ghostCrowd(r: MatchRenderer, activeId: string | null): void {
+    const layer = r.snailLayer;
+    const camera = r.view?.camera;
+    const at = activeId ? layer?.get(activeId)?.group.position : undefined;
+    let ids: string[] = [];
+    if (r.cameraRig?.isWalking && camera && at) {
+      const others = this.snailIds.flatMap((id) => {
+        const p = id === activeId ? undefined : layer?.get(id)?.group.position;
+        return p ? [{ id, x: p.x, y: p.y, z: p.z }] : [];
+      });
+      ids = crowdingSnails(camera.position, at, others);
+    }
+    if (ids.length === 0 && !this.ghosted) return;
+    r.facing.setGhosts(ids);
+    this.ghosted = ids.length > 0;
   }
 
   /** Attaches the 3D aim view (arc, target, reticle) and links the aim store to the camera. */
@@ -343,7 +366,8 @@ export class PhoneView {
       probe?.(dt);
       if (this.hidden || dt <= 0) return;
       const gl = this.glRenderer as unknown as PerfRenderer | null;
-      if (this.perf.frame(dt * 1000, gl)) this.applyQualityLevel();
+      const { avgUpdateMs, avgRenderMs } = view.loop.timings;
+      if (this.perf.frame(dt * 1000, gl, avgUpdateMs + avgRenderMs)) this.applyQualityLevel();
     });
     this.scalePixelRatio(level.pixelRatioScale);
     if (this.hidden) view.loop.stop();
