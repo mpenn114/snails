@@ -4,6 +4,7 @@ import {
   type MatchOptions,
   type MatchSettingsInput,
   type MatchSetup,
+  type SimEvent,
   type TerrainStyle,
 } from '@snails/core';
 
@@ -33,6 +34,8 @@ export interface AiMatchOptions {
   style?: TerrainStyle;
   /** Called after every simulation step (read-only observation, e.g. for tests). */
   onStep?: (match: MatchSetup) => void;
+  /** Called with every event of the match itself (never of the CPUs' look-ahead copies). */
+  onEvent?: (event: SimEvent, match: MatchSetup) => void;
 }
 
 /** An error thrown by a CPU during a match (the match carries on by ending the turn). */
