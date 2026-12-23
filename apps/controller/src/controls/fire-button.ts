@@ -1,12 +1,13 @@
 import type { ControllerClient } from '../net/client';
 import { tryCapture } from '../platform/pointer';
+import { START_ANGLE, START_POWER } from './aim-memory';
 import type { AimStore } from './aim-store';
 import { createFireCharge, powerLabel } from '@snails/protocol';
 import type { FireCharge } from '@snails/protocol';
 
 /** Aim elevation used before anything is known (core's default aim). */
-const FALLBACK_ANGLE = Math.PI / 4;
-const FALLBACK_POWER = 0.5;
+const FALLBACK_ANGLE = START_ANGLE;
+const FALLBACK_POWER = START_POWER;
 
 /** Last aim of the active snail as the server reported it (wire: mrad, permille). */
 export function trackServerAim(client: ControllerClient): {

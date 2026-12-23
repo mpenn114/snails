@@ -189,8 +189,9 @@ export class PhoneView {
       r.setResearchTeams(decoded.teams);
       this.research = decoded.teams;
       r.pushSnapshot(snap);
-      this.overlay?.onSnapshot(snap);
+      // Aim view first: it must know a shot has left before the camera drops aim mode.
       this.aimView?.onSnapshot(snap);
+      this.overlay?.onSnapshot(snap);
     } else if (msg.type === 'terrainHistory') {
       r.applyTerrainHistory(decodeTerrainHistory(msg) as unknown as SimEvent[]);
     } else if (msg.type === 'eventBatch') {

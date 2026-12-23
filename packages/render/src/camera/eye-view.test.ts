@@ -42,4 +42,29 @@ describe('snail-eye view', () => {
   it('is taller on a portrait screen', () => {
     expect(eyeFov(0.46)).toBeGreaterThan(eyeFov(2.16));
   });
+
+  it('shows the aim direction 28% from the top, held sideways', () => {
+    const camera = new THREE.PerspectiveCamera(50, 2);
+    const eyes = new EyeCamera();
+    eyes.set({ position: snail, facing: 0, angle: 0.3 });
+    eyes.update(camera, 1);
+    const d = lookDirection(0, 0.3);
+    const seen = new THREE.Vector3(d.x, d.y, d.z).multiplyScalar(10).add(camera.position);
+    seen.project(camera);
+    expect(seen.x).toBeCloseTo(0);
+    expect((1 - seen.y) / 2).toBeCloseTo(0.28);
+  });
+
+  it('stays in the eyes a moment after letting go', () => {
+    const camera = new THREE.PerspectiveCamera(50, 2);
+    const eyes = new EyeCamera();
+    eyes.set({ position: snail, facing: 0, angle: 0 });
+    eyes.update(camera, 1);
+    eyes.set(null, {}, 0.5);
+    eyes.update(camera, 0.4);
+    expect(eyes.amount).toBe(1);
+    eyes.update(camera, 0.2);
+    eyes.update(camera, 0.2);
+    expect(eyes.amount).toBeLessThan(1);
+  });
 });

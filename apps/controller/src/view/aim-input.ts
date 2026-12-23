@@ -1,8 +1,10 @@
 import type { AimHintInput } from '@snails/render';
 import type { WeaponDefinition } from '@snails/core';
 
+import { START_ANGLE, START_POWER } from '../controls/aim-memory';
+
 /** Aim used before the player has dragged this turn and the snapshot knows none. */
-export const DEFAULT_LOCAL_AIM = { angle: 0.4, power: 0.6 } as const;
+export const DEFAULT_LOCAL_AIM = { angle: START_ANGLE, power: START_POWER } as const;
 
 /** Where the aim of a snail comes from, best first: the local drag, the snapshot, the default. */
 export function resolveAim(

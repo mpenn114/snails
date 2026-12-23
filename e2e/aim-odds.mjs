@@ -1,18 +1,29 @@
 // How often an unaided human hits: crosshair, power meter and wind only. A model of the person
-// (rough feel for distance, shaky slider, corrects from where the shot fell) flown through the
+// (throws flat and hard, holds over the target as seen on screen, lobs only over an obstacle,
+// corrects from where the shot fell) flown through the
 // real shot physics on generated maps. Run after `pnpm build:packages`: `node e2e/aim-odds.mjs`.
 import { createMatch } from '../packages/core/dist/sim/match.js';
 import { predictHits, predictShot } from '../packages/core/dist/combat/predict-shot.js';
-import { pebbleToss } from '../packages/content-base/dist/weapons/pebble-toss.js';
+import { pebbleToss as shipped } from '../packages/content-base/dist/weapons/pebble-toss.js';
 
 const SEEDS = Number(process.env.SEEDS ?? 8);
+// Balance levers to try without changing the game: MAXSPEED (m/s) and BLAST (damage radius, m).
+const MAX = Number(process.env.MAXSPEED ?? shipped.launch.maxSpeed);
+const BLAST = process.env.BLAST;
+const pebbleToss = {
+  ...shipped,
+  launch: { ...shipped.launch, maxSpeed: MAX },
+  effects: shipped.effects.map((e) =>
+    BLAST && e.type === 'damage' ? { ...e, radius: Number(BLAST) } : e,
+  ),
+};
 /** Spread (standard deviations) of the person's errors. */
 const SKILL = Number(process.env.SKILL ?? 1);
 const HUMAN = {
   judge: 0.12 / SKILL,
   slider: 0.025 / SKILL,
   yaw: 0.02 / SKILL,
-  pitch: 0.05 / SKILL,
+  pitch: 0.015 / SKILL,
   watch: 0.08 / SKILL,
 };
 
@@ -21,8 +32,16 @@ const random = () => (state = (state * 48271) % 2147483647) / 2147483647;
 const gauss = () => Math.sqrt(-2 * Math.log(random())) * Math.cos(2 * Math.PI * random());
 const clamp = (v) => Math.min(1, Math.max(0.02, v));
 
-/** The power that carries `d` metres over flat ground at `angle`: a practised player's feel. */
-const feel = (d, angle) => (Math.sqrt((d * 9.81) / Math.sin(2 * angle)) - 3) / 17;
+const EYE = 1.25;
+const speedOf = (power) => 3 + (MAX - 3) * power;
+const DEG = Math.PI / 180;
+
+/** The flat launch angle that carries `d` metres and `climb` up: a practised player's feel. */
+function flatAngle(d, climb, power) {
+  const v2 = speedOf(power) ** 2;
+  const root = v2 * v2 - 9.81 * (9.81 * d * d + 2 * climb * v2);
+  return root < 0 ? 42 * DEG : Math.atan((v2 - Math.sqrt(root)) / (9.81 * d));
+}
 
 /** Three shots at one target; returns at which shot it hit (1..3) or 0. */
 function duel(match, me, target) {
@@ -31,41 +50,59 @@ function duel(match, me, target) {
   const dz = target.position.z - me.position.z;
   const d = Math.hypot(dx, dz);
   const bearing = Math.atan2(-dz, dx);
-  const snails = match.state.teams.flatMap((t) => t.snails);
-  // Seeing a bank in the way from the snail's eyes, a person aims higher.
-  const clear = (a) => {
-    const aim = { angle: a, power: clamp(feel(d, a)) };
-    const from = { snailId: me.id, position: me.position, facing: bearing, aim };
-    const at = predictShot(scene, { ...from, weapon: pebbleToss }).impact;
-    return !at || Math.hypot(at.x - me.position.x, at.z - me.position.z) > Math.min(6, 0.6 * d);
-  };
-  const lift = [0.65, 0.9, 1.15].find(clear) ?? 1.15;
-  const angle = lift + gauss() * HUMAN.pitch;
-  // Height seen: aim the power a little long uphill, short downhill.
   const climb = target.position.y - me.position.y;
-  let power = feel(Math.max(2, d + climb), lift) * (1 + gauss() * HUMAN.judge);
-  let turn = 0;
-  for (let shot = 1; shot <= 3; shot++) {
-    const aim = { angle, power: clamp(power + gauss() * HUMAN.slider) };
-    const facing = bearing + turn + gauss() * HUMAN.yaw;
-    const flown = predictShot(scene, {
+  const snails = match.state.teams.flatMap((t) => t.snails);
+  const throwAt = (angle, power, facing = bearing) =>
+    predictShot(scene, {
       snailId: me.id,
       position: me.position,
       facing,
-      aim,
+      aim: { angle, power },
       weapon: pebbleToss,
-    });
-    const at = flown.impact;
+    }).impact;
+  const reach = (at) => (at ? Math.hypot(at.x - me.position.x, at.z - me.position.z) : Infinity);
+  let power = d > 24 ? 1 : 0.8;
+  // The target on screen sits this far below (or above) level; the throw is a hold over it.
+  const seenAt = Math.atan2(climb - EYE, d);
+  // Seeing the throw would plough into something in the way, a person lobs over it, softer.
+  const flat = flatAngle(d, climb, power);
+  const near = Math.min(0.7 * d, d - 3);
+  const lobPower = (angle) => {
+    const drop = 2 * Math.cos(angle) ** 2 * (d * Math.tan(angle) - climb);
+    return drop > 0 ? clamp((Math.sqrt((9.81 * d * d) / drop) - 3) / (MAX - 3)) : power;
+  };
+  let angle0 = flat;
+  for (let a = flat; a < 65 * DEG; a += 8 * DEG) {
+    const p = a === flat ? power : lobPower(a);
+    if (reach(throwAt(a, p)) >= near) {
+      [angle0, power] = [a, p];
+      break;
+    }
+  }
+  let hold = angle0 - seenAt + (flat - seenAt) * gauss() * HUMAN.judge;
+  power = clamp(power * (1 + gauss() * HUMAN.judge * 0.5));
+  let turn = 0;
+  for (let shot = 1; shot <= 3; shot++) {
+    const angle = seenAt + hold + gauss() * HUMAN.pitch;
+    const used = clamp(power + gauss() * HUMAN.slider);
+    const at = throwAt(angle, used, bearing + turn + gauss() * HUMAN.yaw);
     if (at && predictHits(pebbleToss, at, snails, me.id).some((h) => h.snailId === target.id)) {
       return shot;
     }
     if (!at) {
-      power -= 0.12;
+      hold -= 6 * DEG;
       continue;
     }
-    const fell = Math.hypot(at.x - me.position.x, at.z - me.position.z);
-    const seen = fell * (1 + gauss() * HUMAN.watch);
-    power = clamp(aim.power * (d / Math.max(1, seen)) ** 0.45);
+    const seen = reach(at) * (1 + gauss() * HUMAN.watch);
+    // Short: hold higher (and above the bank that stopped it); long: lower.
+    // Stopped well short: something is in the way, throw higher. Otherwise trim the power
+    // (the angle once the power is at an end).
+    if (seen < 0.6 * d) hold += 8 * DEG;
+    else {
+      const next = power * (d / seen) ** 0.5;
+      if (next > 1) hold += 0.5 * (d / seen - 1) * Math.max(8 * DEG, seenAt + hold);
+      power = clamp(next);
+    }
     const off = Math.atan2(-(at.z - me.position.z), at.x - me.position.x) - bearing;
     turn -= Math.atan2(Math.sin(off), Math.cos(off)) * 0.8;
   }
