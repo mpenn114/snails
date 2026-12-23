@@ -103,6 +103,8 @@ export class Director {
   private turnStart: Point3 | null = null;
   private clock = 0;
   private fired = false;
+  /** Whether the aiming team may see where its shot lands. */
+  private aided = false;
   private newTurn = false;
   private sdf: ShotContext['sdf'];
   private lastYaw = 0;
@@ -133,7 +135,8 @@ export class Director {
   }
 
   /** The likely flight path of the current aim (null when nobody is aiming). */
-  setAim(path: readonly Point3[] | null): void {
+  setAim(path: readonly Point3[] | null, aided = false): void {
+    this.aided = aided;
     // Once the shot is away the aim is history, whatever the controller still sends.
     this.aimPath = !this.fired && path && path.length > 1 ? path : null;
   }
@@ -266,6 +269,17 @@ export class Director {
     return { x: p.x, y: y + lift, z: p.z };
   }
 
+  /**
+   * The path the aiming shot may frame. Without the aid it runs straight ahead of the snail, so
+   * neither angle, power nor the landing spot shows in how the camera sits.
+   */
+  private shownPath(from: Point3, s: GameSnapshot): readonly Point3[] {
+    if (this.aided && this.aimPath) return this.aimPath;
+    const facing = shots.findSnail(s, this.activeId)?.snail.facing ?? 0;
+    const to = { x: from.x + Math.cos(facing) * 9, y: from.y, z: from.z - Math.sin(facing) * 9 };
+    return [from, to];
+  }
+
   /** The things a shot is about. */
   private subjects(kind: ShotKind, s: GameSnapshot): Point3[] {
     const snail = (id: string | null | undefined): Point3[] => {
@@ -277,7 +291,7 @@ export class Director {
     if (kind === 'reaction') return snail(h?.snailId);
     if (kind === 'intro' || kind === 'follow') return snail(this.activeId);
     if (kind === 'aim') {
-      const end = this.aimPath?.[this.aimPath.length - 1];
+      const end = this.aided ? this.aimPath?.[this.aimPath.length - 1] : undefined;
       const from = shots.findSnail(s, this.activeId)?.snail.position;
       const dry = end && end.y > (s.terrain?.waterLevel ?? 0) + 0.1;
       const near = end && from && Math.hypot(end.x - from.x, end.z - from.z) < shots.AIM_NEAR;
@@ -366,14 +380,15 @@ export class Director {
     if (h) return [h.kind, this.heldPose(h, s, ctx)];
     const active = shots.findSnail(s, this.activeId)?.snail;
     if (!active) return ['establish', shots.widePose(s, this.clock * 0.06, ctx, 0.4)];
-    if (this.aimPath) return ['aim', this.aim(active.position, this.aimPath, ctx)];
+    if (this.aimPath) return ['aim', this.aim(active.position, s, ctx)];
     return ['follow', shots.shoulderPose(active, 0.6 + Math.sin(this.clock * 0.12) * 0.25)];
   }
 
-  private aim(shooter: Point3, path: readonly Point3[], ctx: ShotContext): CameraPose {
-    const landing = path[path.length - 1] as Point3;
-    if (this.lastKind !== 'aim') this.side = shots.pickSide(shooter, landing, ctx);
-    this.axis = { from: { ...shooter }, to: { ...landing } };
+  private aim(shooter: Point3, s: GameSnapshot, ctx: ShotContext): CameraPose {
+    const path = this.shownPath(shooter, s);
+    const end = path[path.length - 1] as Point3;
+    if (this.lastKind !== 'aim') this.side = shots.pickSide(shooter, end, ctx);
+    this.axis = { from: { ...shooter }, to: { ...end } };
     return shots.aimPose(shooter, path, this.side);
   }
 
