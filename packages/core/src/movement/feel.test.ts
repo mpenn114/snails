@@ -134,7 +134,8 @@ describe('movement feel', () => {
     sim.enqueue(jump);
     const jumps = (ticks: number): number => {
       let n = 0;
-      for (let i = 0; i < ticks; i++) n += sim.step().filter((e) => e.type === 'snailJumped').length;
+      for (let i = 0; i < ticks; i++)
+        n += sim.step().filter((e) => e.type === 'snailJumped').length;
       return n;
     };
     expect(jumps(75)).toBe(1);

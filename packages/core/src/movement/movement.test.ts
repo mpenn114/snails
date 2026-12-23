@@ -53,7 +53,8 @@ describe('movement', () => {
     run(sim, 60);
     const s = snailOf(sim);
     // One second at full stick, less the short ramp up to speed.
-    const ramp = DEFAULT_MOVEMENT_CONFIG.crawlSpeed ** 2 / (2 * DEFAULT_MOVEMENT_CONFIG.acceleration);
+    const ramp =
+      DEFAULT_MOVEMENT_CONFIG.crawlSpeed ** 2 / (2 * DEFAULT_MOVEMENT_CONFIG.acceleration);
     expect(s.position.x - x0).toBeCloseTo(DEFAULT_MOVEMENT_CONFIG.crawlSpeed - ramp, 1);
     expect(s.position.y).toBeCloseTo(5.5 + DEFAULT_MOVEMENT_CONFIG.radius, 1);
     expect(s.grounded).toBe(true);

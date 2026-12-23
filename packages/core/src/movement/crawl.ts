@@ -145,12 +145,7 @@ function heldAtEdge(
 }
 
 /** Share of full speed to use near an edge: slower when a deadly drop is a little way ahead. */
-export function edgeCaution(
-  ctx: SimContext,
-  p: Vec3,
-  heading: Vec3,
-  cfg: MovementConfig,
-): number {
+export function edgeCaution(ctx: SimContext, p: Vec3, heading: Vec3, cfg: MovementConfig): number {
   const at = add(p, scale(heading, cfg.radius + 0.7));
   const water = ctx.state.terrain.waterLevel;
   return isDeadlyDrop(ctx.terrain, at, cfg.radius, cfg.edgeDrop, water) ? 0.55 : 1;

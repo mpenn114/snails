@@ -233,4 +233,3 @@ describe('snails are never stuck', () => {
     60_000,
   );
 });
-
