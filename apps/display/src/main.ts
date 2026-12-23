@@ -1,3 +1,4 @@
+import { mountCameraProbe } from './match/camera-probe';
 import {
   MatchRenderer,
   QUALITY_TIERS,
@@ -88,6 +89,7 @@ const lobby = mountLobbyScreen(root);
 const help = mountHelpPanel(root);
 const banner = mountBanner(root);
 const replayTag = mountReplayTag(root);
+mountCameraProbe(renderer, () => latest);
 mountManualCamera(canvas, renderer);
 let latest: GameSnapshot | null = null;
 const techs = new Map(technologies.map((t) => [t.id, t]));
@@ -108,7 +110,10 @@ const adapter = new MatchAdapter({
     latest = s;
     broadcast.snapshot(s);
   },
-  onEvents: (e) => broadcast.events(e),
+  onEvents: (e) => {
+    broadcast.events(e);
+    if (e.some((x) => x.type === 'matchEnded')) banner.clear();
+  },
   onMatchVisible: (visible) => {
     broadcast.setVisible(visible);
     if (!visible) {

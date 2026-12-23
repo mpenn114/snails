@@ -40,6 +40,7 @@ export class VictoryScreen {
   private data: VictoryData | null = null;
   private scraps: Scrap[] = [];
   private ms = 0;
+  private last = 0;
   private shown = '';
   private timer: ReturnType<typeof setInterval> | undefined;
 
@@ -65,12 +66,18 @@ export class VictoryScreen {
     this.stop();
     this.data = d;
     this.ms = 0;
+    this.last = performance.now();
     const colours = d.winner.colour ? [d.winner.colour] : ['#ff8a3d', '#8fe4ff', '#8df09a'];
     this.scraps = seedConfetti(colours, d.winner.name ? 220 : 60, this.random);
     this.el.hidden = false;
     this.el.style.setProperty('--tc', d.winner.colour ?? '#fff6e4');
     this.tick();
     this.timer = setInterval(() => this.tick(), 33);
+  }
+
+  /** Dims what is behind the sequence once the lobby has returned underneath it. */
+  overLobby(behind: boolean): void {
+    this.el.classList.toggle('over-lobby', behind);
   }
 
   /** Skips to the next stage. */
@@ -103,7 +110,10 @@ export class VictoryScreen {
   }
 
   private tick(): void {
-    this.ms += 33;
+    // Real elapsed time: a busy GPU delays timers, and the show must not outstay the lobby.
+    const now = performance.now();
+    this.ms += now - this.last;
+    this.last = now;
     this.render();
     if (this.data) paintConfetti(this.canvas, this.scraps, this.shown === 'awards');
   }
