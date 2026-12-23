@@ -29,11 +29,14 @@ export type MapSize = (typeof MAP_SIZES)[number];
 /** Values of the Size setting: a concrete size, or `auto` (picked from the snail count). */
 export const MAP_SIZE_SETTINGS = ['auto', ...MAP_SIZES] as const;
 
-/** Horizontal grid edge (cells, both nx and nz) per map size: 48, 64, 80 and 96 m at 0.5 m cells. */
+/**
+ * Horizontal grid edge (cells, both nx and nz) per map size: 52, 70, 88 and 96 m at 0.5 m cells.
+ * Huge is only picked by Auto beyond 24 snails.
+ */
 export const MAP_SIZE_CELLS: Record<MapSize, number> = {
-  small: 96,
-  medium: 128,
-  large: 160,
+  small: 104,
+  medium: 140,
+  large: 176,
   huge: 192,
 };
 

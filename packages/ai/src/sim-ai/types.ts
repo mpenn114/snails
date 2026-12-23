@@ -1,5 +1,7 @@
 import {
   DEFAULT_TERRAIN_CONFIG,
+  MAP_SIZE_CELLS,
+  resolveMapSize,
   type ContentRegistries,
   type MatchOptions,
   type MatchSettingsInput,
@@ -89,8 +91,13 @@ export interface AiMatchRecord {
  * Terrain config of a headless match: the legacy small island arena when `style` is omitted,
  * otherwise the server's default config with that style (what a real lobby plays on).
  */
-export function aiTerrainConfig(style: TerrainStyle | undefined): TerrainGenConfigInput {
-  return style === undefined
-    ? { nx: 96, ny: 32, nz: 64, caveDensity: 0, islandFalloff: false }
-    : { ...DEFAULT_TERRAIN_CONFIG, style };
+export function aiTerrainConfig(
+  style: TerrainStyle | undefined,
+  snails = 6,
+): TerrainGenConfigInput {
+  if (style === undefined) {
+    return { nx: 96, ny: 32, nz: 64, caveDensity: 0, islandFalloff: false };
+  }
+  const cells = MAP_SIZE_CELLS[resolveMapSize('auto', snails)];
+  return { ...DEFAULT_TERRAIN_CONFIG, nx: cells, nz: cells, style };
 }
