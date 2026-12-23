@@ -44,10 +44,12 @@ Snails are slow and committed, but never fiddly: they stick to what they crawl o
   movement (half each, pairs in team/snail order, ties broken by id).
 - **Slime trail:** Cosmetic and mechanical. Allies move 25% faster along fresh trail; enemies are
   unaffected. Trails are one of the tools for pathing and for the AI to read recent movement.
-- **Climbing:** Snails cling to slopes up to 75 degrees (slower the steeper), crawl over ledges up
-  to about 0.6 m and slide along anything they cannot pass. Steeper faces are slid down. A snail
-  hemmed in (crater, shaft, crevice) that keeps pushing crawls up the wall and out. Sticky Climb
-  lets a snail crawl up sheer walls anywhere.
+- **Climbing:** one rule: snails climb everything except sheer or overhanging walls (steeper than
+  82 degrees), slower the steeper. They crawl over ledges up to about 0.6 m and slide along anything
+  they cannot pass; a bigger step down is a short fall. Sheer faces are drawn cold, dark and streaked,
+  and hatched amber near the snail being driven. A refusal (wall or deadly edge) shows a puff and a
+  wobble. A snail hemmed in (crater, shaft, crevice) that keeps pushing can always crawl out. Sticky
+  Climb lets a snail crawl up sheer walls anywhere.
 - **Edges:** near a drop of more than 3 m, or water, a crawling snail slows; at the lip it holds for
   0.4 s of continued pushing before going over. Jumps are not guarded.
 - **Jump:** A "flop-hop": about 3.5 m far and 2.2 m high on the flat, with slight mid-air steering.
