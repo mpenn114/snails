@@ -32,6 +32,8 @@ export interface Snail {
   aim?: Aim;
   /** Standing move/jump intent set by move commands; absent means no intent. */
   moveIntent?: MoveIntent;
+  /** Movement system scratch state; absent while at rest. */
+  motion?: SnailMotion;
   /** True while resting on terrain; absent is treated as grounded. */
   grounded?: boolean;
   /** Height at which the current airborne phase began; unset while grounded. */
@@ -201,10 +203,34 @@ export interface MoveIntent {
    * seen from above), scaled by `MovementConfig.turnRate`; applies while grounded, also standing still.
    */
   turn?: number;
+  /** Share of full crawl speed (0..1) from an analogue stick; absent = 1. */
+  magnitude?: number;
   /** A jump is pending and will be consumed by the movement system. */
   jumpRequested: boolean;
   /** A backflip was asked for. */
   backflipRequested?: boolean;
+}
+
+/** Transient movement state of a snail between ticks (serialisable). */
+export interface SnailMotion {
+  /** Signed crawl speed along the facing, m/s. */
+  speed?: number;
+  /** Seconds spent pushing without getting anywhere. */
+  push?: number;
+  /** Seconds held back at a deadly edge. */
+  edge?: number;
+  /** Pulling up over a ledge or out of a hole. */
+  climbing?: boolean;
+  /** Seconds left in which a jump still works after leaving a ledge. */
+  coyote?: number;
+  /** Seconds left for which an early jump press is remembered. */
+  buffer?: number;
+  /** Forward velocity a jump keeps up, and what it was last tick (to notice being hit). */
+  drive?: { x: number; z: number; lastX: number; lastZ: number };
+  /** This jump has already pulled itself over a lip. */
+  lipped?: boolean;
+  /** Seconds a flying snail has gone nowhere. */
+  wedged?: number;
 }
 
 /** A team of snails. */

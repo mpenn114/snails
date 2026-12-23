@@ -41,6 +41,8 @@ export interface TeamControlState {
   direction: -1 | 0 | 1;
   /** Standing turn input -1..1 from the last move intent. */
   turn: number;
+  /** Analogue crawl speed 0..1 from the last move intent (absent = 1). */
+  magnitude?: number;
   weaponId: string;
 }
 
@@ -66,13 +68,21 @@ export function intentToCommand(
     case 'move':
       control.direction = intent.direction === 'left' ? -1 : intent.direction === 'right' ? 1 : 0;
       control.turn = clamp(intent.turn ?? 0, -1, 1);
-      return { type: 'move', snailId: snail.id, direction: control.direction, turn: control.turn };
+      control.magnitude = clamp(intent.magnitude ?? 1, 0, 1);
+      return {
+        type: 'move',
+        snailId: snail.id,
+        direction: control.direction,
+        turn: control.turn,
+        magnitude: control.magnitude,
+      };
     case 'jump':
       return {
         type: 'move',
         snailId: snail.id,
         direction: control.direction,
         turn: control.turn,
+        magnitude: control.magnitude ?? 1,
         jump: true,
       };
     case 'backflip':
@@ -81,6 +91,7 @@ export function intentToCommand(
         snailId: snail.id,
         direction: control.direction,
         turn: control.turn,
+        magnitude: control.magnitude ?? 1,
         backflip: true,
       };
     case 'shellRetreat':
