@@ -61,3 +61,5 @@ export { runStudio } from './snail-studio.js';
 export * from './effects/emote-bubbles.js';
 export * from './effects/ghost-shot.js';
 export { showLoadingScreen, LOADING_TIPS } from './style/loading-screen.js';
+export { EYE_HEIGHT, EyeCamera, eyeFov, eyePosition, lookDirection } from './camera/eye-view.js';
+export type { EyeAim, EyeSurroundings } from './camera/eye-view.js';
