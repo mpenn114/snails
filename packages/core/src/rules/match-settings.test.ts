@@ -61,8 +61,8 @@ describe('map size setting', () => {
     expect(auto).toEqual(['small', 'small', 'medium', 'medium', 'large', 'large', 'huge', 'huge']);
   });
 
-  it('small keeps the original 96 cell arena and sizes strictly grow', () => {
-    expect(MAP_SIZE_CELLS.small).toBe(96);
+  it('small is a 104 cell arena and sizes strictly grow', () => {
+    expect(MAP_SIZE_CELLS.small).toBe(104);
     const cells = Object.values(MAP_SIZE_CELLS);
     expect([...cells].sort((a, b) => a - b)).toEqual(cells);
   });

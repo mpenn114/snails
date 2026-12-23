@@ -17,9 +17,9 @@ const MAP: readonly Option[] = [
 ];
 const SIZE: readonly Option[] = [
   ['auto', 'Auto: grows with the snail count'],
-  ['small', 'Small: 48 m, up to 6 snails'],
-  ['medium', 'Medium: 64 m, up to 12 snails'],
-  ['large', 'Large: 80 m, up to 24 snails'],
+  ['small', 'Small: 52 m, up to 6 snails'],
+  ['medium', 'Medium: 70 m, up to 12 snails'],
+  ['large', 'Large: 88 m, up to 24 snails'],
   ['huge', 'Huge: 96 m, a big crowd'],
 ];
 const HEALTH: readonly Option[] = [
