@@ -19,12 +19,12 @@ export const HINTS: readonly Hint[] = [
   {
     id: 'aim',
     title: 'Take aim',
-    body: 'Move the <kbd>mouse</kbd> (or arrows / right stick). The dots show the whole arc.',
+    body: '<kbd>Right-click</kbd> or <kbd>V</kbd> (<kbd>LT</kbd>) to aim, then move the mouse or right stick.',
   },
   {
     id: 'fire',
     title: 'Charge and let go',
-    body: '<kbd>Wheel</kbd> or triggers set power, <kbd>click</kbd> fires. Or hold <kbd>F</kbd>.',
+    body: '<kbd>Wheel</kbd> or d-pad sets power, <kbd>click</kbd> or <kbd>RT</kbd> fires. Or hold <kbd>F</kbd>.',
   },
   {
     id: 'move',
@@ -41,7 +41,7 @@ export const HINTS: readonly Hint[] = [
 
 /** Which deed an input action counts as, if any. */
 export function deedOf(a: Action): Deed | null {
-  if (a === 'aimUp' || a === 'aimDown') return 'aim';
+  if (a === 'aimUp' || a === 'aimDown' || a === 'aimMode') return 'aim';
   if (a === 'fire' || a === 'shoot') return 'fire';
   if (
     a === 'forward' ||

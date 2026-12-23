@@ -4,6 +4,7 @@ import { bindPads } from './input';
 import { injectLocalStyles } from './local-css';
 import { createMatchPlay, type MatchPlay } from './match-play';
 import { moveFocus } from './overlays';
+import type { MatchRenderer } from '@snails/render';
 import { startSolo, startTrialSession, type SoloSession } from './session';
 import {
   initialSetup,
@@ -18,6 +19,7 @@ import { setupHtml } from './setup-view';
 export interface LocalPlayDeps {
   root: HTMLElement;
   wsUrl: string;
+  renderer?: MatchRenderer;
 }
 
 /** Solo and pass-and-play on the TV's own computer. */
@@ -74,8 +76,10 @@ class LocalPlayController implements LocalPlay {
     this.screen.querySelector<HTMLElement>('.s-start')?.focus();
     this.stopPads = bindPads({
       press: (a) => {
-        if (a === 'aimDown' || a === 'turnRight' || a === 'back') moveFocus(this.screen, 1);
-        else if (a === 'aimUp' || a === 'turnLeft' || a === 'forward') moveFocus(this.screen, -1);
+        if (a === 'aimDown' || a === 'powerDown' || a === 'turnRight' || a === 'back')
+          moveFocus(this.screen, 1);
+        else if (a === 'aimUp' || a === 'powerUp' || a === 'turnLeft' || a === 'forward')
+          moveFocus(this.screen, -1);
         else if (a === 'jump') (document.activeElement as HTMLElement | null)?.click();
         else if (a === 'cancel') this.closeSetup();
       },
@@ -100,6 +104,7 @@ class LocalPlayController implements LocalPlay {
       root: this.deps.root,
       session,
       trial,
+      renderer: this.deps.renderer,
       onQuit: () => this.quit(),
     });
   }
