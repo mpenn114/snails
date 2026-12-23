@@ -20,6 +20,8 @@ const LIP_HEIGHT = 0.9;
 const WEDGE_TIME = 0.25;
 /** Horizontal speed above which a knocked snail skids after touching down. */
 const SKID_SPEED = 2.5;
+/** Fastest a skid starts (m/s), so a hard hit slides about a metre beyond its landing, no more. */
+const SKID_MAX = 5;
 
 /** Takes off with `velocity`; `drive` keeps a jump's forward speed up against walls. */
 export function startAirborne(snail: Snail, velocity: Vec3, drive = false): void {
@@ -91,7 +93,8 @@ function land(
   const fromY = snail.airborneFromY ?? snail.position.y;
   const buffered = (snail.motion?.buffer ?? 0) > 0;
   const skid = knocked && Math.hypot(impact.x, impact.z) > SKID_SPEED;
-  snail.velocity = skid ? { x: impact.x * 0.6, y: 0, z: impact.z * 0.6 } : { x: 0, y: 0, z: 0 };
+  const share = skid ? Math.min(0.6, SKID_MAX / Math.hypot(impact.x, impact.z)) : 0;
+  snail.velocity = { x: impact.x * share, y: 0, z: impact.z * share };
   snail.grounded = true;
   delete snail.airborneFromY;
   delete snail.jumpsUsed;
@@ -147,7 +150,7 @@ export function fly(ctx: SimContext, snail: Snail, cfg: MovementConfig): void {
     const step = substep(ctx, snail, v, ctx.dt / count, cfg);
     if (step.ground) {
       const impact = v;
-      snail.position = dropToRest(ctx.terrain, snail.position, cfg.radius, 0.1) ?? snail.position;
+      snail.position = dropToRest(ctx.terrain, snail.position, cfg.radius, 1.5) ?? snail.position;
       land(ctx, snail, impact, !motion.drive && !snail.flipping, cfg);
       return;
     }

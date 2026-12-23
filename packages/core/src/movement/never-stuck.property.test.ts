@@ -151,12 +151,14 @@ interface Run {
   reversals: number;
   flips: number;
   buried: boolean;
+  /** Claimed to be on the ground with nothing within reach. */
+  floating: boolean;
 }
 
 /** Holds forward for four seconds, watching for vibration and clipping. */
 function holdForward(arena: Arena, p: Vec3, facing: number): Run {
   reset(arena, p, facing);
-  const out: Run = { reversals: 0, flips: 0, buried: false };
+  const out: Run = { reversals: 0, flips: 0, buried: false, floating: false };
   let prev = p;
   let last: Vec3 | null = null;
   let grounded = true;
@@ -175,6 +177,7 @@ function holdForward(arena: Arena, p: Vec3, facing: number): Run {
     if ((arena.snail.grounded !== false) !== grounded) out.flips++;
     grounded = arena.snail.grounded !== false;
     out.buried ||= arena.grid.sampleLinear(q) < 0.2;
+    out.floating ||= arena.snail.grounded !== false && arena.grid.sampleLinear(q) > 1.2;
     if (q.y < arena.water) break;
   }
   return out;
@@ -221,6 +224,7 @@ describe('snails are never stuck', () => {
           reversals += run.reversals;
           flips += run.flips;
           expect(run.buried, `inside terrain from ${JSON.stringify(p)}`).toBe(false);
+          expect(run.floating, `crawling on air from ${JSON.stringify(p)}`).toBe(false);
           if (!getsOut(arena, p) && hasRoom(arena.grid, p)) stuck.push(p);
         }
       }
