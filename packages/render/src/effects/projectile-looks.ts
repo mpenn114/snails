@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildRadishGeometry } from './radish-model.js';
 import { PALETTE } from '../style/palette.js';
 import { buildMissileGeometry } from './missile-geometry.js';
 import {
@@ -31,7 +32,8 @@ export type ProjectileLook =
   | 'acid'
   | 'whirl'
   | 'lamp'
-  | 'slug';
+  | 'slug'
+  | 'radish';
 
 /** Weapons with their own look; every other weapon uses the pebble. */
 const LOOKS: Readonly<Record<string, ProjectileLook>> = {
@@ -49,6 +51,7 @@ const LOOKS: Readonly<Record<string, ProjectileLook>> = {
   'base:dew-whirl': 'whirl',
   'base:salt-lamp': 'lamp',
   'base:swap-slug': 'slug',
+  'base:boom-radish': 'radish',
 };
 
 /** Look for a weapon id (the plain pebble when it has none of its own). */
@@ -72,6 +75,7 @@ export const LOOK_SCALE: Readonly<Record<ProjectileLook, number>> = {
   whirl: 2.4,
   lamp: 2.4,
   slug: 2.4,
+  radish: 2.4,
 };
 
 /** Spin rate in rad/s about the flight axis (the drill bit turns fast, the stone tumbles). */
@@ -90,6 +94,7 @@ export const LOOK_SPIN: Readonly<Record<ProjectileLook, number>> = {
   whirl: 22,
   lamp: 4,
   slug: 0,
+  radish: 4,
 };
 
 /** Trail colour of a look: paper smoke for stones, soil dust for the drill. */
@@ -108,6 +113,7 @@ export const LOOK_TRAIL: Readonly<Record<ProjectileLook, number>> = {
   whirl: 0x9fe0ff,
   lamp: 0xffb3a0,
   slug: SLIME_COLOUR,
+  radish: 0x4fae3a,
 };
 
 const BUILDERS: Partial<Record<ProjectileLook, () => THREE.BufferGeometry>> = {
@@ -124,6 +130,7 @@ const BUILDERS: Partial<Record<ProjectileLook, () => THREE.BufferGeometry>> = {
   whirl: buildWhirlGeometry,
   lamp: buildLampGeometry,
   slug: buildSlugGeometry,
+  radish: buildRadishGeometry,
 };
 
 function paint(geo: THREE.BufferGeometry, pick: (face: number, ny: number) => THREE.Color): void {

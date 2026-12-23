@@ -168,7 +168,8 @@ function objectFromWire(o: ObjectState): MapObject {
     velocityY: 0,
     ownerSnailId: '',
     weaponId: '',
-    ...(o.lit ? { fuse: 0 } : {}),
+    ...(o.lit ? { fuse: o.seconds ?? 0 } : {}),
+    ...(!o.lit && o.seconds !== undefined ? { armSeconds: o.seconds } : {}),
     ...(o.armed ? {} : { armIn: 1 }),
   };
 }

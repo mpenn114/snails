@@ -231,7 +231,7 @@ export interface ScheduledCreatedEvent {
   position: Vec3;
   turnsLeft: number;
   radius: number;
-  style: 'strike' | 'arrival';
+  style: 'strike' | 'arrival' | 'radish';
 }
 
 /** A scheduled effect ran and was removed. */

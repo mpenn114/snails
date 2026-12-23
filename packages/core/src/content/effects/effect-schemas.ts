@@ -150,7 +150,9 @@ export const ScheduleEffectSchema = z
     effects: z.array(BasicEffectSchema).min(1),
     /** Stick to a snail within 1.1 m of the point and follow it until the effects run. */
     stick: z.boolean().optional(),
-    telegraph: z.object({ radius: pos, style: z.enum(['strike', 'arrival']).optional() }).strict(),
+    telegraph: z
+      .object({ radius: pos, style: z.enum(['strike', 'arrival', 'radish']).optional() })
+      .strict(),
     line: z
       .object({ count: z.number().int().min(2).max(16), length: pos })
       .strict()
