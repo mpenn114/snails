@@ -27,6 +27,21 @@ const RISE_RATE = 1.4;
 const SINK_RATE = 0.45;
 const SINK_AFTER = 0.8;
 
+/** Largest share of the picture that ground near the lens may take. */
+const MAX_NEAR = 0.22;
+/** Shorter booms, for when the full one has a bank across the picture. */
+const SHORT: readonly (readonly [number, number])[] = [
+  [0.82, 6.5],
+  [1.02, 6],
+  [1.2, 6],
+];
+
+/** The shape of the picture, for judging how much of it near ground takes. */
+export interface WalkLens {
+  fov: number;
+  aspect: number;
+}
+
 /** The snail a {@link WalkCamera} follows. */
 export interface WalkSubject {
   position: Point3;
@@ -75,6 +90,46 @@ export function snailSeen(
   return crowded ? seen * 0.4 : seen;
 }
 
+/** Where the lens of an orbit pose is. */
+function eyeOf(pose: CameraPose): Point3 {
+  const h = Math.cos(pose.pitch) * pose.distance;
+  return {
+    x: pose.target.x + Math.cos(pose.yaw) * h,
+    y: pose.target.y + Math.sin(pose.pitch) * pose.distance,
+    z: pose.target.z + Math.sin(pose.yaw) * h,
+  };
+}
+
+/** Share of the picture filled by ground much closer to the lens than the snail is. */
+export function nearShare(pose: CameraPose, lens: WalkLens, sdf: SdfSampler): number {
+  const eye = eyeOf(pose);
+  const cp = Math.cos(pose.pitch);
+  const sp = Math.sin(pose.pitch);
+  const c = Math.cos(pose.yaw);
+  const n = Math.sin(pose.yaw);
+  const tanV = Math.tan((lens.fov * Math.PI) / 360);
+  const tanH = tanV * lens.aspect;
+  const reach = pose.distance * 0.65;
+  let hits = 0;
+  let total = 0;
+  for (const sy of [0.75, 0.25, -0.25, -0.75]) {
+    for (const sx of [-0.85, -0.5, -0.17, 0.17, 0.5, 0.85]) {
+      // Forward, plus right and up of the view.
+      const x = -c * cp + n * sx * tanH - c * sp * sy * tanV;
+      const y = -sp + cp * sy * tanV;
+      const z = -n * cp - c * sx * tanH - n * sp * sy * tanV;
+      const l = Math.hypot(x, y, z);
+      total++;
+      for (let t = 0.4; t < reach; t += 0.45) {
+        if (sdf(eye.x + (x * t) / l, eye.y + (y * t) / l, eye.z + (z * t) / l) >= 0) continue;
+        hits++;
+        break;
+      }
+    }
+  }
+  return hits / total;
+}
+
 /**
  * The calm movement camera of the phone: stays behind at a readable height, turns lazily, and
  * when rock gets in the way goes up and over rather than round or into the snail.
@@ -97,11 +152,12 @@ export class WalkCamera {
     snail: WalkSubject,
     sdf: SdfSampler,
     others: readonly Point3[] = [],
+    lens: WalkLens = { fov: 60, aspect: 16 / 9 },
   ): CameraPose {
     const behind = yawBehindFacing(snail.facing) + SIDE;
     const fresh = this.yaw === null;
     this.turn(dt, behind);
-    const want = this.choose(snail.position, sdf, others);
+    const want = this.choose(snail.position, sdf, others, lens);
     if (fresh) [this.pitch, this.distance] = want;
     else this.ease(dt, want);
     return this.pose(snail.position, this.pitch, this.distance, sdf);
@@ -135,27 +191,35 @@ export class WalkCamera {
     return { target, yaw, pitch, distance };
   }
 
-  /** The lowest view that sees the snail; failing that the one that sees most of it. */
-  private choose(at: Point3, sdf: SdfSampler, others: readonly Point3[]): [number, number] {
-    const views = [...PITCHES.map((p) => [p, DISTANCE] as const), ...LOW];
+  /** The lowest view that sees the snail past a clean foreground; failing that the best one. */
+  private choose(
+    at: Point3,
+    sdf: SdfSampler,
+    others: readonly Point3[],
+    lens: WalkLens,
+  ): [number, number] {
+    const views = [...PITCHES.map((p) => [p, DISTANCE] as const), ...SHORT, ...LOW];
     let best: [number, number] = [PITCHES[0]!, DISTANCE];
-    let most = -1;
+    let most = -Infinity;
     for (const [pitch, distance] of views) {
-      const seen = snailSeen(this.pose(at, pitch, distance, sdf), at, sdf, others);
-      if (seen > most) [best, most] = [[pitch, distance], seen];
-      if (seen >= 0.75) break;
+      const pose = this.pose(at, pitch, distance, sdf);
+      const seen = snailSeen(pose, at, sdf, others);
+      const bank = Math.max(0, nearShare(pose, lens, sdf) - MAX_NEAR);
+      const score = seen - bank * 1.5;
+      if (score > most) [best, most] = [[pitch, distance], score];
+      if (seen >= 0.75 && bank === 0) break;
     }
     return best;
   }
 
   private ease(dt: number, [pitch, distance]: [number, number]): void {
-    const lower = pitch < this.pitch - 0.01;
+    const lower = pitch < this.pitch - 0.01 || distance > this.distance + 0.1;
     this.clear = lower ? this.clear + dt : 0;
     // Rise at once; come down only once the way has stayed open for a moment.
     if (!lower || this.clear > SINK_AFTER) {
       const rate = (lower ? SINK_RATE : RISE_RATE) * dt;
       this.pitch += clamp(pitch - this.pitch, -rate, rate);
+      this.distance += clamp(distance - this.distance, -4 * dt, 4 * dt);
     }
-    this.distance += clamp(distance - this.distance, -5 * dt, 5 * dt);
   }
 }
