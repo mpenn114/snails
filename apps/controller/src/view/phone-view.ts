@@ -49,6 +49,8 @@ const PHONE_RIG_OPTIONS = {
   limits: { minPitch: AIM_MIN_PITCH },
   // Against cliffs, swing and rise rather than creep into the snail's own shell.
   occlusion: { escapeDistance: 4.5 },
+  // Moving: behind and above, turning lazily, going up and over walls.
+  walkFollow: true,
 } as const;
 
 /** Subset of the WebGL renderer touched when scaling resolution. */
