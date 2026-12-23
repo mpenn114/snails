@@ -1,0 +1,61 @@
+/** Larger than any node id. */
+const NO_NODE = 0x7fffffff;
+
+/**
+ * Flags the columns that still have something to join within `reach` cells: those whose window
+ * (both ways along x, forward along z) holds nodes of more than one set. In the other columns
+ * every pair is already joined, so linking them would change nothing; most of a map is like that.
+ */
+export function mixedColumns(
+  nx: number,
+  nz: number,
+  colStart: Int32Array,
+  setOf: (node: number) => number,
+  reach: number,
+): Uint8Array {
+  const n = nx * nz;
+  const rowLo = new Int32Array(n).fill(NO_NODE);
+  const rowHi = new Int32Array(n).fill(-1);
+  const lo = new Int32Array(n).fill(NO_NODE);
+  const hi = new Int32Array(n).fill(-1);
+  for (let c = 0; c < n; c++) {
+    const end = colStart[c + 1] as number;
+    for (let i = colStart[c] as number; i < end; i++) {
+      const r = setOf(i);
+      rowLo[c] = Math.min(rowLo[c] as number, r);
+      rowHi[c] = Math.max(rowHi[c] as number, r);
+    }
+  }
+  spread(rowLo, rowHi, lo, hi, nx, 1, -reach, reach);
+  rowLo.set(lo);
+  rowHi.set(hi);
+  spread(rowLo, rowHi, lo, hi, nz, nx, 0, reach);
+  const out = new Uint8Array(n);
+  for (let c = 0; c < n; c++) out[c] = (lo[c] as number) < (hi[c] as number) ? 1 : 0;
+  return out;
+}
+
+/** Folds the min/max of the entries `from..to` steps away along lines of `len` cells into lo/hi. */
+function spread(
+  inLo: Int32Array,
+  inHi: Int32Array,
+  lo: Int32Array,
+  hi: Int32Array,
+  len: number,
+  stride: number,
+  from: number,
+  to: number,
+): void {
+  for (let c = 0; c < inLo.length; c++) {
+    const at = Math.floor(c / stride) % len;
+    const last = c + Math.min(to, len - 1 - at) * stride;
+    let a = NO_NODE;
+    let b = -1;
+    for (let k = c + Math.max(from, -at) * stride; k <= last; k += stride) {
+      a = Math.min(a, inLo[k] as number);
+      b = Math.max(b, inHi[k] as number);
+    }
+    lo[c] = a;
+    hi[c] = b;
+  }
+}

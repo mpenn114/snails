@@ -1,7 +1,11 @@
 import type { Rng } from '../../rng.js';
 import type { ValueNoise } from '../noise.js';
-import { extraFeatures, smoothstep as smooth } from './shared.js';
+import { extraFeatures, smoothstep as smoothImport } from './shared.js';
 import type { StyleConfig, StyleField, TerrainStyleImpl } from './types.js';
+
+// Bound locally: test transforms turn every use of an import into a getter call, and these are
+// used once or more per cell.
+const smooth = smoothImport;
 
 /** Metres of solid rock kept above any cave ceiling. */
 export const CAVE_ROOF = 3.5;
