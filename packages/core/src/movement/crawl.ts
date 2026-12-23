@@ -98,6 +98,18 @@ function ledgeAt(
   return ctx.terrain.normal(rest).y >= Math.cos(cfg.maxSlope) ? rest : null;
 }
 
+/**
+ * True while there is still a wall to climb. It ends with the wall (at its top, or where it
+ * leans away), so a climbing snail never carries on up into the air.
+ */
+function besideWall(ctx: SimContext, p: Vec3, heading: Vec3, cfg: MovementConfig): boolean {
+  const reach = cfg.radius + 0.12;
+  return (
+    ctx.terrain.sampleLinear(p) <= reach + 0.08 &&
+    ctx.terrain.sampleLinear(add(p, scale(heading, LEDGE_REACH))) <= reach
+  );
+}
+
 /** Rises towards a ledge, or up the wall of a hole; false when there is no way up here. */
 function climb(
   ctx: SimContext,
@@ -211,6 +223,7 @@ export function crawl(
 ): CrawlResult {
   if (guard && heldAtEdge(ctx, snail, motion, heading, cfg)) return 'blocked';
   const from = snail.position;
+  if (motion.climbing && !besideWall(ctx, from, heading, cfg)) delete motion.climbing;
   // While pulling up, leave the wall only once a ledge is level with us.
   const next = motion.climbing
     ? ledgeAhead(ctx, from, heading, 0.15, cfg)

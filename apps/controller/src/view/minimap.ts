@@ -74,6 +74,8 @@ export interface MinimapDot {
   kind: 'snail' | 'projectile' | 'crate' | 'barrel' | 'mushroom' | 'mine';
   colour: string;
   active: boolean;
+  /** Unit direction the active snail looks in, in map space (x right, y down). */
+  look?: { dx: number; dy: number };
 }
 
 /** Fill colours of the things lying on the map. */
@@ -98,6 +100,14 @@ function itemDots(snapshot: GameSnapshot, proj: MinimapProjection): MinimapDot[]
   }));
 }
 
+/**
+ * A facing or wind yaw as a unit direction on the map (x right, y down): the world vector is
+ * (cos, -sin) on the (x, z) plane, and world Z runs down the map.
+ */
+export function mapDirection(yaw: number): { dx: number; dy: number } {
+  return { dx: Math.cos(yaw), dy: -Math.sin(yaw) };
+}
+
 /** Item markers, then snail and projectile dots (dead snails omitted), in minimap pixels. */
 export function minimapDots(snapshot: GameSnapshot, proj: MinimapProjection): MinimapDot[] {
   const dots: MinimapDot[] = itemDots(snapshot, proj);
@@ -106,7 +116,9 @@ export function minimapDots(snapshot: GameSnapshot, proj: MinimapProjection): Mi
     for (const s of team.snails) {
       if (!s.alive) continue;
       const p = proj.toMap(s.position.x, s.position.z);
-      dots.push({ ...p, kind: 'snail', colour: team.colour, active: s.id === activeId });
+      const active = s.id === activeId;
+      const look = active ? { look: mapDirection(s.facing) } : {};
+      dots.push({ ...p, kind: 'snail', colour: team.colour, active, ...look });
     }
   }
   for (const pr of snapshot.projectiles) {
@@ -126,8 +138,7 @@ export function windArrow(
   maxStrength = 10,
 ): { dx: number; dy: number; length: number } {
   return {
-    dx: Math.cos(wind.direction),
-    dy: -Math.sin(wind.direction),
+    ...mapDirection(wind.direction),
     length: Math.min(1, Math.abs(wind.strength) / maxStrength),
   };
 }

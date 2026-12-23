@@ -91,6 +91,22 @@ describe('movement feel', () => {
     expect(snail.grounded).toBe(true);
   });
 
+  it('tops out of a steep bank onto the flat without climbing on into the air', () => {
+    const a = (68 * Math.PI) / 180;
+    const bank: Field = (x, y) =>
+      Math.min(y - 3, Math.max((y - 3 - Math.tan(a) * (x - 15)) * Math.cos(a), y - 10));
+    const { sim, snail } = makeSim(bank, 12, 3.5);
+    sim.enqueue(forward);
+    let highest = 0;
+    for (let i = 0; i < 720; i++) {
+      sim.step();
+      highest = Math.max(highest, snail.position.y);
+    }
+    expect(highest).toBeLessThan(11.2);
+    expect(snail.position.x).toBeGreaterThan(20);
+    expect(snail.position.y).toBeCloseTo(10.5, 1);
+  });
+
   it('slides back down a face too steep to cling to', () => {
     const { sim, snail } = makeSim(ramp(82), 17, 20);
     snail.grounded = false;
@@ -152,6 +168,29 @@ describe('movement feel', () => {
     expect(snail.grounded).toBe(true);
     run(sim, 240);
     expect(snail.position.y).toBeLessThan(5);
+  });
+
+  it('barely slides after a weak hit', () => {
+    const { sim, snail } = makeSim(flat, 10, 6);
+    snail.grounded = false;
+    snail.velocity = { x: 3, y: 1.5, z: 0 };
+    run(sim, 90);
+    expect(snail.velocity).toEqual({ x: 0, y: 0, z: 0 });
+    expect(snail.position.x - 10).toBeLessThan(1.5);
+  });
+
+  it('slides only about a metre after landing from a hard hit', () => {
+    const { sim, snail } = makeSim(flat, 10, 6);
+    snail.grounded = false;
+    snail.velocity = { x: 17, y: 4, z: 0 };
+    let touchdown = 0;
+    for (let i = 0; i < 180; i++) {
+      const landed = sim.step().some((e) => e.type === 'snailLanded');
+      if (landed) touchdown = snail.position.x;
+    }
+    expect(touchdown).toBeGreaterThan(10);
+    expect(snail.position.x - touchdown).toBeLessThan(1.2);
+    expect(snail.velocity).toEqual({ x: 0, y: 0, z: 0 });
   });
 
   it('skids to a stop after being knocked, without jitter', () => {

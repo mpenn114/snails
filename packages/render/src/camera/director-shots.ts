@@ -76,7 +76,7 @@ export function highPose(s: Snail): CameraPose {
     target: headOf(s.position, 2),
     yaw: -s.facing + 1.4,
     pitch: 0.46,
-    distance: 11,
+    distance: 8,
   };
 }
 
@@ -248,4 +248,22 @@ export function victoryPose(
     margin: 0.55,
   });
   return pose;
+}
+
+/** The closest living snail to a spot, other than `except`. */
+export function nearestSnail(s: GameSnapshot, at: Point3, except?: string): Point3 | null {
+  const gap = (p: Point3): number => Math.hypot(p.x - at.x, p.z - at.z);
+  const rest = s.teams.flatMap((t) => t.snails).filter((n) => n.alive && n.id !== except);
+  return rest.map((n) => n.position).sort((a, b) => gap(a) - gap(b))[0] ?? null;
+}
+
+/** A splash seen over the water with the shore behind it. */
+export function shorePose(splash: Point3, shore: Point3, ctx: ShotContext): CameraPose {
+  return fitPoints([splash, headOf(shore, 0.6)], {
+    yaw: Math.atan2(splash.z - shore.z, splash.x - shore.x) + 0.35,
+    pitch: 0.18,
+    lens: ctx.lens,
+    minDistance: 9,
+    maxDistance: 30,
+  });
 }

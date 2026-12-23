@@ -103,6 +103,12 @@ export const RESEARCH_CSS = `
 .rs-nudge>div{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .rs-nudge>div button{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:76px;padding:6px 4px;border:0;border-radius:14px;background:rgba(var(--snl-paper-rgb),.14);color:var(--snl-paper);font:800 var(--snl-text-xs) var(--snl-font);line-height:1.15}
 .rs-nudge>div .snl-icon{width:36px;height:36px}
+@media (orientation:portrait){
+  .rs-nudge{top:auto;bottom:calc(300px + env(safe-area-inset-bottom));padding:4px 6px 6px}
+  .rs-nudge header button{height:28px}
+  .rs-nudge>div button{flex-direction:row;min-height:48px}
+  .rs-nudge>div .snl-icon{width:26px;height:26px;flex:none}
+}
 @media (prefers-reduced-motion:reduce){.rs-open.idle,.rs-nudge{animation:none}}
 @media (prefers-reduced-motion:reduce){.rs-card.affordable .rs-orb{animation:none}.rs-detail{animation:none}}
 `;

@@ -61,21 +61,19 @@ function angleSvg(angle: number): string {
   return `<svg viewBox="0 0 34 44"><path d="M12 6a18 18 0 0 1 0 36" fill="none" stroke="#fff6e4" stroke-opacity=".3" stroke-width="2"/><path d="M12 24L${x.toFixed(1)} ${y.toFixed(1)}" stroke="#ffd166" stroke-width="4" stroke-linecap="round"/><circle cx="12" cy="24" r="3.5" fill="#fff6e4"/></svg>`;
 }
 
+/** The essentials only, so the row fits at 1280x720 (weapon numbers are on the cards). */
 const KEYS = [
   ['WASD', 'crawl'],
+  ['Space', 'jump'],
   ['Mouse', 'aim'],
   ['Wheel', 'power'],
   ['Click', 'fire'],
-  ['Hold click / F', 'charge'],
-  ['1-9 / Q E', 'weapon'],
-  ['Space', 'jump'],
-  ['B', 'backflip'],
   ['Tab', 'research'],
   ['Esc', 'menu'],
 ];
 
 /** Keys that need a weapon. */
-const ARMED = new Set(['aim', 'power', 'fire', 'charge', 'weapon']);
+const ARMED = new Set(['aim', 'power', 'fire']);
 
 const keysHtml = (research: boolean, armed: boolean): string =>
   [...KEYS, ...(armed ? [] : [['X', 'end turn']])]
