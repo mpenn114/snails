@@ -177,6 +177,23 @@ function held(s: State, plus: Action, minus: Action): number {
   return (s.held.has(plus) ? 1 : 0) - (s.held.has(minus) ? 1 : 0);
 }
 
+/** What pressing a button does on top of being held. */
+function act(s: State, deps: TurnDeps, charge: FireCharge, a: Action): void {
+  if (a === 'fire') {
+    flush(s, deps, false);
+    charge.press();
+  }
+  if (a === 'cancel') charge.cancel();
+  if (a === 'aimMode') s.aiming = !s.aiming;
+  // The first click only takes aim, so a stray one never fires.
+  if (a === 'shoot' && !charge.charging) {
+    if (s.aiming) shoot(s, deps);
+    else s.aiming = true;
+  }
+  if (a === 'jump' || a === 'backflip') deps.send({ type: a });
+  if (a === 'endTurn') deps.send({ type: 'endTurn' });
+}
+
 /** Applies held input for `dt` seconds and relays what changed. */
 function advance(
   s: State,
@@ -207,19 +224,7 @@ export function createTurnControls(deps: TurnDeps): TurnControls {
     press(a) {
       s.held.add(a);
       if (!s.active) return;
-      if (a === 'fire') {
-        flush(s, deps, false);
-        charge.press();
-      }
-      if (a === 'cancel') charge.cancel();
-      if (a === 'aimMode') s.aiming = !s.aiming;
-      // The first click only takes aim, so a stray one never fires.
-      if (a === 'shoot' && !charge.charging) {
-        if (s.aiming) shoot(s, deps);
-        else s.aiming = true;
-      }
-      if (a === 'jump' || a === 'backflip') deps.send({ type: a });
-      if (a === 'endTurn') deps.send({ type: 'endTurn' });
+      act(s, deps, charge, a);
       syncMove(s, deps);
     },
     release(a) {
