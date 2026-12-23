@@ -150,6 +150,7 @@ export class CameraRig {
   private scenery: readonly Occluder[] = [];
   private readonly walk = new WalkCamera();
   private walking = false;
+  private walkedId: string | undefined;
   private shotKind = '';
   /** Verifies the picture really on screen. */
   readonly watch = new ViewWatch();
@@ -341,10 +342,12 @@ export class CameraRig {
     const id = snapshot?.turn.activeSnailId;
     const all = snapshot?.teams.flatMap((t) => t.snails) ?? [];
     const snail = all.find((n) => n.id === id);
-    const was = this.walking;
-    this.walking = !!(walkFollow && sdf && snail && kind === 'follow');
+    // A tumble while still moving is not worth a close-up: the player is steering.
+    const own = !this.opts.director?.hasFired && (kind === 'reaction' || kind === 'impact');
+    this.walking = !!(walkFollow && sdf && snail && (kind === 'follow' || own));
     if (!this.walking) return null;
-    if (!was) this.walk.reset();
+    if (id !== this.walkedId) this.walk.reset();
+    this.walkedId = id;
     this.shotKind = 'follow';
     this.enclosedFlag = false;
     this.directed = 0.15;
