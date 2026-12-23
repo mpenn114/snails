@@ -40,15 +40,15 @@ export interface InsetScene {
   positions: ReadonlyMap<string, Point>;
 }
 
-const CSS = `.ctl-land{position:absolute;z-index:5;top:calc(8px + env(safe-area-inset-top));left:calc(104px + env(safe-area-inset-left));width:168px;display:none;pointer-events:none;
+const CSS = `.ctl-land{position:absolute;z-index:5;top:calc(8px + env(safe-area-inset-top));left:calc(130px + env(safe-area-inset-left));width:154px;display:none;pointer-events:none;
   border-radius:14px;overflow:hidden;background:var(--snl-ink);border:2.5px solid var(--snl-paper);box-shadow:0 6px 18px rgba(0,0,0,.4);color:var(--snl-paper);font:800 var(--snl-text-xs) var(--snl-font)}
 .ctl-land.on{display:block}
-.ctl-land canvas{display:block;width:168px;height:96px}
+.ctl-land canvas{display:block;width:154px;height:88px}
 .ctl-land ul{list-style:none;margin:0;padding:4px 8px}
 .ctl-land li{display:flex;justify-content:space-between;gap:8px;white-space:nowrap}
 .ctl-land li span{overflow:hidden;text-overflow:ellipsis}
 .ctl-land li b{color:#ffd23e}.ctl-land li.friend b{color:#ff6a4a}
-@media (orientation:portrait){.ctl-land{left:calc(12px + env(safe-area-inset-left));top:calc(236px + env(safe-area-inset-top))}}`;
+@media (orientation:portrait){.ctl-land{left:auto;right:calc(10px + env(safe-area-inset-right));top:calc(198px + env(safe-area-inset-top))}}`;
 
 /** Text of the read-out: who is in the blast and for how much, or a miss. */
 export function landingLines(l: Landing): { text: string; value: string; friend: boolean }[] {
@@ -77,8 +77,8 @@ export class LandingView {
     const style = doc.createElement('style');
     style.textContent = CSS;
     this.canvas = doc.createElement('canvas');
-    this.canvas.width = 336;
-    this.canvas.height = 192;
+    this.canvas.width = 308;
+    this.canvas.height = 176;
     this.list = doc.createElement('ul');
     this.root.append(style, this.canvas, this.list);
     parent.append(this.root);

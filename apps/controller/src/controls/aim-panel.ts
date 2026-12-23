@@ -10,7 +10,7 @@ const arrow = (deg: number): string =>
 /** Markup of the aiming extras: power slider, nudge arrows and the next-target button. */
 export const AIM_PANEL_HTML = `
   <div class="ctl-power" role="slider" tabindex="0" aria-label="Shot power" aria-orientation="vertical"
-    aria-valuemin="0" aria-valuemax="100"><div class="ctl-power-track"><div class="ctl-power-fill"></div>
+    aria-valuemin="0" aria-valuemax="100"><div class="ctl-power-track"><div class="ctl-power-fill"></div><div class="ctl-power-last" hidden></div>
     <div class="ctl-power-knob"></div></div><output class="ctl-power-pct"></output></div>
   <div class="ctl-nudge">
     <button type="button" data-n="up" aria-label="Aim a touch higher">${arrow(0)}</button>
@@ -18,11 +18,14 @@ export const AIM_PANEL_HTML = `
     <button type="button" data-n="right" aria-label="Aim a touch right">${arrow(90)}</button>
     <button type="button" data-n="down" aria-label="Aim a touch lower">${arrow(180)}</button>
   </div>
+  <div class="ctl-cross" aria-hidden="true"></div>
   <button type="button" class="ctl-next">${iconSvg('ui:aim')}<span>Next target</span></button>`;
 
 /** What the panel reads and writes. */
 export interface AimPanelDeps {
   power(): number;
+  /** Power of this snail's last shot, if it has made one. */
+  lastPower(): number | null;
   setPower(power: number): void;
   direction(): AimDirection | null;
   setDirection(next: AimDirection): void;
@@ -139,6 +142,10 @@ export function wireAimPanel(
       slider.style.setProperty('--p', `${Math.round(p * 100)}%`);
       slider.setAttribute('aria-valuenow', String(Math.round(p * 100)));
       q('.ctl-power-pct').textContent = powerLabel(p);
+      const last = deps.lastPower();
+      const tick = q('.ctl-power-last');
+      tick.hidden = last === null;
+      tick.style.bottom = `${Math.round((last ?? 0) * 100)}%`;
     },
     dispose() {
       offs.forEach((off) => off());
