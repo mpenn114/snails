@@ -9,7 +9,14 @@ export const boomRadish = {
   name: 'Boom Radish',
   category: 'special',
   description: 'Very spicy. Plant it, then be somewhere else. You have five seconds.',
-  launch: { minSpeed: 1, maxSpeed: 2, gravityScale: 1, windScale: 0, projectileRadius: 0.25 },
+  launch: {
+    minSpeed: 1,
+    maxSpeed: 2,
+    gravityScale: 1,
+    windScale: 0,
+    projectileRadius: 0.25,
+    fromBody: true,
+  },
   fuseSeconds: 0,
   effects: [
     {

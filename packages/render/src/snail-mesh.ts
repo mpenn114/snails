@@ -3,7 +3,7 @@ import { ShellExtras } from './research/shell-extras.js';
 import { lookKey, type ShellMaterialKind } from './research/shell-look.js';
 import { SnailAssets, canvasLabelFactory, type LabelTextureFactory } from './snail-assets.js';
 import { ActiveMarker } from './snail/active-marker.js';
-import { setGhost } from './snail/ghost.js';
+import { setGhost, setSolidMaterial } from './snail/ghost.js';
 import { damageForRatio, easeDamage } from './snail/crack-damage.js';
 import { applyFloat, poseDeathRig } from './snail/death-rig.js';
 import {
@@ -182,7 +182,7 @@ export class SnailMesh {
   }
 
   private refreshShellMaterial(): void {
-    this.rig.shell.material = this.shellMaterialNow();
+    setSolidMaterial(this.rig.shell, this.shellMaterialNow());
   }
 
   /** Enables or disables shadow casting on the body and shell (not labels or bars). */
@@ -257,8 +257,7 @@ export class SnailMesh {
 
   private writeDamage(d: number): void {
     this.damage = d;
-    const m = this.rig.shell.material;
-    if (m instanceof THREE.Material) shellDamageUniform(m).value = d;
+    if (this.ownShell) shellDamageUniform(this.ownShell).value = d;
   }
 
   /** Current shell roughness (exposed for tests). */
@@ -280,8 +279,8 @@ export class SnailMesh {
     this.extras?.update(dt);
     this.deathState = this.death.update(v.alive, dt);
     if (this.deathState.justDied) this.onDied?.(this.group.position);
-    const sm = this.rig.shell.material;
-    if (sm instanceof THREE.Material) advanceTierTransition(shellTierUniforms(sm), dt);
+    // Not the mesh's material: that is a plain stand-in while the snail is see-through.
+    if (this.ownShell) advanceTierTransition(shellTierUniforms(this.ownShell), dt);
     this.labels.update(dt);
     const plate = plateScaleFor(this.labelScale) / this.labelScale;
     const arrowY = LABEL_BAR_HALF_H + (v.isActive ? PLATE_H * plate : 0) + 0.34;
@@ -395,8 +394,7 @@ export class SnailMesh {
     const kind = r?.look.material ?? null;
     if (kind !== this.materialKind) {
       this.materialKind = kind;
-      const m = this.rig.shell.material;
-      if (m instanceof THREE.Material) beginTierTransition(shellTierUniforms(m), tierOfKind(kind));
+      if (this.ownShell) beginTierTransition(shellTierUniforms(this.ownShell), tierOfKind(kind));
     }
     // Created eagerly: the team decal shows even without research.
     if (!this.extras) {
@@ -427,6 +425,7 @@ export class SnailMesh {
     this.labels.dispose();
     this.marker.dispose();
     this.ownShell?.dispose();
+    setGhost(this.bodyGroup, false);
     (this.rig.body.material as THREE.Material).dispose();
     this.extras?.dispose();
     this.group.removeFromParent();

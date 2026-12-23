@@ -1,4 +1,5 @@
 import { runEffects } from '../content/effects/handlers.js';
+import { shotBlocked, sightOrigin } from './shot-blocked.js';
 import { buildMatchContent, withContent, type MatchContent } from '../content/match-content.js';
 import type { ContentRegistry } from '../content/registry.js';
 import type { WeaponDefinition, WeaponLaunchSpec } from '../content/types.js';
@@ -133,6 +134,12 @@ export function predictTrajectory(
   return out;
 }
 
+/** Whether a `sighted` fire would only hit the rock beside the shooter. */
+function blockedFire(ctx: SimContext, snail: Snail, weapon: WeaponDefinition): boolean {
+  const { position, facing } = snail;
+  return shotBlocked(ctx.terrain, position, facing, getAim(snail), weapon, ctx.state.wind);
+}
+
 /** Uses per turn allowed for a weapon, or Infinity when the weapon is not use-limited. */
 export function usesPerTurn(weapon: Pick<WeaponDefinition, 'perTurn' | 'endsAction'>): number {
   return weapon.perTurn !== undefined || weapon.endsAction === false
@@ -179,6 +186,7 @@ export function fireCommandHandler(
     if (!weapon || !snail || !snail.alive) return;
     const team = ctx.state.teams.find((t) => t.id === snail.teamId);
     if (team && weaponAvailability(team, weapon) !== 'ok') return;
+    if (cmd.sighted && blockedFire(ctx, snail, weapon)) return;
     const limit = usesPerTurn(weapon);
     if (limit !== Number.POSITIVE_INFINITY) {
       const uses = (ctx.state.turn.uses ??= {});
@@ -196,7 +204,7 @@ export function fireCommandHandler(
       const angle = clamp(aim.angle + off.angle, -Math.PI / 2, Math.PI / 2);
       const facing = snail.facing + off.yaw;
       const shot = computeLaunch(
-        snail.position,
+        cmd.sighted ? sightOrigin(snail.position, weapon) : snail.position,
         facing,
         { angle, power: aim.power },
         weapon.launch,

@@ -75,6 +75,7 @@ export * from './terrain/styles/index.js';
 export * from './terrain/demo-map.js';
 export * from './combat/combat.js';
 export * from './combat/predict-shot.js';
+export * from './combat/shot-blocked.js';
 export * from './rules/hazards.js';
 export * from './rules/win.js';
 export * from './rules/hill.js';

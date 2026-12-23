@@ -1,4 +1,4 @@
-import { aimAidFor, limitAimHint, type AimAid } from '@snails/core';
+import { shotBlocked, aimAidFor, limitAimHint, type AimAid } from '@snails/core';
 import { technologies } from '@snails/content-base';
 import { collectOccluders, createAimHint, EyeCamera, hidesView } from '@snails/render';
 import type { AimHint, MatchRenderer } from '@snails/render';
@@ -133,6 +133,7 @@ export class AimView {
     if (!bare || !id || !snail || !team || !def) return this.hide();
     const aim = resolveAim(s.aim, snail.aim);
     this.lookFrom(snail, aim);
+    this.checkBlocked(snail, aim, def);
     const aid = aimAidFor(this.deps.researched(team.id), technologies);
     this.showAids(aid, aimHintInput(id, def, aim), def, aim);
   }
@@ -173,6 +174,19 @@ export class AimView {
     );
   }
 
+  /** Tells the controls when rock at point blank would stop the shot. */
+  private checkBlocked(
+    snail: { position: { x: number; y: number; z: number }; facing: number },
+    aim: { angle: number; power: number; facing?: number },
+    def: WeaponDefinition,
+  ): void {
+    const grid = this.deps.renderer.terrainReplica?.grid;
+    const wind = this.snapshot?.wind;
+    if (!grid || !wind) return;
+    const facing = aim.facing ?? snail.facing;
+    this.deps.store.setBlocked(shotBlocked(grid, snail.position, facing, aim, def, wind));
+  }
+
   /** Scenery bounds, gathered once per turn (they only change when terrain does). */
   private scenery(): ReturnType<typeof collectOccluders> {
     const root = this.deps.renderer.view?.roots.entities;
@@ -187,7 +201,7 @@ export class AimView {
     def: WeaponDefinition,
     aim: { angle: number; power: number; facing?: number },
   ): void {
-    this.hint.set(limitAimHint(aid, input));
+    this.hint.set(limitAimHint(aid, input && { ...input, fromEyes: true }));
     const grid = this.deps.renderer.terrainReplica?.grid;
     const show = aid === 'full' && input && grid && this.snapshot;
     this.landing.set(show ? computeLanding(this.snapshot as GameSnapshot, grid, def, aim) : null);

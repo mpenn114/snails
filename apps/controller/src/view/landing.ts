@@ -1,4 +1,4 @@
-import { predictHits, predictShot } from '@snails/core';
+import { predictHits, predictShot, sightOrigin } from '@snails/core';
 import type { GameSnapshot, SdfGrid, Vec3, WeaponDefinition } from '@snails/core';
 
 /** A snail named on the landing read-out. */
@@ -35,7 +35,7 @@ export function computeLanding(
     { terrain: grid, state: snapshot, wind: snapshot.wind },
     {
       snailId: snail.id,
-      position: snail.position,
+      position: sightOrigin(snail.position, weapon),
       facing: aim.facing ?? snail.facing,
       aim,
       weapon,

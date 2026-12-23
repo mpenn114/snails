@@ -19,6 +19,7 @@ export const AIM_PANEL_HTML = `
     <button type="button" data-n="down" aria-label="Aim a touch lower">${arrow(180)}</button>
   </div>
   <div class="ctl-cross" aria-hidden="true"></div>
+  <div class="ctl-blocked" role="status">${iconSvg('ui:close')}<b>Blocked</b><span>Too close: aim higher or move</span></div>
   <button type="button" class="ctl-next">${iconSvg('ui:aim')}<span>Next target</span></button>`;
 
 /** What the panel reads and writes. */

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MotionSchema, predictTrajectory, type WeaponLaunchSpec } from '@snails/core';
+import { MotionSchema, predictTrajectory, sightOrigin, type WeaponLaunchSpec } from '@snails/core';
 import type { ExtraLayer } from '../match-renderer.js';
 import { PALETTE } from '../style/palette.js';
 import { resolveTeamColour } from '../snail-view.js';
@@ -26,6 +26,8 @@ export interface AimHintInput {
   facing?: number;
   /** Draw only this far along the path (metres), fading out, with no landing marker. */
   maxLength?: number;
+  /** A player's aim: the shot leaves from the snail's eyes. */
+  fromEyes?: boolean;
 }
 
 /** Tuning of the hint trajectory. */
@@ -216,7 +218,7 @@ export function createAimHint(opts: AimHintOptions = {}): AimHint {
         return;
       }
       const pts = predictTrajectory(
-        snail.position,
+        aim.fromEyes ? sightOrigin(snail.position, { launch }) : snail.position,
         aimed(snail, aim).facing,
         aim,
         launch,
