@@ -31,6 +31,7 @@ const CASES = {
   beetle: [2.4, 'base:beetle-barrage', 12],
   drill: [2.2, 'base:shell-drill', 11],
   paper: [2.4, 'base:snail-mail', 12],
+  splash: [1, 'water-entry', 9],
 };
 
 const only = process.env.VFX_CASES?.split(',');
@@ -56,7 +57,11 @@ for (const [name, [radius, weapon, distance]] of Object.entries(CASES)) {
       const p = await window.__boom(0.01, 'none', x, z);
       window.__look(p, d);
       await window.__advance(120, 6);
-      return window.__boom(r, w, x, z);
+      if (w !== 'water-entry') return window.__boom(r, w, x, z);
+      const s = window.__splash(r);
+      window.__look({ x: s.x, y: p.y * 0.5, z: s.z }, d);
+      window.__splash(r);
+      return s;
     },
     [radius, weapon, spot[0], spot[1], distance],
   );
