@@ -93,7 +93,6 @@ export class AimView {
   /** Releases the layers and the subscription. */
   dispose(): void {
     for (const remove of this.removers) remove();
-    this.deps.onLook(id && yaw !== undefined ? { snailId: id, facing: yaw } : null);
     this.deps.renderer.facing.set(null);
     this.hint.dispose();
     this.landing.dispose();
@@ -143,6 +142,7 @@ export class AimView {
     const s = this.deps.store.state;
     const id = this.snapshot?.turn.activeSnailId ?? null;
     const yaw = s.myTurn ? s.aim?.facing : undefined;
+    this.deps.onLook(id && yaw !== undefined ? { snailId: id, facing: yaw } : null);
     this.deps.renderer.facing.set(
       id && (this.aiming || yaw !== undefined)
         ? { snailId: id, facing: yaw, bare: this.aiming }
