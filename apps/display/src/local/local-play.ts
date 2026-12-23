@@ -74,8 +74,10 @@ class LocalPlayController implements LocalPlay {
     this.screen.querySelector<HTMLElement>('.s-start')?.focus();
     this.stopPads = bindPads({
       press: (a) => {
-        if (a === 'aimDown' || a === 'turnRight' || a === 'back') moveFocus(this.screen, 1);
-        else if (a === 'aimUp' || a === 'turnLeft' || a === 'forward') moveFocus(this.screen, -1);
+        if (a === 'aimDown' || a === 'powerDown' || a === 'turnRight' || a === 'back')
+          moveFocus(this.screen, 1);
+        else if (a === 'aimUp' || a === 'powerUp' || a === 'turnLeft' || a === 'forward')
+          moveFocus(this.screen, -1);
         else if (a === 'jump') (document.activeElement as HTMLElement | null)?.click();
         else if (a === 'cancel') this.closeSetup();
       },

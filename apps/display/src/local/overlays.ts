@@ -97,8 +97,10 @@ export function createOverlays(parent: HTMLElement, deps: OverlayDeps): Overlays
       if (kind === null) return false;
       if (a === 'menu' && kind !== 'end') close();
       else if (a === 'research' && kind === 'research') close();
-      else if (a === 'aimDown' || a === 'turnRight' || a === 'back') moveFocus(el, 1);
-      else if (a === 'aimUp' || a === 'turnLeft' || a === 'forward') moveFocus(el, -1);
+      else if (a === 'aimDown' || a === 'powerDown' || a === 'turnRight' || a === 'back')
+        moveFocus(el, 1);
+      else if (a === 'aimUp' || a === 'powerUp' || a === 'turnLeft' || a === 'forward')
+        moveFocus(el, -1);
       else if (a === 'jump') (document.activeElement as HTMLElement | null)?.click();
       else if (a === 'cancel' && kind !== 'end') close();
       return true;

@@ -79,8 +79,10 @@ class TrialsController implements Trials {
     this.screen.querySelector<HTMLElement>('[data-act="play"]')?.focus();
     this.stopPads ??= bindPads({
       press: (a) => {
-        if (a === 'aimDown' || a === 'turnRight' || a === 'back') moveFocus(this.screen, 1);
-        else if (a === 'aimUp' || a === 'turnLeft' || a === 'forward') moveFocus(this.screen, -1);
+        if (a === 'aimDown' || a === 'powerDown' || a === 'turnRight' || a === 'back')
+          moveFocus(this.screen, 1);
+        else if (a === 'aimUp' || a === 'powerUp' || a === 'turnLeft' || a === 'forward')
+          moveFocus(this.screen, -1);
         else if (a === 'jump') (document.activeElement as HTMLElement | null)?.click();
         else if (a === 'cancel') this.close();
       },
