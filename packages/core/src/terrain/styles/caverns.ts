@@ -7,15 +7,21 @@ import { extraFeatures, smoothstep as smooth } from './shared.js';
 import type { StyleConfig, StyleField, TerrainStyleImpl } from './types.js';
 
 /** Height of the mesa top above the water (m). */
-const MESA_RISE = 12;
+const MESA_RISE = 7.5;
 /** Height of the shoreline shelf above the water (m). */
 const SHELF_RISE = 1;
 /** Radius of the connecting tunnels (m). */
 const TUNNEL_RADIUS = 1.6;
 /** Radius of the arched entrance tunnels (m). */
 const MOUTH_RADIUS = 2.4;
-/** Radius of the skylight shafts (m). */
-const SHAFT_RADIUS = 1.3;
+/** Skylight radius as a share of its chamber's smaller half width: most of the dome is open. */
+const SKYLIGHT_SHARE = 0.85;
+/** Rise per metre of the ramps (a comfortable crawl). */
+const RAMP_GRADE = 0.55;
+/** Half width of the ramps up the cliff (m). */
+const RAMP_HALF = 3.2;
+/** Half width of the ramp leading out of a chamber (m). */
+const EXIT_HALF = 2.4;
 /** Metres of soil left on top of the mesa before the rock starts. */
 const TOPSOIL = 1.2;
 
@@ -81,8 +87,31 @@ function makeBumps(nx: number, nz: number, lay: Layout, chambers: Chamber[], rng
   return out;
 }
 
+/**
+ * Height cap (m) of the wide ramps cut into the cliff: they start at the shelf just outside the
+ * outline and climb inwards at `RAMP_GRADE` until they meet the top.
+ */
+function rampCap(c: StyleConfig, lay: Layout, ramps: number[], mx: number, mz: number, d: number) {
+  const a = Math.atan2(mz - lay.cz, mx - lay.cx);
+  const r = Math.hypot(mx - lay.cx, mz - lay.cz);
+  let side = Infinity;
+  for (const ra of ramps) {
+    const off = Math.abs(Math.atan2(Math.sin(a - ra), Math.cos(a - ra)));
+    side = Math.min(side, off * r - RAMP_HALF);
+  }
+  const climb = c.waterLevel + SHELF_RISE + Math.max(0, 0.5 - d) * RAMP_GRADE;
+  return climb + Math.max(0, side) * 4;
+}
+
 /** Builds the mesa caches: warped outline distance, rolling top with knolls, hollows, a tier. */
-function buildMesa(c: StyleConfig, noise: ValueNoise, lay: Layout, bumps: Bump[], tier: number) {
+function buildMesa(
+  c: StyleConfig,
+  noise: ValueNoise,
+  lay: Layout,
+  bumps: Bump[],
+  tier: number,
+  ramps: number[],
+) {
   const n = c.nx * c.nz;
   const mesa: Mesa = {
     D: new Float32Array(n),
@@ -105,13 +134,13 @@ function buildMesa(c: StyleConfig, noise: ValueNoise, lay: Layout, bumps: Bump[]
       mesa.D[i] = d;
       let top = c.waterLevel + MESA_RISE + 2 * noise.fbm2(x * hf * 1.4, z * hf * 1.4 + 9, 2);
       const proj = (mx - lay.cx) * Math.cos(tier) + (mz - lay.cz) * Math.sin(tier);
-      top += 1.8 * smooth(lay.cliff * 0.25, lay.cliff * 0.25 + 2.5, proj);
+      top += 1.2 * smooth(lay.cliff * 0.25, lay.cliff * 0.25 + 2.5, proj);
       for (const b of bumps) {
         const g = Math.exp(-(((mx - b.x) / b.r) ** 2 + ((mz - b.z) / b.r) ** 2));
         top += b.h * g;
         if (b.h > 0 && g > 0.45) mesa.rocky[i] = 1;
       }
-      mesa.T[i] = top;
+      mesa.T[i] = Math.min(top, rampCap(c, lay, ramps, mx, mz, d));
       const shelf = smooth(6, 3, d);
       const low = c.waterLevel + SHELF_RISE + 0.35 * noise.fbm2(x * hf * 3 + 5, z * hf * 3 + 9, 2);
       mesa.low[i] = sea + shelf * (low - sea);
@@ -139,10 +168,10 @@ function makeChambers(c: StyleConfig, lay: Layout, rng: Rng): Chamber[] {
     out.push({
       x: lay.cx + Math.cos(a) * dist,
       z: lay.cz + Math.sin(a) * dist,
-      floor: c.waterLevel + rng.range(1.8, 2.8),
+      floor: c.waterLevel + rng.range(1.6, 2.2),
       rx: rng.range(2.6, 3.9),
       rz: rng.range(2.6, 3.9),
-      ry: rng.range(3, 4.2),
+      ry: rng.range(2.8, 3.2),
     });
   }
   return out;
@@ -156,7 +185,19 @@ function chamberCarve(ch: Chamber, x: number, y: number, z: number): number {
 }
 
 /** A shaft dropping from the sky into a chamber (metres). */
-type Shaft = { x: number; z: number; floor: number };
+type Shaft = { x: number; z: number; floor: number; r: number };
+
+/** An open ramp climbing from a chamber floor to the mesa top (metres; `dx,dz` is unit). */
+type Exit = { x: number; z: number; floor: number; dx: number; dz: number; start: number };
+
+/** Carve value (m, positive = void) of one chamber's exit ramp at a point in metres. */
+function exitCarve(e: Exit, x: number, y: number, z: number): number {
+  const along = (x - e.x) * e.dx + (z - e.z) * e.dz;
+  const side = Math.abs((x - e.x) * e.dz - (z - e.z) * e.dx);
+  const floor = e.floor + Math.max(0, along - e.start) * RAMP_GRADE;
+  const end = e.start + MESA_RISE / RAMP_GRADE;
+  return Math.min(EXIT_HALF - side, y - floor, along, end - along);
+}
 
 /**
  * The cave carve function: chambers, tunnels and skylight shafts. Values at or below `-band`
@@ -169,6 +210,7 @@ function caveCarver(
   chambers: Chamber[],
   tunnels: Tunnel[],
   shafts: Shaft[],
+  exits: Exit[],
 ): (x: number, y: number, z: number) => number {
   const band = 4 * cs;
   const boxes = chambers.map((ch) => {
@@ -183,7 +225,7 @@ function caveCarver(
       y1: ch.floor + ch.ry + pad,
     };
   });
-  const reach = SHAFT_RADIUS + band + cs;
+  const reach = (sh: Shaft) => sh.r + band + cs;
   // The generator walks y innermost, so candidates are filtered once per column.
   let col = -1;
   let cBoxes: typeof boxes = [];
@@ -204,7 +246,9 @@ function caveCarver(
           mz >= (t.bounds[2] as number) &&
           mz <= (t.bounds[5] as number),
       );
-      cShafts = shafts.filter((sh) => Math.abs(mx - sh.x) <= reach && Math.abs(mz - sh.z) <= reach);
+      cShafts = shafts.filter(
+        (s) => Math.abs(mx - s.x) <= reach(s) && Math.abs(mz - s.z) <= reach(s),
+      );
     }
     let v = -Infinity;
     for (const b of cBoxes) {
@@ -213,9 +257,10 @@ function caveCarver(
     }
     for (const t of cTunnels) v = Math.max(v, tunnelCarve(t, mx, my, mz));
     for (const sh of cShafts) {
-      if (my < sh.floor - reach) continue;
-      v = Math.max(v, Math.min(SHAFT_RADIUS - Math.hypot(mx - sh.x, mz - sh.z), my - sh.floor));
+      if (my < sh.floor - reach(sh)) continue;
+      v = Math.max(v, Math.min(sh.r - Math.hypot(mx - sh.x, mz - sh.z), my - sh.floor));
     }
+    for (const e of exits) v = Math.max(v, exitCarve(e, mx, my, mz));
     return v;
   };
 }
@@ -265,19 +310,37 @@ function linkTunnels(chambers: Chamber[], rng: Rng): Tunnel[] {
   return out;
 }
 
-/** Vertical skylight shaft centres (m): the first two chambers get one each. */
+/** A wide skylight over every chamber, leaving an overhanging rim of dome around it. */
 function makeShafts(chambers: Chamber[], rng: Rng): Shaft[] {
-  return chambers.slice(0, 2).map((ch) => ({
-    x: ch.x + rng.range(-0.4, 0.4) * ch.rx,
-    z: ch.z + rng.range(-0.4, 0.4) * ch.rz,
+  return chambers.map((ch) => ({
+    x: ch.x + rng.range(-0.15, 0.15) * ch.rx,
+    z: ch.z + rng.range(-0.15, 0.15) * ch.rz,
     floor: ch.floor + 1,
+    r: Math.min(ch.rx, ch.rz) * SKYLIGHT_SHARE,
   }));
 }
 
+/** One exit ramp per chamber, heading sideways round the mesa centre. */
+function makeExits(chambers: Chamber[], lay: Layout, rng: Rng): Exit[] {
+  return chambers.map((ch) => {
+    const a = Math.atan2(ch.z - lay.cz, ch.x - lay.cx) + Math.PI / 2 + rng.range(-0.3, 0.3);
+    const [dx, dz] = [Math.cos(a), Math.sin(a)];
+    const start = Math.min(ch.rx, ch.rz) * 0.4;
+    return { x: ch.x, z: ch.z, floor: ch.floor, dx, dz, start };
+  });
+}
+
+/** Bearings of the wide cliff ramps, evenly spread. */
+function makeRamps(c: StyleConfig, rng: Rng): number[] {
+  const n = 4 + extraFeatures(c.nx, c.nz, 3);
+  const a0 = rng.range(0, Math.PI * 2);
+  return Array.from({ length: n }, (_, i) => a0 + (i * Math.PI * 2) / n + rng.range(-0.2, 0.2));
+}
+
 /**
- * A tall flat-topped mesa (about 15 m) with steep rocky cliffs and a low sandy shelf, hollowed by
- * 2-3 domed chambers (flat floors above the water) joined by tunnels. Tunnel mouths open on the
- * shelf at the cliff foot and two skylight shafts drop from the top into the chambers.
+ * A flat-topped mesa (about 7.5 m above the sea) with rocky cliffs broken by wide ramps down to a
+ * low sandy shelf, hollowed by 2-3 chambers joined by tunnels. Each chamber is mostly open to the
+ * sky, has an overhanging rim and a ramp up to the top, so no floor is cut off from a lob.
  */
 export const cavernsStyle: TerrainStyleImpl = {
   prepare(c, noise, rng): StyleField {
@@ -289,16 +352,18 @@ export const cavernsStyle: TerrainStyleImpl = {
     };
     const chambers = makeChambers(c, lay, rng);
     const bumps = makeBumps(c.nx, c.nz, lay, chambers, rng);
-    const M = buildMesa(c, noise, lay, bumps, rng.range(0, Math.PI * 2));
+    const tier = rng.range(0, Math.PI * 2);
+    const M = buildMesa(c, noise, lay, bumps, tier, makeRamps(c, rng));
     const tunnels = [
       ...chambers.map((ch) => entranceTunnel(c, M, lay, ch, rng)),
       ...linkTunnels(chambers, rng),
     ];
     const shafts = makeShafts(chambers, rng);
+    const exits = makeExits(chambers, lay, rng);
     return {
       surface: (x, z) => M.low[z * c.nx + x] as number,
       add: (x, y, z) => mesaSdf(c, M, z * c.nx + x, y),
-      carve: caveCarver(cs, chambers, tunnels, shafts),
+      carve: caveCarver(cs, chambers, tunnels, shafts, exits),
       material: (x, y, z) => {
         const i = z * c.nx + x;
         if ((M.D[i] as number) > 1.2) return undefined;

@@ -178,6 +178,13 @@ function registerMatchRules(
   }
 }
 
+/** Which spawn spots a style likes best: open views, and on caverns up off the shelf. */
+function spawnPreference(style: string | undefined, grid: SdfGrid, water: number) {
+  if (style === 'highlands') return (p: Vec3) => hasOpenView(grid, p);
+  if (style === 'caverns') return (p: Vec3) => p.y >= water + 3 && hasOpenView(grid, p);
+  return undefined;
+}
+
 /** Where the snails start: the arena spots given, else spawn points found on the terrain. */
 function spawnPoints(
   options: MatchOptions,
@@ -194,7 +201,7 @@ function spawnPoints(
         total,
         rng.terrain,
         SPAWN_SPACING,
-        options.terrain?.style === 'highlands' ? (p) => hasOpenView(grid, p) : undefined,
+        spawnPreference(options.terrain?.style, grid, descriptor.waterLevel),
       );
   if (points.length < total) throw new Error(`only ${points.length}/${total} spawn points found`);
   return points;

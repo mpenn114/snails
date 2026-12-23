@@ -12,7 +12,7 @@ const GOLDEN: Record<TerrainStyle, readonly [seed1: string, seed7: string, huge4
   island: ['28373281', '3dd5c729', '6ff2591d'],
   archipelago: ['c9e08326', 'd52b632c', '25183a06'],
   highlands: ['b5c6c4bc', 'ec278da1', '43e1e526'],
-  caverns: ['9c659a63', '5ba08b5a', '9f347bc4'],
+  caverns: ['bd0ea85e', '55e726e1', 'fd98bf23'],
   canyon: ['d355649c', 'dbf74cc7', '46d2442c'],
 };
 
