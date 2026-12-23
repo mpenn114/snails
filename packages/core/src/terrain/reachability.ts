@@ -67,14 +67,17 @@ export function columnNodes(map: ReachabilityMap, x: number, z: number): [number
 /** Nearest node (by height) of column (x, z) to world height `y`, or -1 if the column has none. */
 export function nodeNear(map: ReachabilityMap, x: number, z: number, y: number): number {
   if (x < 0 || z < 0 || x >= map.nx || z >= map.nz) return -1;
-  const [a, b] = columnNodes(map, x, z);
+  // Read straight from the CSR arrays: this is hot while ramps are tried, so nothing is allocated.
+  const c = x + map.nx * z;
+  const end = map.colStart[c + 1] as number;
   let best = -1;
-  for (let i = a; i < b; i++) {
-    if (
-      best < 0 ||
-      Math.abs((map.nodeY[i] as number) - y) < Math.abs((map.nodeY[best] as number) - y)
-    )
+  let off = Infinity;
+  for (let i = map.colStart[c] as number; i < end; i++) {
+    const d = Math.abs((map.nodeY[i] as number) - y);
+    if (d < off) {
+      off = d;
       best = i;
+    }
   }
   return best;
 }
@@ -114,9 +117,11 @@ function columnFloors(
   const base = x + nx * ny * z;
   const top = ny - 1;
   const first = Math.max(0, Math.floor(o.minY / cs) - 1);
+  // Walk up the column reading each cell once; most cells are not a floor at all.
+  let above = d[base + nx * first] as number;
   for (let y = first; y < top; y++) {
-    const a = d[base + nx * y] as number;
-    const b = d[base + nx * (y + 1)] as number;
+    const a = above;
+    const b = (above = d[base + nx * (y + 1)] as number);
     if (!(a < 0 && b >= 0)) continue;
     const h = (y + a / (a - b)) * cs;
     if (h < o.minY) continue;
@@ -279,7 +284,16 @@ function linkAll(l: Linker, list: readonly Offset[], wanted?: Uint8Array): void 
         const z2 = z + o.dz;
         if (x2 < 0 || z2 >= nz || x2 >= nx) continue;
         const c2 = x2 + nx * z2;
-        if (colStart[c2] !== colStart[c2 + 1]) linkColumns(l, c, c2, o.maxRise);
+        const i = colStart[c] as number;
+        const j = colStart[c2] as number;
+        const many = colStart[c2 + 1]! - j;
+        if (many === 0) continue;
+        // Open ground is one node per column: settle those pairs here when there is no climb.
+        if (many === 1 && colStart[c + 1]! - i === 1) {
+          if (Math.abs((l.nodeY[i] as number) - (l.nodeY[j] as number)) > o.maxRise) continue;
+          if (l.uf.same(i, j)) continue;
+        }
+        linkColumns(l, c, c2, o.maxRise);
       }
     }
   }

@@ -22,11 +22,11 @@ describe('basePack', () => {
     expect(loadContentPacks([basePack]).contentHash).toBe(loadContentPacks([basePack]).contentHash);
   });
 
-  it('defines Pebble Toss per the game design (40 direct, r=2.5 m, infinite)', () => {
+  it('defines Pebble Toss per the game design (40 direct, r=3.5 m, infinite)', () => {
     const pebble = loadContentPacks([basePack]).registries.weapons.require('base:pebble-toss');
     expect(pebble.ammo).toBe('infinite');
     expect(pebble.effects).toContainEqual(
-      expect.objectContaining({ type: 'damage', radius: 2.5, maxDamage: 40 }),
+      expect.objectContaining({ type: 'damage', radius: 3.5, maxDamage: 40 }),
     );
   });
 

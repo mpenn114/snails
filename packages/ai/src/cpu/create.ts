@@ -1,5 +1,6 @@
 import type { Command, MatchSetup } from '@snails/core';
 import { planCpuResearch } from '../research/cpu-research.js';
+import type { AimMemory } from './accuracy.js';
 import { planTurnFor } from './brain.js';
 import { PERSONALITY_PROFILES } from './personalities.js';
 import type { CpuConfig, CpuOptions, CpuPlayer, TurnPlan } from './types.js';
@@ -11,8 +12,10 @@ class PlannerCpu implements CpuPlayer {
     private readonly options: CpuOptions,
   ) {}
 
+  private readonly memory: AimMemory = new Map();
+
   planTurn(match: MatchSetup, teamId: string): TurnPlan {
-    return planTurnFor(match, this.config, teamId, this.options);
+    return planTurnFor(match, this.config, teamId, { memory: this.memory, ...this.options });
   }
 
   planResearch(match: MatchSetup, teamId: string): Command[] {

@@ -1,3 +1,4 @@
+import type { AimMemory } from './accuracy.js';
 import type { Command, MatchSetup } from '@snails/core';
 
 /** CPU skill levels, weakest first ([ai.md](../../../../docs/ai.md)). */
@@ -16,6 +17,8 @@ export interface CpuConfig {
   personality: Personality;
   /** Seed for the CPU's own RNG (aim noise, tie breaks); same seed and state give the same plan. */
   seed: number;
+  /** Aim like a casual human instead of the level's own accuracy (balance runs). */
+  casual?: boolean;
 }
 
 /** One command, issued `atTick` fixed ticks after the plan starts (non-decreasing). */
@@ -49,6 +52,8 @@ export interface CpuOptions {
    * so leave it unset in tests and the AI runner.
    */
   deadlineMs?: number;
+  /** Where the player keeps its shot history; without one every shot is a first try. */
+  memory?: AimMemory;
 }
 
 /** A CPU player. It reads the match but never mutates it; lookahead works on forks. */

@@ -19,11 +19,11 @@ export const dewWhirl = {
       seconds: 1,
       telegraph: { radius: 3.5, style: 'strike' },
       effects: [
-        { type: 'damage', radius: 3.5, maxDamage: 45, knockback: 18, lift: 1.6, falloff: 'linear' },
+        { type: 'damage', radius: 3.5, maxDamage: 45, knockback: 9, lift: 1.6, falloff: 'linear' },
       ],
     },
   ],
-  aiHint: { radius: 3, maxDamage: 45, knockback: 18 },
+  aiHint: { radius: 3, maxDamage: 45, knockback: 9 },
   ammo: 1,
   requiresTech: 'eye-stalk-optics',
 } satisfies WeaponDefinition;

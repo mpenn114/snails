@@ -218,7 +218,8 @@ function splitNodes(before: ReachabilityMap, after: ReachabilityMap, skip: numbe
   const parts = new Map<number, Map<number, number>>();
   for (let z = 0; z < before.nz; z++) {
     for (let x = 0; x < before.nx; x++) {
-      const [from, to] = columnNodes(before, x, z);
+      const from = before.colStart[x + before.nx * z] as number;
+      const to = before.colStart[x + before.nx * z + 1] as number;
       for (let n = from; n < to; n++) {
         const b = before.comp[n] as number;
         const m = sameNode(before, n, x, z, after);
@@ -254,7 +255,8 @@ function keptShare(
   let kept = 0;
   for (let z = 0; z < before.nz; z++) {
     for (let x = 0; x < before.nx; x++) {
-      const [from, to] = columnNodes(before, x, z);
+      const from = before.colStart[x + before.nx * z] as number;
+      const to = before.colStart[x + before.nx * z + 1] as number;
       for (let n = from; n < to; n++) {
         if (before.comp[n] !== bc) continue;
         const m = sameNode(before, n, x, z, after);
@@ -279,7 +281,8 @@ function holdsRegion(
   const own = ctx.map.comp[a];
   for (let z = 0; z < tm.nz; z++) {
     for (let x = 0; x < tm.nx; x++) {
-      const [from, to] = columnNodes(tm, x, z);
+      const from = tm.colStart[x + tm.nx * z] as number;
+      const to = tm.colStart[x + tm.nx * z + 1] as number;
       for (let n = from; n < to; n++) {
         if (tm.comp[n] !== c) continue;
         const o = sameNode(tm, n, x + x0, z + z0, ctx.map);

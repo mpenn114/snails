@@ -37,7 +37,10 @@ export function createCappedScheduler(opts: CappedSchedulerOptions): FrameSchedu
           return;
         }
         pending.delete(id);
-        last = now;
+        // Carry the overshoot, so a 75 Hz screen still averages the cap rather than half of it.
+        const interval = opts.getMaxFps() > 0 ? 1000 / opts.getMaxFps() : 0;
+        const over = now - last - interval;
+        last = over > 0 && over < interval ? now - over : now;
         cb(t);
       };
       pending.set(id, opts.base.request(tick));

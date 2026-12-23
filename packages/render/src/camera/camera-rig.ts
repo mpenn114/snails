@@ -25,6 +25,7 @@ import { clamp, dampStep, unwrapAngle, type DampState } from './damping.js';
 import { FollowTracker, type FollowFocus } from './follow-tracker.js';
 import type { Director } from './director.js';
 import { ViewWatch } from './view-watch.js';
+import { WalkCamera } from './walk-camera.js';
 import { judgeView, ViewSolver, type Occluder } from './viewpoint.js';
 
 /** Camera behaviour. */
@@ -80,6 +81,8 @@ export interface CameraRigOptions {
    */
   sdf?: SdfSampler;
   occlusion?: OcclusionOptions;
+  /** Movement shots use the calm over-and-behind {@link WalkCamera} (phones). */
+  walkFollow?: boolean;
   /** Shot used when entering cinematic mode. */
   shot?: CinematicShot;
   /** Multiplies every smoothing time (reduced motion slows pans); default 1. */
@@ -152,6 +155,8 @@ export class CameraRig {
   private readonly baseFov: number;
   private readonly solver = new ViewSolver();
   private scenery: readonly Occluder[] = [];
+  private readonly walk = new WalkCamera();
+  private walking = false;
   private shotKind = '';
   /** Verifies the picture really on screen. */
   readonly watch = new ViewWatch();
@@ -291,7 +296,7 @@ export class CameraRig {
     this.shake.update(dt);
     this.applyPunch(dt);
     this.applyToCamera();
-    const live = this.currentMode === 'follow' && this.directed !== null;
+    const live = this.currentMode === 'follow' && this.directed !== null && !this.walking;
     this.watch.check(this.camera.position, this.pose().target, live, dt);
   }
 
@@ -329,6 +334,22 @@ export class CameraRig {
     return this.followPoseFor(this.tracker.update(dt, snapshot));
   }
 
+  private walkPose(dt: number, kind: string, snapshot: GameSnapshot | null): CameraPose | null {
+    const { walkFollow, sdf } = this.opts;
+    const id = snapshot?.turn.activeSnailId;
+    const all = snapshot?.teams.flatMap((t) => t.snails) ?? [];
+    const snail = all.find((n) => n.id === id);
+    const was = this.walking;
+    this.walking = !!(walkFollow && sdf && snail && kind === 'follow');
+    if (!this.walking) return null;
+    if (!was) this.walk.reset();
+    this.shotKind = 'follow';
+    this.enclosedFlag = false;
+    this.directed = 0.15;
+    const others = all.filter((n) => n.alive && n.id !== id).map((n) => n.position);
+    return this.walk.update(dt, snail!, sdf!, others);
+  }
+
   private directedPose(dt: number, snapshot: GameSnapshot | null): CameraPose | null {
     const sdf = this.opts.sdf;
     const lens = { fov: this.baseFov, aspect: this.camera.aspect };
@@ -336,6 +357,8 @@ export class CameraRig {
     const frame = this.opts.director?.update(dt, snapshot, { lens, currentYaw, sdf });
     if (!frame) return null;
     this.directed = frame.smooth;
+    const walked = this.walkPose(dt, frame.kind, snapshot);
+    if (walked) return walked;
     if (frame.cut) this.needsSnap = true;
     // Framing shifts are part of the view that gets verified.
     const tall = 2 * Math.tan(THREE.MathUtils.degToRad(this.baseFov) / 2) * frame.pose.distance;
@@ -344,7 +367,6 @@ export class CameraRig {
     liftOutOfRock(frame.pose.target, sdf);
     if (frame.kind !== this.shotKind) this.scenery = this.opts.occluders?.() ?? [];
     if (frame.cut) this.solver.reset();
-    // Aiming stays close: the player judges the shot from behind the snail.
     const maxScale = frame.kind === 'aim' ? 1.35 : undefined;
     // A picture that has gone bad is looked at again at once, not at the next re-check.
     if (this.watch.report && !this.watch.report.valid) this.solver.reset();
@@ -450,8 +472,7 @@ export class CameraRig {
       dampStep(s[a], goal[a], t, step);
       // Only a cut may move fast: an eased move never whips round or lunges.
       if (this.directed === null || this.currentMode !== 'follow') continue;
-      // A shell in flight must be kept up with.
-      if (this.watch.hurrying) continue;
+        if (this.watch.hurrying) continue;
       const limit = MAX_SPEED[a] * step;
       s[a].value = clamp(s[a].value, from - limit, from + limit);
     }

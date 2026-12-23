@@ -89,6 +89,7 @@ export class GardenLayer {
     const c = new THREE.Color();
     spots.forEach((s, i) => batch.mesh.setColorAt(i, c.copy(lush).lerp(dry, s.dry)));
     batch.mesh.receiveShadow = this.opts.shadows ?? false;
+    batch.mesh.userData['thinnable'] = true;
     this.add(batch);
   }
 

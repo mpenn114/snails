@@ -10,7 +10,10 @@ import {
   detectGpu,
   injectTheme,
   showLoadingScreen,
+  createCappedScheduler,
+  createTvPerf,
 } from '@snails/render';
+import type { TvPerf } from '@snails/render';
 import type { QualityTier } from '@snails/render';
 import type { GameSnapshot, Vec3 } from '@snails/core';
 import { aimWithCamera, mountManualCamera } from './match/camera-controls';
@@ -33,7 +36,7 @@ import { TERRAIN_TEXTURES } from './terrain-textures';
 import { createBroadcast } from './hud/broadcast';
 import { createDisplaySynth, mountHostControls } from './hud/host-controls';
 import { mountSocial } from './hud/social';
-import { loadPrefs } from './hud/preferences';
+import { loadPrefs, safeStorage } from './hud/preferences';
 import { rosterFacts } from './hud/roster';
 
 injectTheme(document);
@@ -59,20 +62,48 @@ const motion = motionConfig(
     loadPrefs().reducedMotion ?? matchMedia('(prefers-reduced-motion: reduce)').matches,
   ),
 );
+// A tier in the URL or the menu is manual quality; otherwise the game adapts to the machine.
+const perf = createTvPerf({
+  doc: document,
+  now: () => performance.now(),
+  storage: safeStorage(),
+  auto: !QUALITY_TIERS.some((t) => t === params.get('tier')) && !loadPrefs().tier,
+});
+window.addEventListener('keydown', (e) => {
+  if (e.key !== 'F3' && e.key.toLowerCase() !== 'p') return;
+  if (e.target instanceof HTMLInputElement) return;
+  e.preventDefault();
+  perf.toggleOverlay();
+});
 const renderer = new MatchRenderer({
   now: () => performance.now(),
   modelBaseUrl: `${import.meta.env.BASE_URL}models/`,
   terrainTextures: TERRAIN_TEXTURES,
   rigOptions: { panSlowdown: motion.panSlowdown, shakeScale: motion.shakeScale },
-  makeView: ({ bounds, waterLevel }) =>
-    createGameView(canvas, {
+  makeView: ({ bounds, waterLevel }) => {
+    let gl: Parameters<TvPerf['attach']>[1] | null = null;
+    const view = createGameView(canvas, {
       tier,
       terrainBounds: bounds,
       waterLevel,
       postProcessing: true,
+      scheduler: createCappedScheduler({
+        base: {
+          request: (cb) => window.requestAnimationFrame(cb),
+          cancel: (h) => window.cancelAnimationFrame(h),
+        },
+        now: () => performance.now(),
+        getMaxFps: () => 60,
+      }),
       // Asking for compile logs makes each program's first use wait on the driver.
-      onRenderer: (r) => (r.debug.checkShaderErrors = !import.meta.env.PROD),
-    }),
+      onRenderer: (r) => {
+        r.debug.checkShaderErrors = !import.meta.env.PROD;
+        gl = r;
+      },
+    });
+    if (gl) perf.attach(view, gl);
+    return view;
+  },
   cinema: { broadcast: true, onReplay: (reason) => replayTag.show(reason) },
 });
 renderer.setTier(tier);
@@ -137,10 +168,16 @@ const info = fetchInfo((u) => fetch(u));
 const client = new DisplayClient(relativeWsUrl(location), params.get('room') ?? undefined);
 const debug = mountDebugOverlay(location.search);
 client.onMessage = (m) => {
+  if (m.type === 'turnStart') perf.turnStarted();
   if (m.type === 'snapshot') debug.onSnapshot(m.tick);
   adapter.handle(m);
   if (m.type === 'matchStarted' && renderer.prewarmed) {
-    showLoadingScreen(document.body, renderer.prewarmed);
+    const task = renderer.prewarmed;
+    showLoadingScreen(document.body, task);
+    // Unless a rematch replaced this match while it was loading.
+    void task.then(() => {
+      if (renderer.prewarmed === task) client.send({ type: 'loaded' });
+    });
   }
   // After `handle`, which builds the new match's snail layer.
   if (m.type === 'matchStarted') renderer.snailLayer?.setHatOf(teamHatLookup(m.teams));
@@ -190,6 +227,7 @@ mountHostControls({
   synth,
   renderer,
   tier,
+  setAutoQuality: (auto) => perf.setAuto(auto),
   reducedMotion: motion.reduced,
   skip: () => {
     if (!renderer.skipReplay()) broadcast.skip();
@@ -199,6 +237,8 @@ setInterval(() => displayAudio.tick(performance.now()), 100);
 const prevOnMessage = client.onMessage;
 client.onMessage = (m) => {
   prevOnMessage(m);
-  displayAudio.handle(m);
+  if (m.type !== 'turnStart') return displayAudio.handle(m);
+  // The turn fanfare waits for the loading screen, should the server have given up on us.
+  void (renderer.prewarmed ?? Promise.resolve()).then(() => displayAudio.handle(m));
 };
 mountSocial(client, renderer, root, broadcast);

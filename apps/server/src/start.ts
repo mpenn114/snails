@@ -1,6 +1,6 @@
 import { buildServer } from './app.js';
 import { defaultDataDir, loadLobbySettings, saveLobbySettings } from './settings-store.js';
-import { RoomManager } from './rooms/room-manager.js';
+import { LOAD_HOLD_MS, RoomManager } from './rooms/room-manager.js';
 import { detectLanIPv4, displayUrl, joinUrl, primaryLanIp } from './net/lan.js';
 
 /** Result of startServer. */
@@ -27,12 +27,14 @@ export async function startServer(
   displayDir?: string,
   dataDir: string | false = defaultDataDir(),
 ): Promise<RunningServer> {
+  const runner = { loadHoldMs: LOAD_HOLD_MS };
   const rooms = dataDir
     ? new RoomManager({
+        runner,
         initialSettings: loadLobbySettings(dataDir),
         onSettingsChange: (s) => saveLobbySettings(dataDir, s),
       })
-    : new RoomManager();
+    : new RoomManager({ runner });
   const room = rooms.createRoom();
   rooms.setDefaultRoom(room.code);
   const app = await buildServer({

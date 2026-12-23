@@ -69,6 +69,12 @@ export {
   EyeCamera,
   eyeFov,
   eyePosition,
+  hidesView,
   lookDirection,
 } from './camera/eye-view.js';
 export type { EyeAim, EyeSurroundings } from './camera/eye-view.js';
+export * from './perf/ladder-governor.js';
+export * from './perf/frame-meter.js';
+export * from './perf/perf-overlay.js';
+export * from './perf/render-budget.js';
+export * from './perf/tv-perf.js';

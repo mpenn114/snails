@@ -1,6 +1,7 @@
 import type { ServerMessage } from '@snails/protocol';
 import { iconSvg, teamGlyphForColour } from '@snails/render';
 import type { ControllerClient } from '../net/client';
+import { whenLoaded } from '../view/load-gate';
 import { deriveView, initialSpectate, reduceSpectate } from './spectate-model';
 import { SLOT_LEFT, SLOT_TOP } from '../shell/layers';
 import { mountReactions } from './reactions';
@@ -115,9 +116,12 @@ export function mountSpectate(
     state = reduceSpectate(state, msg);
     if (prev.phase === 'ended' && state.phase === 'lobby') onBackToLobby();
     if (state.flashSeq !== prev.flashSeq) {
-      flash.classList.add('on');
-      clearTimeout(timer);
-      timer = setTimeout(() => flash.classList.remove('on'), 1200);
+      // After any loading screen, so the banner is actually seen.
+      whenLoaded(() => {
+        flash.classList.add('on');
+        clearTimeout(timer);
+        timer = setTimeout(() => flash.classList.remove('on'), 1200);
+      });
     }
     const view = deriveView(state);
     maxHp = Math.max(maxHp, ...view.mySnails.map((n) => n.hp ?? 0));

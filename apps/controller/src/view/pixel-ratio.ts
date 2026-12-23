@@ -1,5 +1,5 @@
 /** Highest render resolution on a phone, in device pixels per CSS pixel. */
-export const PHONE_PIXEL_RATIO_CAP = 2;
+export const PHONE_PIXEL_RATIO_CAP = 1.75;
 
 /**
  * Renderer pixel ratio of the phone view. Unlike the tier table (tuned for slow laptops) the top

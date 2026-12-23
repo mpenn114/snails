@@ -37,6 +37,8 @@ export interface RendererLike {
   properties?: { get(object: unknown): unknown };
   getContext?(): { isContextLost(): boolean };
   setRenderTarget?(target: THREE.WebGLRenderTarget | null): void;
+  /** WebGLRenderer lists its linked programs here. */
+  readonly info?: { programs: unknown[] | null };
 }
 
 /** Frame scheduler (requestAnimationFrame-like). Returns a cancel handle. */
@@ -84,6 +86,8 @@ export interface RenderLoop {
    * direct rendering). The loop disposes the chain on `dispose` and when it is replaced.
    */
   setPost(post: FrameRenderer | null): void;
+  /** Turns the post chain's ambient occlusion on or off (no-op without one). */
+  setAmbientOcclusion(on: boolean): void;
   /** While held, updaters run but nothing is drawn (used while shaders compile). */
   hold(held: boolean): void;
   /** Starts pulling frames (no-op if running or disposed). */
@@ -210,6 +214,7 @@ export function createRenderLoop(deps: RenderLoopDeps): RenderLoop {
     },
     stop,
     setPost: (next) => post.set(next),
+    setAmbientOcclusion: (on) => post.chain?.setAmbientOcclusion?.(on),
     hold: (v) => void (held = v),
     get running() {
       return handle !== null;

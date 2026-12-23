@@ -48,6 +48,15 @@ export function lookDirection(facing: number, angle: number): Point3 {
   };
 }
 
+/** Whether a snail at `other` stands close in front and would hide the ground ahead. */
+export function hidesView(aim: EyeAim, other: Point3): boolean {
+  const [fx, fz] = [Math.cos(aim.facing), -Math.sin(aim.facing)];
+  const [dx, dz] = [other.x - aim.position.x, other.z - aim.position.z];
+  const ahead = dx * fx + dz * fz;
+  const aside = Math.abs(dz * fx - dx * fz);
+  return ahead > 0 && ahead < 2.8 && aside < 1.3 && Math.abs(other.y - aim.position.y) < 1.5;
+}
+
 /** True when a view from `p` would be inside rock or another snail. */
 function blocked(p: Point3, dir: Point3, around: EyeSurroundings): boolean {
   const solid = around.isSolid;
@@ -70,7 +79,7 @@ function blocked(p: Point3, dir: Point3, around: EyeSurroundings): boolean {
     (around.others ?? []).some((o) => {
       const ahead = (o.x - p.x) * fx + (o.z - p.z) * fz;
       const aside = Math.abs((o.z - p.z) * fx - (o.x - p.x) * fz);
-      return ahead > -1 && ahead < 4 && aside < 0.9 && p.y - o.y < 1.8 && p.y > o.y - 0.5;
+      return ahead > -1 && ahead < 0.8 && aside < 0.9 && p.y - o.y < 1.8 && p.y > o.y - 0.5;
     })
   );
 }

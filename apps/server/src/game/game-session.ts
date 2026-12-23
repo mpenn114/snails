@@ -280,6 +280,17 @@ export class GameSession {
     };
   }
 
+  /** The player who will command the coming turn, without advancing the rotation. */
+  get nextCommander(): string | undefined {
+    const teamId = this.match.sim.state.turn.activeTeamId;
+    if (!teamId) return undefined;
+    return pickActivePlayer(
+      this.teamPlayers.get(teamId) ?? [],
+      this.cursors.get(teamId) ?? 0,
+      this.opts.isConnected ?? (() => true),
+    ).playerId;
+  }
+
   /** Starts the real-time loop on the injected clock. */
   start(): void {
     if (this.handle !== null) return;
