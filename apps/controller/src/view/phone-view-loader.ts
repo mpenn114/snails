@@ -1,12 +1,15 @@
 import type { ServerMessage } from '@snails/protocol';
 import type { AimStore } from '../controls/aim-store';
 import type { ControllerClient } from '../net/client';
+import { closeLoadGate, openLoadGate } from './load-gate';
 
 /** What the loader needs from the lazily loaded phone view. */
 export interface PhoneViewLike {
   mount(container: HTMLElement): void;
   onMessage(msg: ServerMessage): void;
   dispose(): void;
+  /** Resolves when the current match is on screen (null if there is none). */
+  loading?(): Promise<void> | null;
   setBatterySaver?(on: boolean): void;
   setAiming?(aiming: boolean): void;
   /** Current camera yaw of the render rig (radians), if a rig exists. */
@@ -51,6 +54,17 @@ const loadPhoneView: PhoneViewFactory = async () => {
   return new mod.PhoneView();
 };
 
+/** Tells the server once the match is on screen, unless another has started meanwhile. */
+function reportLoaded(client: ControllerClient, v: PhoneViewLike, gone: () => boolean): void {
+  const task = v.loading?.();
+  if (!task) return openLoadGate();
+  void task.then(() => {
+    if (gone() || v.loading?.() !== task) return;
+    client.send({ type: 'loaded' });
+    openLoadGate();
+  });
+}
+
 /**
  * Wires a ControllerClient to a lazily loaded PhoneView. Messages that arrive while the chunk is
  * still loading are queued (only the latest snapshot is kept) and replayed in order.
@@ -67,8 +81,13 @@ export function attachPhoneView(
   let saver: boolean | null = null;
   let aiming = false;
   let queue: ServerMessage[] = [];
+  const show = (v: PhoneViewLike, m: ServerMessage): void => {
+    v.onMessage(m);
+    if (m.type === 'matchStarted') reportLoaded(client, v, () => disposed);
+  };
   const deliver = (m: ServerMessage): void => {
-    if (view) view.onMessage(m);
+    if (m.type === 'matchStarted') closeLoadGate();
+    if (view) show(view, m);
     else if (m.type === 'snapshot') {
       queue = queue.filter((q) => q.type !== 'snapshot');
       queue.push(m);
@@ -86,7 +105,7 @@ export function attachPhoneView(
     if (saver !== null) v.setBatterySaver?.(saver);
     view = v;
     if (aiming) v.setAiming?.(true);
-    for (const m of queue) v.onMessage(m);
+    for (const m of queue) show(v, m);
     queue = [];
   });
   return {
@@ -101,6 +120,7 @@ export function attachPhoneView(
     cameraYaw: () => view?.cameraYaw?.() ?? Math.PI / 2,
     dispose() {
       disposed = true;
+      openLoadGate();
       for (const off of offs) off();
       view?.dispose();
       view = null;

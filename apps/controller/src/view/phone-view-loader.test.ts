@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ServerMessage } from '@snails/protocol';
 import type { ControllerClient } from '../net/client';
 import { attachPhoneView } from './phone-view-loader';
@@ -80,5 +80,39 @@ describe('attachPhoneView', () => {
     resolve(v);
     await flush();
     expect(v.log).toEqual(['dispose']);
+  });
+});
+
+describe('attachPhoneView loading report', () => {
+  it('reports once on screen, but not for a match a rematch replaced', async () => {
+    const handlers = new Map<string, (m: unknown) => void>();
+    const send = vi.fn();
+    const client = {
+      send,
+      on: (type: string, fn: (m: unknown) => void) => {
+        handlers.set(type, fn);
+        return () => handlers.delete(type);
+      },
+    } as unknown as ControllerClient;
+    const finish: (() => void)[] = [];
+    let task: Promise<void> | null = null;
+    const view: PhoneViewLike = {
+      mount: () => undefined,
+      dispose: () => undefined,
+      onMessage: () => {
+        task = new Promise<void>((resolve) => finish.push(resolve));
+      },
+      loading: () => task,
+    };
+    attachPhoneView(client, {} as HTMLElement, () => Promise.resolve(view));
+    await Promise.resolve();
+    handlers.get('matchStarted')!({ type: 'matchStarted' });
+    handlers.get('matchStarted')!({ type: 'matchStarted' });
+    finish[0]!();
+    await Promise.resolve();
+    expect(send).not.toHaveBeenCalled();
+    finish[1]!();
+    await Promise.resolve();
+    expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'loaded' });
   });
 });

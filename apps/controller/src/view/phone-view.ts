@@ -66,6 +66,7 @@ export interface PhoneViewDeps {
 export class PhoneView {
   private readonly deps: PhoneViewDeps;
   private readonly governor = new QualityGovernor();
+  private removeLoading: () => void = () => undefined;
   private readonly saver: BatterySaverState;
   private renderer: MatchRenderer | null = null;
   private mapper: WireSnapshotMapper | null = null;
@@ -176,7 +177,9 @@ export class PhoneView {
       // Building the view applies the tier's own resolution; put the phone's back.
       this.scalePixelRatio(this.governor.settings.pixelRatioScale);
       this.startOverlay(r, msg.teams);
-      if (this.container && r.prewarmed) showLoadingScreen(this.container, r.prewarmed);
+      // On the body, so it also covers the HUD, controls and banners.
+      const page = this.container?.ownerDocument.body;
+      if (page && r.prewarmed) this.removeLoading = showLoadingScreen(page, r.prewarmed);
     } else if (msg.type === 'snapshot' && this.mapper) {
       const decoded = decodeSnapshot(msg);
       const snap = this.mapper.map(decoded);
@@ -269,6 +272,7 @@ export class PhoneView {
 
   /** Releases GPU resources, listeners and the canvas. Safe to call twice. */
   dispose(): void {
+    this.removeLoading();
     if (this.disposed) return;
     this.disposed = true;
     window.removeEventListener('resize', this.onResize);
@@ -347,7 +351,13 @@ export class PhoneView {
   }
 
   /** GPU context lost: stop drawing and offer a reload in case it is never restored. */
+  /** Resolves once the current match is drawn; null before one starts. */
+  loading(): Promise<void> | null {
+    return this.renderer?.prewarmed ?? null;
+  }
+
   private contextLost(): void {
+    this.removeLoading();
     this.renderer?.view?.loop.stop();
     if (this.notice || !this.container) return;
     const n = document.createElement('div');

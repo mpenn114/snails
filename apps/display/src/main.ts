@@ -132,7 +132,12 @@ client.onMessage = (m) => {
   if (m.type === 'snapshot') debug.onSnapshot(m.tick);
   adapter.handle(m);
   if (m.type === 'matchStarted' && renderer.prewarmed) {
-    showLoadingScreen(document.body, renderer.prewarmed);
+    const task = renderer.prewarmed;
+    showLoadingScreen(document.body, task);
+    // Unless a rematch replaced this match while it was loading.
+    void task.then(() => {
+      if (renderer.prewarmed === task) client.send({ type: 'loaded' });
+    });
   }
   // After `handle`, which builds the new match's snail layer.
   if (m.type === 'matchStarted') renderer.snailLayer?.setHatOf(teamHatLookup(m.teams));
@@ -191,6 +196,8 @@ setInterval(() => displayAudio.tick(performance.now()), 100);
 const prevOnMessage = client.onMessage;
 client.onMessage = (m) => {
   prevOnMessage(m);
-  displayAudio.handle(m);
+  if (m.type !== 'turnStart') return displayAudio.handle(m);
+  // The turn fanfare waits for the loading screen, should the server have given up on us.
+  void (renderer.prewarmed ?? Promise.resolve()).then(() => displayAudio.handle(m));
 };
 mountSocial(client, renderer, root, broadcast);

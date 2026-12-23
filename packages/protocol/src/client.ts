@@ -117,6 +117,9 @@ export const Backflip = z.object({ type: z.literal('backflip'), seq: IntentSeq }
 /** Draw into the shell, ending the turn. */
 export const ShellRetreat = z.object({ type: z.literal('shellRetreat'), seq: IntentSeq });
 
+/** This screen has finished loading the match; the first turn may be waiting for it. */
+export const Loaded = z.object({ type: z.literal('loaded') });
+
 /** Heartbeat; `t` is an opaque client timestamp echoed by `pong`. */
 export const Ping = z.object({ type: z.literal('ping'), t: z.number() });
 
@@ -152,6 +155,7 @@ export const ClientMessage = z.discriminatedUnion('type', [
   CancelResearch,
   Emote,
   Predict,
+  Loaded,
   Ping,
 ]);
 
