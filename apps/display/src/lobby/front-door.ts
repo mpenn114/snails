@@ -54,10 +54,14 @@ function bindTitlePad(root: HTMLElement): void {
   });
 }
 
+/** A name for a weapon this build no longer has: never show a raw id. */
+const readable = (id: string): string =>
+  (id.split(':').pop() ?? id).replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase());
+
 /** Stats, achievements and credits, with their buttons on the title screen. */
 function mountProgression(root: HTMLElement, lobby: LobbyScreen): ProfileScreens {
   const weapons = loadContentPacks([basePack]).registries.weapons;
-  const profile = mountProfile(root, (id) => weapons.get(id)?.name ?? id);
+  const profile = mountProfile(root, (id) => weapons.get(id)?.name ?? readable(id));
   lobby.onTrophies(() => profile.openShell());
   lobby.onAbout(() => profile.openAbout());
   return profile;
