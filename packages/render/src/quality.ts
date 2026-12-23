@@ -27,6 +27,8 @@ export interface TierProfile {
   /** Shadow map edge in pixels; 0 when shadows are off. */
   shadowMapSize: number;
   shadowType: ShadowType;
+  /** Shadows cast by ground and props only, redrawn when they change. */
+  staticShadows: boolean;
   /** Terrain detail-noise shading in the terrain material. */
   terrainDetail: boolean;
   waterQuality: WaterQuality;
@@ -60,6 +62,7 @@ export const QUALITY_TABLE: Readonly<Record<QualityTier, TierProfile>> = {
     shadows: true,
     shadowMapSize: 2048,
     shadowType: 'pcfsoft',
+    staticShadows: false,
     terrainDetail: true,
     waterQuality: 'ripples',
     post: 'full',
@@ -78,9 +81,11 @@ export const QUALITY_TABLE: Readonly<Record<QualityTier, TierProfile>> = {
     shadows: true,
     shadowMapSize: 1024,
     shadowType: 'pcf',
+    staticShadows: true,
     terrainDetail: true,
     waterQuality: 'simple',
-    post: 'basic',
+    // Straight to the canvas with its multisampling: no full-screen passes.
+    post: 'none',
     waterOpacity: 0.75,
     particleScale: 0.6,
     maxDynamicLights: 4,
@@ -96,6 +101,7 @@ export const QUALITY_TABLE: Readonly<Record<QualityTier, TierProfile>> = {
     shadows: true,
     shadowMapSize: 512,
     shadowType: 'basic',
+    staticShadows: true,
     terrainDetail: false,
     waterQuality: 'flat',
     post: 'none',
@@ -114,6 +120,7 @@ export const QUALITY_TABLE: Readonly<Record<QualityTier, TierProfile>> = {
     shadows: false,
     shadowMapSize: 0,
     shadowType: 'basic',
+    staticShadows: false,
     terrainDetail: false,
     waterQuality: 'flat',
     post: 'none',

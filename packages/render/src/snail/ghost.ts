@@ -8,6 +8,11 @@ const GHOST = new THREE.MeshBasicMaterial({
   depthWrite: false,
 });
 
+/** A stand-in that makes the warm-up compile the look before a walk first needs it. */
+export function ghostSample(): THREE.Mesh {
+  return new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01), GHOST);
+}
+
 /** Swaps every mesh under `root` to the see-through look, or back. */
 export function setGhost(root: THREE.Object3D, on: boolean): void {
   root.traverse((o) => {

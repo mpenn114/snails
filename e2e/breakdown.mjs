@@ -23,8 +23,7 @@ try {
     const seen = new Map();
     gl.renderBufferDirect = function (camera, scene, geometry, material, object, group) {
       const names = [];
-      for (let o = object; o && o.type !== 'Scene'; o = o.parent)
-        names.unshift(o.name || o.type);
+      for (let o = object; o && o.type !== 'Scene'; o = o.parent) names.unshift(o.name || o.type);
       const pass = scene === null ? 'shadow' : object.parent ? 'colour' : 'fullscreen';
       const count = geometry.index?.count ?? geometry.attributes.position.count;
       const n = Math.min(count, geometry.drawRange.count) / 3;
@@ -39,19 +38,26 @@ try {
     // Let the patched method see one whole frame.
     await new Promise((r) => requestAnimationFrame(r));
     seen.clear();
-    await new Promise((r) => requestAnimationFrame(r));
+    for (let i = 0; i < 30; i++) await new Promise((r) => requestAnimationFrame(r));
     gl.renderBufferDirect = draw;
-    return [...seen].map(([key, v]) => ({ key, ...v }));
+    return [...seen].map(([key, v]) => ({ key, calls: v.calls / 30, tris: v.tris / 30 }));
   });
-  const total = (pass, f) => rows.filter((r) => r.key.startsWith(pass)).reduce((n, r) => n + r[f], 0);
-  console.log(`== ${tier} ${map}`);
+  const total = (pass, f) =>
+    rows.filter((r) => r.key.startsWith(pass)).reduce((n, r) => n + r[f], 0);
+  console.log(`== ${tier} ${map} (average frame of 30)`);
   for (const pass of ['colour', 'shadow', 'fullscreen'])
-    console.log(`${pass}: ${total(pass, 'calls')} draws, ${Math.round(total(pass, 'tris') / 1000)}k`);
+    console.log(
+      `${pass}: ${Math.round(total(pass, 'calls'))} draws, ${Math.round(total(pass, 'tris') / 1000)}k`,
+    );
   for (const r of rows.sort((a, b) => b.calls - a.calls).slice(0, 28))
-    console.log(`  ${String(r.calls).padStart(4)} ${String(Math.round(r.tris / 1000)).padStart(5)}k ${r.key}`);
+    console.log(
+      `  ${r.calls.toFixed(1).padStart(5)} ${String(Math.round(r.tris / 1000)).padStart(5)}k ${r.key}`,
+    );
   console.log('by triangles');
   for (const r of rows.sort((a, b) => b.tris - a.tris).slice(0, 14))
-    console.log(`  ${String(r.calls).padStart(4)} ${String(Math.round(r.tris / 1000)).padStart(5)}k ${r.key}`);
+    console.log(
+      `  ${r.calls.toFixed(1).padStart(5)} ${String(Math.round(r.tris / 1000)).padStart(5)}k ${r.key}`,
+    );
 } finally {
   await browser.close();
   server.kill();
