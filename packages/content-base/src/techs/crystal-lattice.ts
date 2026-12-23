@@ -9,9 +9,9 @@ export const crystalLattice = {
   cost: 55,
   researchTurns: 2,
   prerequisites: ['iron-plating'],
-  description: 'Crystal shell: retreat blocks 80% damage; reflects 10% of projectile damage.',
+  description: 'Crystal shell: retreat blocks 50% damage; reflects 10% of projectile damage.',
   effects: [
-    { type: 'modifyStat', stat: 'retreatDamageTaken', op: 'mul', value: 0.2 },
+    { type: 'modifyStat', stat: 'retreatDamageTaken', op: 'mul', value: 0.5 },
     { type: 'modifyStat', stat: 'projectileReflect', op: 'add', value: 0.1 },
   ],
   visual: { shellMaterial: 'crystal', glow: 'crystal-veins' },

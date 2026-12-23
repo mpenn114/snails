@@ -10,11 +10,11 @@ const byId = (id: string) => {
 
 describe('weaponStats', () => {
   it('reads nested scheduled effects and the hit count', () => {
-    expect(weaponStats(byId('base:beetle-barrage'))).toMatchObject({ damage: 18, hits: 6 });
+    expect(weaponStats(byId('base:beetle-barrage'))).toMatchObject({ damage: 30, hits: 6 });
   });
 
   it('follows sub-munitions, clouds and salt patches', () => {
-    expect(weaponStats(byId('base:conker-splitter'))).toMatchObject({ damage: 10, hits: 6 });
+    expect(weaponStats(byId('base:conker-splitter'))).toMatchObject({ damage: 18, hits: 6 });
     expect(weaponStats(byId('base:acid-rain'))).toMatchObject({ damage: 3, perTurn: true });
     expect(weaponStats(byId('base:salt-lamp'))).toMatchObject({ damage: 4, perTurn: true });
     expect(weaponStats(byId('base:lettuce-wall'))).toMatchObject({ damage: 0, radius: 0 });

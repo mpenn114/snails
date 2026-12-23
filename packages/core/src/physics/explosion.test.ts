@@ -58,7 +58,9 @@ describe('resolveExplosion', () => {
     const snails = ctx.state.teams[0]!.snails;
     const res = resolveExplosion(ctx, { x: 15, y: 15, z: 15 }, SPEC, SRC);
     expect(res.damaged.find((h) => h.snailId === 'a')?.amount).toBe(50);
-    expect(snails[1]!.health).toBe(100 - Math.round(50 * (1 - 2.5 / 5)));
+    // 3 m away: 0.85 m of that is a free direct-hit core, then a gentle falloff.
+    const share = 0.35 + 0.65 * (1 - (3 - 0.85) / 5);
+    expect(snails[1]!.health).toBe(100 - Math.round(50 * share));
     expect(snails[2]!.health).toBe(100);
     expect(snails[3]!.health).toBe(100);
     expect(events.map((e) => e.type)).toEqual([

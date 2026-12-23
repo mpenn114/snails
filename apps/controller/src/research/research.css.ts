@@ -91,5 +91,18 @@ export const RESEARCH_CSS = `
   .rs-detail{width:340px;max-height:100%;box-sizing:border-box;border-radius:24px 0 0 24px;border-top:0;border-left:4px solid var(--b)}
   .rs-queue{min-height:48px;margin:2px 0}.rs-head{min-height:48px}
 }
+@keyframes rs-nag{50%{transform:scale(1.14);box-shadow:0 0 0 6px rgba(255,214,102,.35)}}
+.rs-open.idle{position:relative;animation:rs-nag 1.3s ease-in-out infinite}
+.rs-open.idle::after{content:'!';position:absolute;top:-3px;right:-3px;width:20px;height:20px;border-radius:50%;background:#ffd666;color:var(--snl-ink);font:900 14px/20px var(--snl-font)}
+.rs-nudge{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%);width:min(94vw,420px);box-sizing:border-box;z-index:40;pointer-events:auto;padding:8px;border-radius:18px;background:var(--snl-ink);border:2px solid #ffd666;color:var(--snl-paper);font-family:var(--snl-font);box-shadow:var(--snl-shadow);animation:rs-rise .25s ease-out}
+.rs-nudge[hidden]{display:none}
+.rs-nudge header{display:flex;align-items:center;gap:8px;font-size:var(--snl-text-s)}
+.rs-nudge header .snl-icon{width:24px;height:24px;color:#ffd666}
+.rs-nudge header b{flex:1}
+.rs-nudge header button{width:44px;height:40px;border:0;background:none;color:var(--snl-paper);font-size:24px}
+.rs-nudge>div{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.rs-nudge>div button{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:76px;padding:6px 4px;border:0;border-radius:14px;background:rgba(var(--snl-paper-rgb),.14);color:var(--snl-paper);font:800 var(--snl-text-xs) var(--snl-font);line-height:1.15}
+.rs-nudge>div .snl-icon{width:36px;height:36px}
+@media (prefers-reduced-motion:reduce){.rs-open.idle,.rs-nudge{animation:none}}
 @media (prefers-reduced-motion:reduce){.rs-card.affordable .rs-orb{animation:none}.rs-detail{animation:none}}
 `;

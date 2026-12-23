@@ -1,6 +1,7 @@
 import type { TechnologyDefinition } from '@snails/core';
 import { findMyTeam, findMyTeams } from '../controls/my-turn';
 import type { ControllerClient } from '../net/client';
+import { createNudge, nudgePicks } from './nudge';
 import { actingTeam, createHoldReveal } from './hold-reveal';
 import type { HoldReveal } from './hold-reveal';
 import { buildResearchModel } from './research-model';
@@ -17,6 +18,47 @@ interface Who {
   myTeam: string | null;
   activeTeam: string | null;
   hotSeat: boolean;
+  /** A turn just began that warrants a reminder (cleared once shown). */
+  due: boolean;
+}
+
+const picksOf =
+  (store: ReturnType<typeof createResearchStore>, techs: readonly TechnologyDefinition[]) =>
+  (id: string): TechnologyDefinition[] =>
+    nudgePicks(store.setting, store.entry(id), techs);
+
+const techName =
+  (techs: readonly TechnologyDefinition[]) =>
+  (id: string): string =>
+    techs.find((t) => t.id === id)?.name ?? id;
+
+/** A new turn hides a shared phone's private research again. */
+function resetPrivate(hold: HoldReveal, view: ViewState, who: Who): void {
+  hold.reset();
+  view.selected = who.hotSeat ? null : view.selected;
+}
+
+/** The idle badge on the flask, and the once-a-turn suggestion card. */
+function createReminder(
+  parent: HTMLElement,
+  dom: ResearchDom,
+  queue: (techId: string) => void,
+  who: Who,
+  picks: (id: string) => TechnologyDefinition[],
+): { update(id: string | null, open: boolean): void; dispose(): void } {
+  const nudge = createNudge(parent, queue);
+  return {
+    update: (id, open) => {
+      const found = id === null ? [] : picks(id);
+      dom.button.classList.toggle('idle', found.length > 0);
+      if (open || found.length === 0) return nudge.hide();
+      if (!who.due) return;
+      who.due = false;
+      // A shared phone only gets the badge: the picks are private to one team.
+      if (!who.hotSeat) nudge.show(found);
+    },
+    dispose: nudge.dispose,
+  };
 }
 
 /**
@@ -33,17 +75,19 @@ export function mountResearch(
   const store = createResearchStore();
   const hold = createHoldReveal();
   const dom = createResearchDom(parent);
-  const who: Who = { myTeams: [], myTeam: null, activeTeam: null, hotSeat: false };
+  const who: Who = { myTeams: [], myTeam: null, activeTeam: null, hotSeat: false, due: false };
   let open = false;
   const view: ViewState = { branch: 'weaponry', selected: null };
   const team = (): string | null =>
     actingTeam(who.hotSeat, who.myTeams, who.activeTeam, who.myTeam);
   const actions = researchActions(client, view, () => render());
   const paint = createPainter(dom, actions, view, who);
+  const reminder = createReminder(parent, dom, actions.queue, who, picksOf(store, techs));
   const render = (): void => {
     const id = team();
     const on = store.setting !== 'off' && id !== null;
     dom.button.style.display = on ? '' : 'none';
+    reminder.update(id, open);
     if (!on && open) return setOpen(false);
     if (!open) return;
     const shown = id !== null && (!who.hotSeat || hold.revealed);
@@ -70,16 +114,14 @@ export function mountResearch(
     store,
     render,
     (toasts) => toasts.forEach(dom.say),
-    (id) => techs.find((t) => t.id === id)?.name ?? id,
-    () => {
-      hold.reset();
-      view.selected = who.hotSeat ? null : view.selected;
-    },
+    techName(techs),
+    () => resetPrivate(hold, view, who),
   );
   render();
   return () => {
     offs();
     offHold();
+    reminder.dispose();
     dom.dispose();
   };
 }
@@ -155,6 +197,8 @@ function subscribe(
       who.hotSeat = m.settings.controlMode === 'hotSeat';
     }),
     client.on('turnStart', (t) => {
+      // At the start of our turn, and as our wait begins (the turn after ours).
+      who.due = who.myTeams.includes(t.teamId) || who.myTeams.includes(who.activeTeam ?? '');
       who.activeTeam = t.teamId;
       resetHold();
       render();

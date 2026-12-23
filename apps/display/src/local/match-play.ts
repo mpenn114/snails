@@ -1,9 +1,15 @@
 import { decodeSnapshot, type ServerMessage, type WireTeamEntry } from '@snails/protocol';
-import { weapons } from '@snails/content-base';
+import { technologies, weapons } from '@snails/content-base';
+import {
+  suggestResearch,
+  type GameState,
+  type Team,
+  type TechnologyDefinition,
+} from '@snails/core';
 import { defaultWeaponId, stockFor, weaponBlock, type InventoryView } from '@snails/protocol';
 import type { Action } from './bindings';
 import { safeStorage } from '../hud/preferences';
-import { createCoach, deedOf } from './coach';
+import { RESEARCH_TIP, createCoach, deedOf } from './coach';
 import { bindInput } from './input';
 import { createTurnControls } from './turn-controls';
 import { createOverlays, type Overlays } from './overlays';
@@ -49,6 +55,20 @@ function usable(s: State) {
   return weapons
     .filter((w) => weaponBlock(w, inv) === null)
     .map((weapon) => ({ weapon, stock: stockFor(weapon, inv) }));
+}
+
+/** Three suggestions for the team about to play, if it has nothing on the go. */
+function researchPicks(s: State, team: string | undefined): TechnologyDefinition[] {
+  const entry = s.research.get(team ?? '');
+  const setting = s.match.settings.research;
+  if (setting === 'off' || !entry?.research) return [];
+  const byId = new Map(technologies.map((t) => [t.id, t]));
+  return suggestResearch(
+    { research: setting } as GameState,
+    { researched: entry.researched ?? [], research: entry.research } as unknown as Team,
+    technologies,
+    { get: (id) => byId.get(id) },
+  );
 }
 
 function statusLine(s: State, mine: boolean): string {
@@ -129,6 +149,10 @@ class SoloMatch {
           if (a === 'fire') this.coach.did('fire');
           this.controls.release(a);
         },
+        power: (delta) => {
+          this.coach.did('aim');
+          this.controls.adjust(delta);
+        },
         drag: (dx, dy) => {
           this.coach.did('aim');
           this.controls.drag(dx, dy);
@@ -144,6 +168,8 @@ class SoloMatch {
       const id = (e.target as HTMLElement).closest<HTMLElement>('[data-weapon]')?.dataset['weapon'];
       (document.activeElement as HTMLElement | null)?.blur();
       if (id) this.select(id);
+      const tech = (e.target as HTMLElement).closest<HTMLElement>('[data-pick]')?.dataset['pick'];
+      if (tech) commander(this.s, this.deps.session)?.send({ type: 'queueResearch', techId: tech });
     });
   }
 
@@ -248,6 +274,9 @@ class SoloMatch {
       selected: s.selected,
       angle: this.controls.angle,
       power: this.controls.power,
+      level: this.controls.level,
+      research: s.match.settings.research !== 'off',
+      picks: mine ? researchPicks(s, team?.id) : [],
     };
   }
 
@@ -268,7 +297,10 @@ class SoloMatch {
 
   /** The next first-time hint, only while the player can act on it. */
   private paintTip(acting: boolean): void {
-    const hint = acting && !this.overlays.open ? this.coach.current() : null;
+    const armed = usable(this.s).length > 0;
+    const next = acting && armed && !this.overlays.open ? this.coach.current() : null;
+    const off = this.s.match.settings.research === 'off';
+    const hint = next && off ? { ...next, body: next.body.replace(RESEARCH_TIP, '') } : next;
     this.tip.hidden = !hint;
     if (!hint || hint.id === this.tipFor) return;
     this.tipFor = hint.id;

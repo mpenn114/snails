@@ -9,7 +9,7 @@ export const calcifiedShell = {
   cost: 25,
   researchTurns: 1,
   prerequisites: [],
-  description: 'The shell calcifies: +15 max health, healing 15 now.',
-  effects: [{ type: 'modifyStat', stat: 'maxHealth', op: 'add', value: 15 }],
+  description: 'The shell calcifies: +10 max health, healing 10 now.',
+  effects: [{ type: 'modifyStat', stat: 'maxHealth', op: 'add', value: 10 }],
   visual: { shellMaterial: 'calcified' },
 } satisfies TechnologyDefinition;

@@ -1,9 +1,23 @@
-import { MATERIAL_CLAY, MATERIAL_ROCK, MATERIAL_SAND, MATERIAL_SOIL } from '../materials.js';
+import {
+  MATERIAL_CLAY as MATERIAL_CLAYImport,
+  MATERIAL_ROCK as MATERIAL_ROCKImport,
+  MATERIAL_SAND as MATERIAL_SANDImport,
+  MATERIAL_SOIL as MATERIAL_SOILImport,
+} from '../materials.js';
 import type { Rng } from '../../rng.js';
 import type { ValueNoise } from '../noise.js';
-import { segmentDistance, wobblyPath, type Pt } from './features.js';
-import { extraFeatures, smoothstep as smooth } from './shared.js';
+import { segmentDistance as segmentDistanceImport, wobblyPath, type Pt } from './features.js';
+import { extraFeatures, smoothstep as smoothImport } from './shared.js';
 import type { StyleConfig, StyleField, TerrainStyleImpl } from './types.js';
+
+// Bound locally: test transforms turn every use of an import into a getter call, and these are
+// used once or more per cell.
+const MATERIAL_CLAY = MATERIAL_CLAYImport;
+const MATERIAL_ROCK = MATERIAL_ROCKImport;
+const MATERIAL_SAND = MATERIAL_SANDImport;
+const MATERIAL_SOIL = MATERIAL_SOILImport;
+const segmentDistance = segmentDistanceImport;
+const smooth = smoothImport;
 
 /** Metres the sea floor lies below the water surface. */
 const SEA_DEPTH = 2.5;
@@ -40,6 +54,8 @@ interface Columns {
   ledge: Float32Array;
   /** Strength (0..1) of the undercut at the foot of the wall. */
   under: Float32Array;
+  /** Bit i set where bridge i can matter (it is out of range elsewhere, at every height). */
+  bridges: Int32Array;
 }
 
 /** Shore radius (cells) of the island at angle `a`. */
@@ -104,9 +120,15 @@ function makeBridges(gorges: Pt[][], rng: Rng): Bridge[] {
   });
 }
 
+/** Columns further than this (m) from a gorge are not carved. */
+const CARVE_REACH = 12;
+/** Upper bound (m) of what {@link wallHalf} adds to the half width: undercut, ledges, wobble, rim. */
+const WALL_EXTRA_MAX = 1.7 + 3 * 1.15 + 0.2 + 0.9;
+
 /** Distance (m, xz plane) from a point to the nearest gorge centre line. */
 function gorgeDistance(gorges: Pt[][], x: number, z: number): number {
-  let best = Infinity;
+  // Only distances up to CARVE_REACH matter, so anything further may stay at the cap.
+  let best = CARVE_REACH + 1;
   for (const g of gorges) {
     for (let i = 0; i + 1 < g.length; i++) {
       const a = g[i] as Pt;
@@ -160,6 +182,7 @@ function buildColumns(c: StyleConfig, noise: ValueNoise, gorges: Pt[][]): Column
     half: new Float32Array(n),
     ledge: new Float32Array(n * 3),
     under: new Float32Array(n),
+    bridges: new Int32Array(n),
   };
   for (let z = 0; z < c.nz; z++) {
     for (let x = 0; x < c.nx; x++) fillColumn(c, noise, gorges, col, x, z);
@@ -209,6 +232,17 @@ function wallHalfAt(col: Columns, i: number, yy: number): number {
   return wall.value[q] as number;
 }
 
+/** Fills the per-column bridge masks. */
+function markBridges(c: StyleConfig, bridges: Bridge[], out: Int32Array): void {
+  for (let i = 0; i < out.length; i++) {
+    const x = i % c.nx;
+    const z = Math.floor(i / c.nx);
+    bridges.forEach((b, k) => {
+      if (bridgeSolid(b, c.cellSize, x, 0, z) < 1e3) out[i] = (out[i] as number) | (1 << k);
+    });
+  }
+}
+
 /** Signed distance of the solid kept by a bridge (negative inside), along `b`. */
 function bridgeSolid(b: Bridge, cs: number, x: number, y: number, z: number): number {
   const dx = x * cs - b.x;
@@ -249,18 +283,23 @@ function gorgeCarve(
   current: number,
 ): number {
   const d = col.gorge[i] as number;
-  if (d > 12) return -1e3;
+  if (d > CARVE_REACH) return -1e3;
   const yy = y * cs;
   const channel = 0.9 * (1 - smooth(0, 2.4, d));
   const floor = yy - ((col.floor[i] as number) - channel);
   // The result never exceeds the floor term, nor zero outside the wall: skip the profile then.
   if (floor <= current) return floor;
+  // Open air beyond the widest the profile can ever get stays as it is.
+  if (current >= 0 && d >= (col.half[i] as number) + WALL_EXTRA_MAX) return current;
   const hw = wallHalfAt(col, i, yy);
   if (hw <= d && current >= 0) return current;
   const slope = (wallHalfAt(col, i, yy + 0.25) - wallHalfAt(col, i, yy - 0.25)) / 0.5;
   const wall = (hw - d) / Math.sqrt(1 + slope * slope);
   let v = Math.min(wall, floor);
-  for (const b of bridges) v = Math.min(v, bridgeSolid(b, cs, x, y, z));
+  const near = col.bridges[i] as number;
+  for (let k = 0; near >> k !== 0; k++) {
+    if ((near >> k) & 1) v = Math.min(v, bridgeSolid(bridges[k] as Bridge, cs, x, y, z));
+  }
   return v;
 }
 
@@ -273,6 +312,7 @@ export const canyonStyle: TerrainStyleImpl = {
     const gorges = makeGorges(c, noise, rng);
     const bridges = makeBridges(gorges, rng);
     const col = buildColumns(c, noise, gorges);
+    markBridges(c, bridges, col.bridges);
     const cs = c.cellSize;
     const sea = c.waterLevel - SEA_DEPTH;
     return {
@@ -289,6 +329,11 @@ export const canyonStyle: TerrainStyleImpl = {
         return Math.max(e, yy - (col.top[i] as number));
       },
       carve: (x, y, z, _h, v) => gorgeCarve(col, bridges, cs, z * c.nx + x, x, y, z, v),
+      openAbove: (x, z) => {
+        const i = z * c.nx + x;
+        // Far enough offshore there is no plateau at all, at any height.
+        return (col.edge[i] as number) > 3 + 1.4 ? -Infinity : (col.top[i] as number);
+      },
       material: (x, y, z) => {
         const i = z * c.nx + x;
         const yy = y * cs;

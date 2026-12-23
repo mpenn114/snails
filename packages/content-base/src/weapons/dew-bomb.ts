@@ -13,7 +13,7 @@ export const dewBomb = {
   launch: { minSpeed: 3, maxSpeed: 18, gravityScale: 1, windScale: 0.7, projectileRadius: 0.2 },
   fuseSeconds: 0,
   effects: [
-    { type: 'damage', radius: 3, maxDamage: 5, knockback: 2, falloff: 'linear' },
+    { type: 'damage', radius: 3, maxDamage: 25, knockback: 7, falloff: 'linear' },
     { type: 'spawn', spawn: { what: 'area', areaId: 'base:puddle' } },
   ],
   ammo: 2,

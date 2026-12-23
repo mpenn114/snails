@@ -80,15 +80,15 @@ describe('base:radula-missile', () => {
     expect(Math.abs(counter.x - clockwise.x)).toBeGreaterThan(1);
   });
 
-  it('deals up to 35 damage and carves r = 2.5 m', () => {
+  it('deals up to 60 damage and carves r = 2.5 m', () => {
     const at = landing(0);
     const sim = setup({ x: at.x, y: 6, z: at.z });
     const events = shoot(sim, 0);
     const dmg = events.find((e) => e.type === 'snailDamaged');
     expect(dmg).toMatchObject({ snailId: 'b1' });
-    // 35 at the exact core; the hit point is on the ground just below the snail.
-    expect(dmg?.type === 'snailDamaged' ? dmg.amount : 0).toBeGreaterThan(30);
-    expect(dmg?.type === 'snailDamaged' ? dmg.amount : 99).toBeLessThanOrEqual(35);
+    // 60 at the exact core; the hit point is on the ground just below the snail.
+    expect(dmg?.type === 'snailDamaged' ? dmg.amount : 0).toBeGreaterThan(50);
+    expect(dmg?.type === 'snailDamaged' ? dmg.amount : 99).toBeLessThanOrEqual(60);
     expect(events.find((e) => e.type === 'terrainCarved')).toMatchObject({ radius: 2.5 });
   });
 });

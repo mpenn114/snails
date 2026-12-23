@@ -56,6 +56,21 @@ export interface ExplosionResult {
   carve: CarveResult;
 }
 
+/** Extra metres beyond the snail's body that still count as a direct hit (full damage). */
+const DIRECT_HIT_MARGIN = 0.35;
+/** Share of a `linear`/`quadratic` blast still dealt at the very edge of its radius. */
+const EDGE_SHARE = 0.35;
+
+/**
+ * Damage/knockback multiplier for a snail whose centre is `centreDistance` from a blast: 1 for a
+ * touch (direct hit), then falling off gently to `EDGE_SHARE` at the edge, 0 beyond it.
+ */
+export function blastFalloff(centreDistance: number, radius: number, falloff: FalloffKind): number {
+  const dist = Math.max(0, centreDistance - SNAIL_RADIUS - DIRECT_HIT_MARGIN);
+  const f = computeFalloff(dist, radius, falloff);
+  return f > 0 ? EDGE_SHARE + (1 - EDGE_SHARE) * f : 0;
+}
+
 /** Upward bias added to the knockback direction before normalising. */
 const KNOCKBACK_UP_BIAS = 0.3;
 
@@ -81,8 +96,7 @@ export function blastEffect(
   position: Vec3,
   multiplier = 1,
 ): { damage: number; knockback: number } {
-  const dist = Math.max(0, distance(centre, position) - SNAIL_RADIUS);
-  const f = computeFalloff(dist, spec.radius, spec.falloff);
+  const f = blastFalloff(distance(centre, position), spec.radius, spec.falloff);
   return {
     damage: f > 0 ? Math.round(spec.maxDamage * f * multiplier) : 0,
     knockback: spec.knockback * f,
@@ -187,8 +201,7 @@ export function damageAround(
   const killed: string[] = [];
   for (const snail of livingSnails(ctx.state)) {
     if (source.excludeOwner && snail.id === source.ownerSnailId) continue;
-    const dist = Math.max(0, distance(centre, snail.position) - SNAIL_RADIUS);
-    const f = computeFalloff(dist, spec.radius, spec.falloff);
+    const f = blastFalloff(distance(centre, snail.position), spec.radius, spec.falloff);
     if (f <= 0) continue;
     const friendly = friendlyFireOff(ctx, snail, source);
     const mul = friendly
@@ -196,7 +209,7 @@ export function damageAround(
       : sourceHitMultiplier(ctx, snail, source.ownerSnailId, source.excludeOwner === true) *
         shellDamageFactor(snail, source.excludeOwner === true);
     let amount = Math.round(spec.maxDamage * f * mul);
-    if (amount > 0 && consumeCitadelShield(ctx, snail)) amount = 0;
+    if (amount > 0 && consumeCitadelShield(ctx, snail)) amount = Math.round(amount / 2);
     const result = applyDamage(snail, amount);
     knockSnail(snail, centre, spec.knockback * f);
     if (result.dealt > 0) {

@@ -17,6 +17,11 @@ export function starsHtml(n: number): string {
   return `<span class="t-stars" role="img" aria-label="${n} of 3 stars">${star(0)}${star(1)}${star(2)}</span>`;
 }
 
+/** "1 shot", "2 turns", "40 health". */
+export function counted(n: number, metric: TrialDefinition['par']['metric']): string {
+  return `${n} ${n === 1 && metric !== 'health' ? metric.slice(0, -1) : metric}`;
+}
+
 /** What the par metric counts, for a threshold such as "2 shots or fewer". */
 export function parText(def: TrialDefinition, limit: number): string {
   if (def.par.metric === 'health') return `${limit}+ health left`;
@@ -60,7 +65,7 @@ function chapters(progress: Progress, selected: string): string {
 
 function briefing(def: TrialDefinition, progress: Progress, weaponNames: string): string {
   const best = progress[def.id];
-  const scored = best ? `Best: ${best.score} ${def.par.metric}` : 'Not cleared yet';
+  const scored = best ? `Best: ${counted(best.score, def.par.metric)}` : 'Not cleared yet';
   return `<h3>${esc(def.title)}</h3>${starsHtml(best?.stars ?? 0)}<p class="t-brief">${esc(def.brief)}</p>
     <p class="t-goal">${iconSvg('ui:trophy', { size: 28 })}<span>${esc(goalText(def))}</span></p>
     <ul class="t-par"><li>${starsHtml(3)} ${parText(def, def.par.three)}</li><li>${starsHtml(2)} ${parText(def, def.par.two)}</li></ul>
@@ -112,7 +117,7 @@ export function resultHtml(def: TrialDefinition, s: TrialState, hasNext: boolean
   const button = (act: string, label: string, primary = false): string =>
     `<button type="button" class="s-btn${primary ? ' primary' : ''}" data-act="${act}">${label}</button>`;
   const line = won
-    ? `${def.par.metric === 'health' ? `${s.health} health left` : `${s[def.par.metric]} ${s[def.par.metric] === 1 ? def.par.metric.slice(0, -1) : def.par.metric}`} &middot; 3 stars: ${parText(def, def.par.three)}`
+    ? `${def.par.metric === 'health' ? `${s.health} health left` : counted(s[def.par.metric], def.par.metric)} &middot; 3 stars: ${parText(def, def.par.three)}`
     : esc(def.hint);
   return `<div class="lh-box t-result ${won ? 'won' : 'lost'}" role="dialog" aria-label="${won ? 'Trial cleared' : 'Trial failed'}">
     <h2>${won ? 'Cleared!' : 'So close&hellip;'}</h2>${starsHtml(s.stars)}<p>${line}</p>

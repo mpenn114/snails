@@ -22,7 +22,7 @@ export const beetleBarrage = {
       telegraph: { radius: 2.5, style: 'strike' },
       effects: [
         { type: 'carve', radius: 1.5, power: 10 },
-        { type: 'damage', radius: 2.5, maxDamage: 18, knockback: 6, falloff: 'linear' },
+        { type: 'damage', radius: 2.5, maxDamage: 30, knockback: 10, falloff: 'linear' },
       ],
     },
   ],
