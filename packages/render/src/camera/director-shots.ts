@@ -151,7 +151,7 @@ export function predictLanding(
 }
 
 /** Furthest the chase pulls back, in metres. */
-const CHASE_MAX = 30;
+const CHASE_MAX = 22;
 
 /**
  * Keeps the shell, where it will land and the nearest target framed. A steep lob may not pull the
@@ -164,18 +164,25 @@ export function chasePose(
   axis: { from: Point3; to: Point3 },
   side: number,
   ctx: ShotContext,
+  falling = true,
 ): CameraPose {
   // A target far from the landing spot is a miss in the making and not worth zooming out for.
   const near = target && Math.hypot(target.x - landing.x, target.z - landing.z) < 14;
   const ground = near ? headOf(target, 0) : landing;
-  const points = [shot, headOf(landing, 0.4), headOf(ground, 0.4)];
+  // Rising, look a little way ahead of the shell rather than all the way to the landing.
+  const ahead = {
+    x: shot.x + (ground.x - shot.x) * 0.3,
+    y: shot.y + (ground.y - shot.y) * 0.3,
+    z: shot.z + (ground.z - shot.z) * 0.3,
+  };
+  const points = falling ? [shot, headOf(landing, 0.4), headOf(ground, 0.4)] : [shot, ahead];
   // A shell bound for the sea keeps the shooter's shore in frame: open water alone is dull.
   const wet = !near && landing.y <= ctx.water + 0.1;
   if (wet) points.push(headOf(axis.from, 0.4));
   const pose = axisPose(points, axis.from, axis.to, side, ctx, {
-    pitch: wet ? 0.18 : 0.24,
-    min: 10,
-    max: CHASE_MAX,
+    pitch: wet ? 0.26 : 0.36,
+    min: falling ? 8 : 9,
+    max: falling ? CHASE_MAX : 16,
   });
   // At the limit the shell may brush the top of the frame, but the ground must not leave it.
   const tall = 2 * Math.tan((ctx.lens.fov * Math.PI) / 360) * pose.distance;
@@ -185,6 +192,23 @@ export function chasePose(
     pose.target.z = ground.z + (shot.z - ground.z) * 0.4;
   }
   return pose;
+}
+
+/** Eases a wide view towards a snail as `k` runs from 0 to 1. */
+export function pushIn(wide: CameraPose, at: Point3, k: number): CameraPose {
+  const t = clamp(k, 0, 1);
+  const e = t * t * (3 - 2 * t);
+  const to = headOf(at, 1);
+  return {
+    target: {
+      x: wide.target.x + (to.x - wide.target.x) * e,
+      y: wide.target.y + (to.y - wide.target.y) * e,
+      z: wide.target.z + (to.z - wide.target.z) * e,
+    },
+    yaw: wide.yaw,
+    pitch: wide.pitch,
+    distance: wide.distance + (14 - wide.distance) * e,
+  };
 }
 
 /** Holds on a blast with the snails it hurt, so the damage numbers can be read. */
@@ -243,8 +267,8 @@ export function victoryPose(
     yaw: -hero.facing + 0.35 + swing,
     pitch: 0.1,
     lens: ctx.lens,
-    minDistance: 3.4,
-    maxDistance: 11,
+    minDistance: 7.5,
+    maxDistance: 13,
     margin: 0.55,
   });
   return pose;

@@ -355,6 +355,7 @@ export class CameraRig {
       lens,
       ...(this.bounds ? { bounds: this.bounds } : {}),
       ...(maxScale ? { maxScale } : {}),
+      open: frame.kind === 'victory',
     };
     const turn = frame.turn > 0 ? frame.turn : Math.PI;
     // The solver only offers verified views, so nothing here pulls the lens towards a wall.
