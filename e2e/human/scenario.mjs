@@ -42,6 +42,9 @@ async function startParty(browser, base, tv, style, errors) {
   const host = phones[0].page;
   await host.click(PHONE.settings, slow);
   await host.selectOption(PHONE.map, style);
+  // Software rendering makes every input take seconds here: give turns the longest timer.
+  await host.fill('.lobby .settings input.turn', '120');
+  await host.press('.lobby .settings input.turn', 'Tab');
   await host.click(PHONE.start, slow);
   return phones;
 }
