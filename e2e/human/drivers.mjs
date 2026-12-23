@@ -1,6 +1,6 @@
 // The only place that knows the UI: how a player turns, walks, aims and fires on the computer
 // (solo) and on a phone. Replace the selectors here when the controls change.
-import { REACT, between, wrap } from './brain.mjs';
+import { between, profile } from './brain.mjs';
 
 export const PHONE = {
   join: 'form.join button[type=submit]',
@@ -9,15 +9,21 @@ export const PHONE = {
   map: '.lobby .settings [data-key="mapStyle"]',
   start: '.lobby .start:not([disabled])',
   mine: '.ctl.mine',
+  aiming: '.ctl.aiming',
+  aimButton: '.ctl-aimbtn',
   stick: '.ctl-stick',
-  aimArea: '.ctl-aim',
+  slider: '.ctl-power-track',
+  power: '.ctl-power-pct',
+  next: '.ctl-next',
   fire: '.ctl-fire',
-  power: '.ctl-gauge-pct',
   jump: '.ctl-jump',
 };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-export const react = () => sleep(between(...REACT));
+export const react = () => sleep(between(...profile.react));
+/** Radians per pixel of the solo mouse aim (turn-controls). */
+const MOUSE = 0.006;
+const clamp = (v, max) => Math.max(-max, Math.min(max, v));
 
 /** Performs an input and reports whether anything the player can see changed. */
 export async function tried(metrics, kind, read, act, wait = 4000) {
@@ -41,38 +47,42 @@ const text = (page, sel) =>
     .textContent({ timeout: 2000 })
     .catch(() => '');
 const number = async (page, sel, re) => Number((await text(page, sel))?.match(re)?.[1] ?? NaN);
+const count = (page, sel) => page.locator(sel).count();
 
-/** Keyboard and mouse on the big screen. */
-export function soloDriver(page) {
-  const angle = () => number(page, '.lh-angle span', /(-?\d+)/);
-  const power = () => number(page, '.lh-power span', /(\d+)%/);
+/** Keyboard and mouse on the big screen. `yawOf` reads the active snail's facing. */
+export function soloDriver(page, yawOf) {
   const hold = async (key, ms) => {
     await page.keyboard.down(key);
     await sleep(ms);
     await page.keyboard.up(key);
   };
+  const power = () => number(page, '.lh-power span', /(\d+)%/);
   return {
-    myTurn: async () => (await page.locator('.lh-row').count()) > 0,
-    angle,
+    page,
+    myTurn: async () => (await count(page, '.lh-row')) > 0,
+    yaw: async () => yawOf(),
+    angle: () => number(page, '.lh-angle span', /(-?\d+)/),
     power,
-    turn: (dir, ms) => hold(dir > 0 ? 'KeyA' : 'KeyD', ms),
     walk: (ms) => hold('KeyW', ms),
     jump: () => page.keyboard.press('Space'),
-    async aimBy(radians) {
-      const px = Math.max(-150, Math.min(150, -radians / 0.006));
+    async takeAim() {
+      if (!(await count(page, 'body.solo-aiming')))
+        await page.mouse.click(320, 180, { button: 'right' });
+    },
+    /** Moving the mouse turns (dyaw) and raises (dpitch) the aim, in radians. */
+    async aimBy(dyaw, dpitch) {
       await page.mouse.move(320, 180);
-      await page.mouse.move(320, 180 + px, { steps: 3 });
+      await page.mouse.move(320 - clamp(dyaw / MOUSE, 300), 180 - clamp(dpitch / MOUSE, 150), {
+        steps: 3,
+      });
     },
     async powerTo(target) {
-      const now = await power();
-      const notches = Math.round((target * 100 - now) / 4);
+      const notches = Math.round((target * 100 - (await power())) / 4) || 0;
       for (let i = 0; i < Math.abs(notches); i++)
         await page.mouse.wheel(0, notches > 0 ? -100 : 100);
     },
-    async fire() {
-      await page.mouse.down();
-      await page.mouse.up();
-    },
+    fire: () => page.mouse.click(320, 180),
+    nextTarget: async () => {},
   };
 }
 
@@ -81,58 +91,62 @@ async function centre(page, sel) {
   return box ? { x: box.x + box.width / 2, y: box.y + box.height / 2, box } : null;
 }
 
-async function drag(page, sel, dx, dy, holdMs = 0) {
-  const c = await centre(page, sel);
-  if (!c) return;
-  await page.mouse.move(c.x, c.y);
+async function drag(page, from, dx, dy, holdMs = 0) {
+  await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  await page.mouse.move(c.x + dx, c.y + dy, { steps: 5 });
+  await page.mouse.move(from.x + dx, from.y + dy, { steps: 6 });
   await sleep(holdMs);
   await page.mouse.up();
 }
 
+const tap = async (page, sel) => {
+  const c = await centre(page, sel);
+  if (!c) return;
+  await page.mouse.move(c.x, c.y);
+  await page.mouse.down();
+  await sleep(90);
+  await page.mouse.up();
+};
+
+/** What is under a thumb, to tell a broken bot from a broken game. */
+export const under = (page, x, y) =>
+  page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.className?.toString(), [x, y]);
+
 /** Thumbs on a phone. `sent` is that phone's outgoing messages (its own aim read-out). */
 export function phoneDriver(page, sent) {
   const lastAim = () => [...sent].reverse().find((m) => m.type === 'aim');
-  return {
-    myTurn: async () => (await page.locator(PHONE.mine).count()) > 0,
-    angle: async () => Math.round(((lastAim()?.angle ?? Math.PI / 4) * 180) / Math.PI),
-    power: () => number(page, PHONE.power, /(\d+)%/),
-    turn: (dir, ms) => drag(page, PHONE.stick, dir > 0 ? -45 : 45, 0, ms),
-    walk: (ms) => drag(page, PHONE.stick, 0, -45, ms),
-    jump: () =>
-      page
-        .locator(PHONE.jump)
-        .last()
-        .click({ timeout: 3000 })
-        .catch(() => {}),
-    aimBy: (radians) =>
-      drag(page, PHONE.aimArea, 0, Math.max(-150, Math.min(150, -radians / 0.006))),
-    // Power is the length of the hold on Fire, so it is set and fired in one go.
-    powerTo: async function (target) {
-      this.holdMs = Math.max(200, target * 1800);
-    },
-    async fire() {
-      const c = await centre(page, PHONE.fire);
-      if (!c) return;
-      await page.mouse.move(c.x, c.y);
-      await page.mouse.down();
-      await sleep(this.holdMs ?? 1000);
-      await page.mouse.up();
-    },
+  const deg = (r) => Math.round((r * 180) / Math.PI);
+  const size = page.viewportSize();
+  // A patch of bare screen: clear of the stick, the buttons and the top bar.
+  const pad = { x: size.width * 0.42, y: size.height * 0.5 };
+  const setAimMode = async (on) => {
+    if ((await count(page, PHONE.aiming)) > 0 !== on) await tap(page, PHONE.aimButton);
   };
-}
-
-/** Turns in short presses until the snail faces `want`, like someone watching the arrow. */
-export async function faceTowards(driver, world, snailId, want, metrics) {
-  let sign = 1;
-  for (let i = 0; i < 7; i++) {
-    const read = () => world.update().snail(snailId)?.facing ?? 0;
-    const error = wrap(want - read());
-    if (Math.abs(error) < 0.12 || !(await driver.myTurn())) return;
-    const ms = Math.min(900, Math.max(120, (Math.abs(error) / 2.5) * 1000));
-    await tried(metrics, 'turn', read, () => driver.turn(Math.sign(error) * sign, ms));
-    // Turned the wrong way: this control's left is the other way round.
-    if (Math.abs(wrap(want - read())) > Math.abs(error) + 0.15) sign = -sign;
-  }
+  return {
+    page,
+    pad,
+    myTurn: async () => (await count(page, PHONE.mine)) > 0,
+    yaw: async () => lastAim()?.facing,
+    angle: async () => deg(lastAim()?.angle ?? Math.PI / 4),
+    power: () => number(page, PHONE.power, /(\d+)%/),
+    async walk(ms) {
+      await setAimMode(false);
+      const stick = await centre(page, PHONE.stick);
+      if (stick) await drag(page, stick, 0, -45, ms);
+    },
+    async jump() {
+      await setAimMode(false);
+      await tap(page, PHONE.jump);
+    },
+    takeAim: () => setAimMode(true),
+    /** A finger drag: the gain depends on its speed, so callers look and correct. */
+    aimBy: (dyaw, dpitch) => drag(page, pad, -clamp(dyaw * 120, 180), -clamp(dpitch * 120, 140)),
+    async powerTo(target) {
+      const track = await centre(page, PHONE.slider);
+      if (!track) return;
+      await drag(page, { x: track.x, y: track.box.y + track.box.height * (1 - target) }, 0, 0);
+    },
+    fire: () => tap(page, PHONE.fire),
+    nextTarget: () => tap(page, PHONE.next),
+  };
 }

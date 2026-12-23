@@ -43,7 +43,6 @@ export * from './props/prop-layer.js';
 export * from './wire-snapshot.js';
 export * from './frame-cap.js';
 export * from './effects/aim-hint.js';
-export * from './effects/landing-view.js';
 export * from './effects/aim-reticle.js';
 export * from './style/index.js';
 export * from './style/index.js';

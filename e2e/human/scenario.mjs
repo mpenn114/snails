@@ -1,6 +1,6 @@
 // Runs one match to its end (or the time cap) and prints one JSON result line.
 import { chromium, devices, startServer, until, watch } from '../lib.mjs';
-import { buildGrid, createWorld } from './brain.mjs';
+import { createRanging, createWorld } from './brain.mjs';
 import { PHONE, phoneDriver, soloDriver } from './drivers.mjs';
 import { createMetrics, summarise } from './metrics.mjs';
 import { playTurn } from './turn.mjs';
@@ -77,14 +77,13 @@ function driverFor(world, mode, solo, phones) {
 }
 
 async function playMatch({ world, mode, solo, phones, metrics, deadline }) {
-  let grid = null;
+  const ranging = createRanging();
   let done = 0;
   while (!world.update().ended && Date.now() < deadline) {
     if (!world.match || !world.snap || !world.turn || world.turns === done) {
       await sleep(250);
       continue;
     }
-    grid ??= buildGrid(world.match);
     done = world.turns;
     const driver = driverFor(world, mode, solo, phones);
     console.log(`[human] turn ${done}: ${world.turn.teamId} ${driver ? 'bot' : 'cpu'}`);
@@ -94,7 +93,7 @@ async function playMatch({ world, mode, solo, phones, metrics, deadline }) {
     const started = Date.now();
     const shots = metrics.shots.bot;
     metrics.botTurns++;
-    await playTurn(driver, world, grid, world.turn.snailId, metrics).catch((e) =>
+    await playTurn(driver, world, ranging, world.turn.snailId, metrics).catch((e) =>
       console.log(`[human] turn ${done}: ${e.message.split('\n')[0]}`),
     );
     metrics.turnSeconds.push((Date.now() - started) / 1000);
@@ -128,7 +127,14 @@ export async function runScenario(mode, style, minutes) {
     await until('match start', () => world.update().match && world.snap, 180000);
     const camera = watchCamera(tv, world, metrics);
     const deadline = Date.now() + minutes * 60000;
-    await playMatch({ world, mode, solo: soloDriver(tv), phones, metrics, deadline });
+    await playMatch({
+      world,
+      mode,
+      solo: soloDriver(tv, () => world.update().snail(world.turn?.snailId)?.facing),
+      phones,
+      metrics,
+      deadline,
+    });
     clearInterval(camera);
     metrics.pageErrors = errors.length;
     errors.forEach((e) => console.log(`[human] ${e}`));

@@ -29,9 +29,12 @@ const myTurn = (page) =>
 /** Charges a short lob with the keyboard, or clicks the 3D view (fires at the set power). */
 async function shoot(page, withMouse) {
   if (withMouse) {
+    // Right click takes aim, left click fires.
     await mouseTo(page, 0.5, 0.35);
-    await page.mouse.down();
+    await page.mouse.down({ button: 'right' });
+    await page.mouse.up({ button: 'right' });
     await page.waitForTimeout(700);
+    await page.mouse.down();
     await page.mouse.up();
   } else {
     await page.keyboard.down('KeyF');

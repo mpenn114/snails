@@ -3,7 +3,6 @@ import {
   MatchRenderer,
   QUALITY_TIERS,
   createAimHint,
-  type InsetRenderer,
   createGameView,
   motionConfig,
   resolveReducedMotion,
@@ -13,7 +12,7 @@ import {
   showLoadingScreen,
 } from '@snails/render';
 import type { QualityTier } from '@snails/render';
-import type { GameSnapshot, Vec3 } from '@snails/core';
+import type { GameSnapshot } from '@snails/core';
 import { aimWithCamera, mountManualCamera } from './match/camera-controls';
 import { mountReplayTag } from './hud/replay-tag';
 import { createDisplayAudio } from './audio/display-audio';
@@ -60,8 +59,6 @@ const motion = motionConfig(
     loadPrefs().reducedMotion ?? matchMedia('(prefers-reduced-motion: reduce)').matches,
   ),
 );
-// The WebGL renderer of the current match (for the solo landing cam).
-let gl: InsetRenderer | null = null;
 const renderer = new MatchRenderer({
   now: () => performance.now(),
   modelBaseUrl: `${import.meta.env.BASE_URL}models/`,
@@ -74,10 +71,7 @@ const renderer = new MatchRenderer({
       waterLevel,
       postProcessing: true,
       // Asking for compile logs makes each program's first use wait on the driver.
-      onRenderer: (r) => {
-        gl = r as unknown as InsetRenderer;
-        r.debug.checkShaderErrors = !import.meta.env.PROD;
-      },
+      onRenderer: (r) => (r.debug.checkShaderErrors = !import.meta.env.PROD),
     }),
   cinema: { broadcast: true, onReplay: (reason) => replayTag.show(reason) },
 });
@@ -128,11 +122,6 @@ const adapter = new MatchAdapter({
     }
   },
 });
-// Read by e2e/human: per arc, the first sample inside terrain (-1 for a clean flight).
-(window as unknown as { __snailsArcs: unknown }).__snailsArcs = (paths: Vec3[][]) =>
-  paths.map((path) =>
-    path.findIndex((p, i) => i > 2 && renderer.terrainReplica?.grid.isSolid(p) === true),
-  );
 // Read by e2e/human to tell whether the active snail is on screen.
 (window as unknown as { __snailsCamera: unknown }).__snailsCamera = () =>
   renderer.cameraRig?.camera;
@@ -176,7 +165,6 @@ if (!params.get('demo'))
     wsUrl: relativeWsUrl(location),
     still: motion.shakeScale === 0,
     dismissVictory: () => broadcast.skip(),
-    gl: () => gl,
   });
 const demo = params.get('demo');
 if (demo === 'reel') {

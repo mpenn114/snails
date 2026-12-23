@@ -1,5 +1,5 @@
 import type { ClientMessage, ServerMessage } from '@snails/protocol';
-import type { InsetRenderer, MatchRenderer } from '@snails/render';
+import type { MatchRenderer } from '@snails/render';
 import { bindPads } from '../local/input';
 import { moveFocus } from '../local/overlays';
 import { basePack } from '@snails/content-base';
@@ -25,8 +25,6 @@ export interface FrontDoorDeps {
   lobby: LobbyScreen;
   wsUrl: string;
   still: boolean;
-  /** The TV's WebGL renderer, once a match has one. */
-  gl(): InsetRenderer | null;
   /** Ends the TV's victory sequence when someone asks for the lobby. */
   dismissVictory(): void;
 }
@@ -46,8 +44,10 @@ function bindTitlePad(root: HTMLElement): void {
       const covered = root.querySelector('.s-screen:not([hidden])');
       if (!title || title.hidden || covered || document.body.classList.contains('local-play'))
         return;
-      if (a === 'turnRight' || a === 'aimDown' || a === 'back') moveFocus(title, 1);
-      else if (a === 'turnLeft' || a === 'aimUp' || a === 'forward') moveFocus(title, -1);
+      if (a === 'turnRight' || a === 'aimDown' || a === 'powerDown' || a === 'back')
+        moveFocus(title, 1);
+      else if (a === 'turnLeft' || a === 'aimUp' || a === 'powerUp' || a === 'forward')
+        moveFocus(title, -1);
       else if (a === 'jump') (document.activeElement as HTMLElement | null)?.click();
     },
     release: () => {},
@@ -75,11 +75,7 @@ function mountProgression(root: HTMLElement, lobby: LobbyScreen): ProfileScreens
  */
 export function mountFrontDoor(deps: FrontDoorDeps): void {
   const diorama = createDiorama({ renderer: deps.renderer, still: deps.still });
-  const local = mountLocalPlay({
-    root: deps.root,
-    wsUrl: deps.wsUrl,
-    view: { renderer: deps.renderer, gl: deps.gl },
-  });
+  const local = mountLocalPlay({ root: deps.root, wsUrl: deps.wsUrl });
   deps.lobby.onSolo(() => local.openSetup());
   bindTitlePad(deps.root);
   const trials = mountTrials({

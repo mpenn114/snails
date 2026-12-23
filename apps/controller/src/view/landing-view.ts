@@ -1,4 +1,4 @@
-import type { Landing } from '@snails/core';
+import type { Landing } from './landing';
 
 /** The slice of the WebGL renderer the inset draws with. */
 export interface InsetRenderer {

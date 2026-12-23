@@ -29,6 +29,10 @@ export interface HudState {
   power: number | null;
   /** The set power a click fires with. */
   level?: number;
+  /** Whether the player is aiming. */
+  aiming?: boolean;
+  /** Power of the team's last shot (0..1). */
+  lastPower?: number | undefined;
   /** Whether the research tree exists in this match. */
   research?: boolean;
   /** Suggested research while the person at the computer has none on the go. */
@@ -55,6 +59,10 @@ function weaponsHtml(s: HudState): string {
     .join('');
 }
 
+/** Where the last shot's power was, to correct from. */
+const tickHtml = (last: number | undefined): string =>
+  last === undefined ? '' : `<b class="lh-last" style="left:${Math.round(last * 100)}%"></b>`;
+
 function angleSvg(angle: number): string {
   const x = 12 + Math.cos(angle) * 16;
   const y = 24 - Math.sin(angle) * 16;
@@ -65,7 +73,7 @@ function angleSvg(angle: number): string {
 const KEYS = [
   ['WASD', 'crawl'],
   ['Space', 'jump'],
-  ['Mouse', 'aim'],
+  ['Right-click', 'aim'],
   ['Wheel', 'power'],
   ['Click', 'fire'],
   ['Tab', 'research'],
@@ -96,9 +104,9 @@ export function hudMarkup(s: HudState): string {
     : '';
   const label =
     s.power === null
-      ? `Click to ${fireLabel(chosen).toLowerCase()} &mdash; ${esc(chosen?.name ?? '')} at ${power}%`
+      ? `${s.aiming ? 'Click' : 'Right-click to aim, then click'} to ${fireLabel(chosen).toLowerCase()} &mdash; ${esc(chosen?.name ?? '')} at ${power}%`
       : `${power}%`;
   return `${nudge}${status}<div class="lh-row"><div class="lh-angle">${angleSvg(s.angle)}<span>${Math.round((s.angle * 180) / Math.PI)}&deg;</span></div>
-    <div class="lh-mid"><div class="lh-power"><i style="width:${power}%"></i><span>${label}</span></div>
+    <div class="lh-mid"><div class="lh-power"><i style="width:${power}%"></i>${tickHtml(s.lastPower)}<span>${label}</span></div>
     <div class="lh-weapons">${weaponsHtml(s)}</div></div></div><div class="lh-keys">${keysHtml(s.research !== false, true)}</div>`;
 }

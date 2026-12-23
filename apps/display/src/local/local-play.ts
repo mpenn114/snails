@@ -4,7 +4,6 @@ import { bindPads } from './input';
 import { injectLocalStyles } from './local-css';
 import { createMatchPlay, type MatchPlay } from './match-play';
 import { moveFocus } from './overlays';
-import type { SoloView } from './solo-aim';
 import { startSolo, startTrialSession, type SoloSession } from './session';
 import {
   initialSetup,
@@ -19,7 +18,6 @@ import { setupHtml } from './setup-view';
 export interface LocalPlayDeps {
   root: HTMLElement;
   wsUrl: string;
-  view?: SoloView;
 }
 
 /** Solo and pass-and-play on the TV's own computer. */
@@ -102,7 +100,6 @@ class LocalPlayController implements LocalPlay {
       root: this.deps.root,
       session,
       trial,
-      view: this.deps.view,
       onQuit: () => this.quit(),
     });
   }

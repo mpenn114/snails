@@ -27,6 +27,8 @@ export interface TurnDeps {
   weapon(): WeaponLike | undefined;
   /** The active snail's yaw as the server has it. */
   facing?(): number | undefined;
+  /** A shot left at this power. */
+  fired?(power: number): void;
 }
 
 /** Turns held actions and drags into protocol intents for one active turn. */
@@ -47,6 +49,8 @@ export interface TurnControls {
   readonly level: number;
   /** Yaw aimed this turn (undefined until the player turns). */
   readonly yaw: number | undefined;
+  /** Whether the player is aiming: the mouse moves the aim and a click fires. */
+  readonly aiming: boolean;
   /** Charge level while holding fire, else null. */
   readonly power: number | null;
 }
@@ -58,6 +62,7 @@ interface State {
   power: number | null;
   /** Absolute yaw aimed this turn; null keeps the snail's own. */
   yaw: number | null;
+  aiming: boolean;
   /** An aim change not yet sent. */
   dirty: boolean;
   lastMove: string;
@@ -100,7 +105,8 @@ function makeCharge(s: State, deps: TurnDeps): FireCharge {
     onCharge: (_a, power) => {
       s.power = power;
     },
-    onEnd: () => {
+    onEnd: (sent) => {
+      if (sent && s.power !== null) deps.fired?.(s.power);
       s.power = null;
     },
     every: deps.every,
@@ -115,6 +121,7 @@ function freshState(): State {
     level: DEFAULT_POWER,
     power: null,
     yaw: null,
+    aiming: false,
     dirty: false,
     lastMove: 'stop',
     lastSteer: 0,
@@ -162,6 +169,7 @@ function shoot(s: State, deps: TurnDeps): void {
   if (s.dirty || needsCharge(deps.weapon())) deps.send(aimIntent(s));
   s.dirty = false;
   deps.send({ type: 'fire' });
+  deps.fired?.(s.level);
 }
 
 /** Held stick, key and trigger input, applied once per tick. */
@@ -204,7 +212,12 @@ export function createTurnControls(deps: TurnDeps): TurnControls {
         charge.press();
       }
       if (a === 'cancel') charge.cancel();
-      if (a === 'shoot' && !charge.charging) shoot(s, deps);
+      if (a === 'aimMode') s.aiming = !s.aiming;
+      // The first click only takes aim, so a stray one never fires.
+      if (a === 'shoot' && !charge.charging) {
+        if (s.aiming) shoot(s, deps);
+        else s.aiming = true;
+      }
       if (a === 'jump' || a === 'backflip') deps.send({ type: a });
       if (a === 'endTurn') deps.send({ type: 'endTurn' });
       syncMove(s, deps);
@@ -215,7 +228,7 @@ export function createTurnControls(deps: TurnDeps): TurnControls {
       syncMove(s, deps);
     },
     drag(dx, dy) {
-      if (!s.active) return;
+      if (!s.active || !s.aiming) return;
       turn(-dx * DRAG_YAW);
       aim(s.angle - dy * DRAG_AIM);
     },
@@ -230,6 +243,7 @@ export function createTurnControls(deps: TurnDeps): TurnControls {
         s.yaw = null;
       }
       s.active = active;
+      if (!active) s.aiming = false;
       s.guided = guided;
       if (!guided) s.lastSteer = 0;
     },
@@ -238,6 +252,9 @@ export function createTurnControls(deps: TurnDeps): TurnControls {
     },
     get yaw() {
       return s.yaw ?? undefined;
+    },
+    get aiming() {
+      return s.aiming;
     },
     get level() {
       return s.level;

@@ -18,6 +18,7 @@ describe('turn controls', () => {
   it('sets power with the wheel and fires with it at once', () => {
     const { sent, controls } = setup();
     controls.adjust(0.2);
+    controls.press('aimMode');
     controls.press('shoot');
     expect(controls.level).toBeCloseTo(0.8);
     expect(sent.at(-1)).toEqual({ type: 'fire' });
@@ -26,12 +27,22 @@ describe('turn controls', () => {
 
   it('turns by absolute facing without ever moving the snail', () => {
     const { sent, controls } = setup();
+    controls.press('aimMode');
     controls.drag(-100, 0);
     controls.press('turnLeft');
     controls.tick(0.5);
     expect(controls.yaw).toBeCloseTo(1.5);
     expect(sent.filter((m) => m.type === 'move')).toEqual([]);
     expect(sent.at(-1)).toMatchObject({ type: 'aim', facing: controls.yaw });
+  });
+
+  it('takes aim on the first click and fires on the second', () => {
+    const { sent, controls } = setup();
+    controls.drag(-100, 0);
+    controls.press('shoot');
+    expect([controls.aiming, controls.yaw, sent.length]).toEqual([true, undefined, 0]);
+    controls.press('shoot');
+    expect(sent.at(-1)).toEqual({ type: 'fire' });
   });
 
   it('keeps power within range and ignores input out of turn', () => {

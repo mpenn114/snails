@@ -14,7 +14,7 @@ import { technologies, weapons } from '@snails/content-base';
 import type { AimStore } from '../controls/aim-store';
 import { bindAimMode } from './aim-binding';
 import { AimView } from './aim-view';
-import type { InsetRenderer } from '@snails/render';
+import type { InsetRenderer } from './landing-view';
 import { AIM_MIN_PITCH } from './camera-math';
 import type { MatchStarted } from './wire-types';
 import { BatterySaverState, watchBattery } from './battery-saver';
