@@ -41,8 +41,7 @@ const CRATES: readonly Option[] = [
 ];
 const SUDDEN_ROUND: readonly Option[] = [
   ['off', 'Off'],
-  ['20', 'Round 20'],
-  ['12', 'Round 12'],
+  ...[6, 8, 9, 12, 14, 20].map((n): Option => [String(n), `Round ${n}`]),
 ];
 const SUDDEN_TYPE: readonly Option[] = [
   ['both', 'Water and drain'],
@@ -116,6 +115,8 @@ export function readSettingFields(root: ParentNode): MatchSettingsInput {
   for (const f of SETTING_FIELDS) {
     const el = root.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-key="${f.key}"]`);
     if (!el) continue;
+    // A select with nothing chosen has no value to send; the server keeps its own.
+    if (f.kind === 'select' && el.value === '') continue;
     out[f.key] =
       f.kind === 'check'
         ? (el as HTMLInputElement).checked
@@ -125,7 +126,8 @@ export function readSettingFields(root: ParentNode): MatchSettingsInput {
 }
 
 /**
- * Fills the form from server settings (values the selects cannot show are left alone).
+ * Fills the form from server settings. A value outside the usual options gets its own option, so
+ * the form never shows (or sends back) a blank.
  * @param root element containing the fields
  * @param s settings to show
  */
@@ -134,6 +136,17 @@ export function paintSettingFields(root: ParentNode, s: MatchSettings): void {
     const el = root.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-key="${f.key}"]`);
     if (!el) continue;
     if (f.kind === 'check') (el as HTMLInputElement).checked = s[f.key] === true;
-    else (el as HTMLSelectElement).value = toOptionValue(s[f.key]);
+    else showOption(el as HTMLSelectElement, toOptionValue(s[f.key]));
   }
+}
+
+/** Selects `value`, adding an option for it when the list has none. */
+function showOption(el: HTMLSelectElement, value: string): void {
+  el.value = value;
+  if (el.value === value) return;
+  const option = el.ownerDocument.createElement('option');
+  option.value = value;
+  option.textContent = value;
+  el.append(option);
+  el.value = value;
 }

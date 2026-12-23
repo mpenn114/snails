@@ -9,8 +9,8 @@ export interface PauseControls {
   setBusLevel: (bus: BusName, v: number) => void;
   muted: () => boolean;
   setMuted: (m: boolean) => void;
-  tier: () => MenuTier;
-  setTier: (t: MenuTier) => void;
+  tier: () => MenuTier | 'auto';
+  setTier: (t: MenuTier | 'auto') => void;
   reducedMotion: () => boolean;
   setReducedMotion: (r: boolean) => void;
   toggleFullscreen: () => void;
@@ -31,7 +31,7 @@ const slider = (attr: string, label: string): string =>
 
 /** Menu markup. */
 export function pauseHtml(): string {
-  const tiers = MENU_TIERS.map((t) => [t, t.toUpperCase()] as const);
+  const tiers = (['auto', ...MENU_TIERS] as const).map((t) => [t, t.toUpperCase()] as const);
   const onOff = [
     ['0', 'OFF'],
     ['1', 'ON'],
@@ -42,7 +42,8 @@ export function pauseHtml(): string {
     slider('data-volume', 'Volume') +
     BUS_SLIDERS.map(([bus, label]) => slider(`data-bus="${bus}"`, label)).join('') +
     `<div class="opt">Mute ${seg('mute', onOff)}</div>` +
-    `<div class="opt">Graphics ${seg('tier', tiers)}</div>` +
+    `<div class="opt">Quality ${seg('tier', tiers)}</div>` +
+    `<p class="note">Press P for frame times.</p>` +
     `<div class="opt">Reduced motion ${seg('motion', onOff)}</div>` +
     `<button type="button" class="wide" data-full>Toggle fullscreen (F)</button>` +
     `<button type="button" class="wide primary" data-close>Back to the garden (Esc)</button></div>`
@@ -70,7 +71,7 @@ function paint(el: HTMLElement, c: PauseControls): void {
 function apply(seg: string, value: string, c: PauseControls): void {
   if (seg === 'mute') c.setMuted(value === '1');
   else if (seg === 'motion') c.setReducedMotion(value === '1');
-  else c.setTier(MENU_TIERS.find((t) => t === value) ?? c.tier());
+  else c.setTier(value === 'auto' ? value : (MENU_TIERS.find((t) => t === value) ?? c.tier()));
 }
 
 /** Host menu overlay, toggled with Esc. */

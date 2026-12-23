@@ -183,6 +183,8 @@ export interface TierHints {
 }
 
 const WEAK_GPU = /swiftshader|llvmpipe|software|mali-4|mali-t|powervr/i;
+/** Graphics built into the processor: fine for the game, not for the High tier at 1080p. */
+const INTEGRATED_GPU = /intel(?!.*\barc\b)|radeon(\(tm\))? graphics|vega \d+ graphics/i;
 const STRONG_GPU = /nvidia|geforce|rtx|radeon rx|apple m\d/i;
 
 /** Pure heuristic choosing a default tier from device hints. */
@@ -191,6 +193,7 @@ export function pickDefaultTier(h: TierHints): QualityTier {
   if (h.gpuHint && WEAK_GPU.test(h.gpuHint)) return 'low';
   if (h.hardwareConcurrency <= 2) return 'low';
   if (h.hardwareConcurrency <= 4) return 'medium';
+  if (h.gpuHint && INTEGRATED_GPU.test(h.gpuHint)) return 'medium';
   if (h.gpuHint && STRONG_GPU.test(h.gpuHint)) return 'high';
   if (h.dpr > 2 && h.hardwareConcurrency < 8) return 'medium';
   return h.hardwareConcurrency >= 8 ? 'high' : 'medium';

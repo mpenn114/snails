@@ -121,17 +121,6 @@ export function shellDamageUniform(m: THREE.Material): { value: number } {
   return (m.userData as ShellMaterialData).damageUniform;
 }
 
-/** Tint, blend amount and emissive of each research shell material (palette-derived). */
-export const MATERIAL_LOOKS: Record<
-  ShellMaterialKind,
-  { tint: number; mix: number; emissive: number; emissiveIntensity: number }
-> = {
-  chalky: { tint: 0xf1ead8, mix: 0.45, emissive: 0x000000, emissiveIntensity: 0 },
-  calcified: { tint: 0xe3d3a8, mix: 0.6, emissive: 0x000000, emissiveIntensity: 0 },
-  iron: { tint: 0x6a6f78, mix: 0.6, emissive: 0x000000, emissiveIntensity: 0 },
-  crystal: { tint: 0x9fe6ee, mix: 0.55, emissive: 0x3fb8c8, emissiveIntensity: 0.35 },
-};
-
 /** Options of {@link createShellMaterial}. */
 export interface ShellMaterialOptions {
   /** Team colour (24-bit hex). */

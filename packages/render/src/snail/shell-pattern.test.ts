@@ -37,8 +37,8 @@ describe('shell patterns', () => {
 
   it('tints lighter for dark colours and darker for light ones', () => {
     const lum = (c: THREE.Color): number => c.r + c.g + c.b;
-    const dark = new THREE.Color(TEAM_COLORS[1]);
-    const pale = new THREE.Color(TEAM_COLORS[7]);
+    const dark = new THREE.Color(TEAM_COLORS[0]);
+    const pale = new THREE.Color(TEAM_COLORS[2]);
     expect(lum(patternTint(dark))).toBeGreaterThan(lum(dark));
     expect(lum(patternTint(pale))).toBeLessThan(lum(pale));
     expect(lipColour(dark).getHex()).not.toBe(dark.getHex());

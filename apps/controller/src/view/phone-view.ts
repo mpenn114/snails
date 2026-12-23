@@ -20,8 +20,8 @@ import { AIM_MIN_PITCH } from './camera-math';
 import type { MatchStarted } from './wire-types';
 import { BatterySaverState, watchBattery } from './battery-saver';
 import type { BatteryNavigator } from './battery-saver';
-import { QualityGovernor } from './quality-governor';
-import type { QualityLevel } from './quality-governor';
+import { PhonePerf, type PerfRenderer } from './phone-perf';
+import type { PhoneQuality } from './phone-quality';
 import { buildTerrainInit } from './terrain-init';
 import { MatchOverlay } from './match-overlay';
 import { PhoneExtras } from './phone-extras';
@@ -48,6 +48,8 @@ const PHONE_RIG_OPTIONS = {
   limits: { minPitch: AIM_MIN_PITCH },
   // Against cliffs, swing and rise rather than creep into the snail's own shell.
   occlusion: { escapeDistance: 4.5 },
+  // Moving: behind and above, turning lazily, going up and over walls.
+  walkFollow: true,
 } as const;
 
 /** Subset of the WebGL renderer touched when scaling resolution. */
@@ -70,7 +72,7 @@ export interface PhoneViewDeps {
  */
 export class PhoneView {
   private readonly deps: PhoneViewDeps;
-  private readonly governor = new QualityGovernor();
+  private readonly perf: PhonePerf;
   private removeLoading: () => void = () => undefined;
   private readonly saver: BatterySaverState;
   private renderer: MatchRenderer | null = null;
@@ -112,9 +114,10 @@ export class PhoneView {
       navigator: navigator as BatteryNavigator,
       ...deps,
     };
-    this.saver = new BatterySaverState((on) =>
-      this.applyChange(this.governor.setBatterySaver(on, this.deps.now())),
-    );
+    this.perf = new PhonePerf(() => this.deps.now());
+    this.saver = new BatterySaverState((on) => {
+      if (this.perf.governor.setBatterySaver(on, this.deps.now())) this.applyQualityLevel();
+    });
   }
 
   /** Creates the canvas inside `container` and starts listening for resize and visibility. */
@@ -133,7 +136,7 @@ export class PhoneView {
     });
     const techVisuals = new Map(technologies.map((t) => [t.id, t.visual]));
     this.renderer.setTechVisuals((id) => techVisuals.get(id));
-    this.renderer.setTier(this.governor.settings.tier);
+    this.renderer.setTier(this.perf.settings.tier);
     this.extras = new PhoneExtras(this.renderer, container);
     window.addEventListener('resize', this.onResize);
     window.addEventListener('orientationchange', this.onResize);
@@ -181,7 +184,7 @@ export class PhoneView {
       r.init(buildTerrainInit(msg.seed, msg.terrain, msg.settings.demo));
       r.snailLayer?.setHatOf(teamHatLookup(msg.teams));
       // Building the view applies the tier's own resolution; put the phone's back.
-      this.scalePixelRatio(this.governor.settings.pixelRatioScale);
+      this.scalePixelRatio(this.perf.settings.pixelRatioScale);
       this.startOverlay(r, msg.teams);
       // On the body, so it also covers the HUD, controls and banners.
       const page = this.container?.ownerDocument.body;
@@ -202,6 +205,7 @@ export class PhoneView {
       r.handleEvents(events);
       this.overlay?.onEvents(events);
     } else if (msg.type === 'turnStart') {
+      this.perf.turnStarted(!msg.activePlayerId || msg.activePlayerId === this.playerId);
       this.overlay?.turnStart();
     } else if (msg.type === 'emoteShown') {
       this.extras?.onMessage(msg);
@@ -263,7 +267,7 @@ export class PhoneView {
       weapon: (id) => weapons.find((w) => w.id === id),
       container: this.container as HTMLElement,
       gl: () => this.glRenderer as unknown as InsetRenderer | null,
-      weak: () => this.saver.active || this.governor.settings.fpsCap > 0,
+      weak: () => this.saver.active || this.perf.settings.fpsCap > 0,
       researched: (teamId) => this.research?.find((t) => t.id === teamId)?.researched,
       now: () => this.deps.now(),
       onLook: (local) => overlay.look(local),
@@ -287,6 +291,7 @@ export class PhoneView {
     this.removeLoading();
     if (this.disposed) return;
     this.disposed = true;
+    this.perf.dispose();
     window.removeEventListener('resize', this.onResize);
     window.removeEventListener('orientationchange', this.onResize);
     document.removeEventListener('visibilitychange', this.onVisibility);
@@ -310,7 +315,7 @@ export class PhoneView {
   }
 
   private makeView(canvas: HTMLCanvasElement, env: ViewEnvironment): GameView {
-    const level = this.governor.settings;
+    const level = this.perf.settings;
     let probe: ((dt: number) => void) | null = null;
     const view = createGameView(canvas, {
       tier: level.tier,
@@ -331,23 +336,36 @@ export class PhoneView {
           cancel: (h) => window.cancelAnimationFrame(h),
         },
         now: () => this.deps.now(),
-        getMaxFps: () => this.governor.fpsCap,
+        getMaxFps: () => this.perf.maxFps,
       }),
     });
     view.addUpdater((dt) => {
       probe?.(dt);
       if (this.hidden || dt <= 0) return;
-      this.applyChange(this.governor.pushFrame(dt * 1000, this.deps.now()));
+      const gl = this.glRenderer as unknown as PerfRenderer | null;
+      if (this.perf.frame(dt * 1000, gl)) this.applyQualityLevel();
     });
     this.scalePixelRatio(level.pixelRatioScale);
     if (this.hidden) view.loop.stop();
     return view;
   }
 
-  private applyChange(change: { settings: QualityLevel } | null): void {
-    if (!change || !this.renderer) return;
-    this.renderer.setTier(change.settings.tier);
-    this.scalePixelRatio(change.settings.pixelRatioScale);
+  private applyQualityLevel(): void {
+    if (!this.renderer) return;
+    const level = this.perf.settings;
+    this.renderer.setTier(level.tier);
+    this.scalePixelRatio(level.pixelRatioScale);
+  }
+
+  /** The player's Quality setting. */
+  setQuality(quality: PhoneQuality): void {
+    this.perf.setQuality(quality);
+    this.applyQualityLevel();
+  }
+
+  /** Shows or hides the frame-time overlay. */
+  setOverlay(on: boolean): void {
+    this.perf.setOverlay(on);
   }
 
   private scalePixelRatio(scale: number): void {
@@ -402,7 +420,7 @@ export class PhoneView {
     if (!loop) return;
     if (hidden) loop.stop();
     else {
-      this.governor.resetWindow(this.deps.now());
+      this.perf.governor.resetWindow(this.deps.now());
       loop.start();
     }
   }

@@ -47,6 +47,8 @@ export interface DirectorOptions {
 
 /** Seconds each held shot lasts. */
 export const IMPACT_HOLD = 1.2;
+/** Turn intro with four or more teams (s). */
+const CROWD_INTRO = 1.4;
 const DURATIONS = { establish: 2.4, intro: 2.2, reaction: 1.5, drown: 2.2, sudden: 3 } as const;
 
 interface Held {
@@ -343,8 +345,13 @@ export class Director {
     this.turnStart = found ? { ...found.snail.position } : null;
     if (!found) return;
     // A new round opens on the whole garden.
-    if (this.turns % Math.max(1, s.teams.length) === 0) this.queue.push(this.make('establish', {}));
-    this.queue.push(this.make('intro', { snailId: found.snail.id }));
+    // A full table keeps the turn moving: one opening overview, then quick introductions.
+    const crowd = s.teams.length >= 4;
+    const round = this.turns % Math.max(1, s.teams.length) === 0;
+    if (round && (!crowd || this.turns === 0)) this.queue.push(this.make('establish', {}));
+    const intro = this.make('intro', { snailId: found.snail.id });
+    if (crowd) intro.dur = CROWD_INTRO;
+    this.queue.push(intro);
     this.turns += 1;
   }
 

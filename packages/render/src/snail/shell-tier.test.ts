@@ -40,7 +40,7 @@ describe('shell tiers', () => {
   });
 
   it('cheap shader drops facets', () => {
-    expect(tierDecl(false)).toContain('h21(cell)');
-    expect(tierDecl(true)).not.toContain('h21(cell)');
+    expect(tierDecl(false)).toContain('h21(floor(vec2(s, a)');
+    expect(tierDecl(true)).not.toContain('h21(floor(vec2(s, a)');
   });
 });
