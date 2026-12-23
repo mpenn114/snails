@@ -10,6 +10,8 @@ const MAX_LOOK = 1.5;
 /** Time to move in or out of the eyes (seconds). */
 const MOVE_SECONDS = 0.28;
 const NEAR = 0.1;
+/** How far below the top of the screen the crosshair sits (share of its height). */
+export const CROSSHAIR_AT = { landscape: 0.28, portrait: 0.3 } as const;
 
 /** What a first-person view looks from and along. */
 export interface EyeAim {
@@ -28,6 +30,8 @@ export interface EyeSurroundings {
   isSolid?: (p: Point3) => boolean;
   /** Positions of the other snails. */
   others?: readonly Point3[];
+  /** Bounding spheres of scenery. */
+  props?: readonly (Point3 & { r: number })[];
 }
 
 /** Vertical field of view (degrees): tall on a portrait screen, flatter held sideways. */
@@ -56,11 +60,19 @@ function blocked(p: Point3, dir: Point3, around: EyeSurroundings): boolean {
   // Another snail at the eyes or just in front of them fills the screen.
   const flat = Math.hypot(dir.x, dir.z) || 1;
   const [fx, fz] = [dir.x / flat, dir.z / flat];
-  return (around.others ?? []).some((o) => {
-    const ahead = (o.x - p.x) * fx + (o.z - p.z) * fz;
-    const aside = Math.abs((o.z - p.z) * fx - (o.x - p.x) * fz);
-    return ahead > -1 && ahead < 2.5 && aside < 1 && p.y - o.y < 1.7 && p.y > o.y - 0.5;
-  });
+  const inProp = (around.props ?? []).some((o) =>
+    [0, 0.8, 1.6].some(
+      (s) => Math.hypot(o.x - p.x - dir.x * s, o.y - p.y - dir.y * s, o.z - p.z - dir.z * s) < o.r,
+    ),
+  );
+  return (
+    inProp ||
+    (around.others ?? []).some((o) => {
+      const ahead = (o.x - p.x) * fx + (o.z - p.z) * fz;
+      const aside = Math.abs((o.z - p.z) * fx - (o.x - p.x) * fz);
+      return ahead > -1 && ahead < 4 && aside < 0.9 && p.y - o.y < 1.8 && p.y > o.y - 0.5;
+    })
+  );
 }
 
 /** Where the eyes are: at stalk height, lifted as far as needed to see out. */
@@ -89,11 +101,16 @@ export class EyeCamera {
   private around: EyeSurroundings = {};
   private weight = 0;
   private near: number | null = null;
+  private linger = 0;
   private readonly probe = new THREE.PerspectiveCamera();
   private readonly eye = new THREE.Vector3();
 
-  /** Looks from `aim`, or (null) returns the camera to whoever drives it. */
-  set(aim: EyeAim | null, around: EyeSurroundings = {}): void {
+  /**
+   * Looks from `aim`, or (null) returns the camera to whoever drives it, after staying in the
+   * eyes for `linger` seconds more (to watch a shot leave).
+   */
+  set(aim: EyeAim | null, around: EyeSurroundings = {}, linger = 0): void {
+    this.linger = aim ? 0 : Math.max(linger, this.aim ? 0 : this.linger);
     this.aim = aim;
     this.last = aim ?? this.last;
     this.around = around;
@@ -106,7 +123,9 @@ export class EyeCamera {
 
   /** Writes the camera for this frame. */
   update(camera: THREE.PerspectiveCamera, dt: number): void {
-    const step = dt / MOVE_SECONDS;
+    const staying = !this.aim && this.linger > 0;
+    if (staying) this.linger -= dt;
+    const step = staying ? 0 : dt / MOVE_SECONDS;
     this.weight = Math.min(1, Math.max(0, this.weight + (this.aim ? step : -step)));
     const aim = this.aim ?? this.last;
     if (this.weight === 0 || !aim) return this.restore(camera);
@@ -121,14 +140,23 @@ export class EyeCamera {
     camera.fov += (eyeFov(camera.aspect) / Math.max(1, aim.zoom ?? 1) - camera.fov) * t;
     this.near ??= camera.near;
     camera.near = NEAR;
+    this.shiftLens(camera, t);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+  }
+
+  /** Moves the lens up so the aim direction shows high on screen, leaving the ground in view. */
+  private shiftLens(camera: THREE.PerspectiveCamera, t: number): void {
+    const a = camera.aspect;
+    const at = a < 1 ? CROSSHAIR_AT.portrait : CROSSHAIR_AT.landscape;
+    camera.setViewOffset(a, 1, 0, (0.5 - at) * t, a, 1);
   }
 
   private restore(camera: THREE.PerspectiveCamera): void {
     if (this.near === null) return;
     camera.near = this.near;
     this.near = null;
+    camera.clearViewOffset();
     camera.updateProjectionMatrix();
   }
 }

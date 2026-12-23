@@ -12,6 +12,37 @@ import type { HeightGridLike, MinimapDot, MinimapProjection } from './minimap';
 const SAMPLES = 64;
 const SIZE = 112;
 
+/** Half the opening of the view cone (radians) and its reach (pixels). */
+const CONE = 0.45;
+const CONE_REACH = 30;
+
+/** Shows where the active snail looks: a fading view cone and a pointed nose on its dot. */
+function drawLook(ctx: CanvasRenderingContext2D, d: MinimapDot): void {
+  if (!d.look) return;
+  const { x, y } = d;
+  const { dx, dy } = d.look;
+  const angle = Math.atan2(dy, dx);
+  const fade = ctx.createRadialGradient(x, y, 3, x, y, CONE_REACH);
+  fade.addColorStop(0, 'rgba(255,255,255,.75)');
+  fade.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = fade;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.arc(x, y, CONE_REACH, angle - CONE, angle + CONE);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.strokeStyle = '#2b2438';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x + dx * 12, y + dy * 12);
+  ctx.lineTo(x + dx * 3 - dy * 5.5, y + dy * 3 + dx * 5.5);
+  ctx.lineTo(x + dx * 3 + dy * 5.5, y + dy * 3 - dx * 5.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+}
+
 /** Draws one marker; each kind has its own shape so colour is not the only cue. */
 function drawMarker(ctx: CanvasRenderingContext2D, d: MinimapDot): void {
   const { x, y } = d;
@@ -39,6 +70,17 @@ function drawMarker(ctx: CanvasRenderingContext2D, d: MinimapDot): void {
   }
 }
 
+/** The snapshot with one snail turned as its own player has it. */
+function withFacing(
+  snapshot: GameSnapshot,
+  local: { snailId: string; facing: number } | null,
+): GameSnapshot {
+  if (!local) return snapshot;
+  const turn = (s: GameSnapshot['teams'][number]['snails'][number]): typeof s =>
+    s.id === local.snailId ? { ...s, facing: local.facing } : s;
+  return { ...snapshot, teams: snapshot.teams.map((t) => ({ ...t, snails: t.snails.map(turn) })) };
+}
+
 /** Minimap options. */
 export interface MinimapOptions {
   /** Called with the tapped world position. */
@@ -50,7 +92,8 @@ export interface MinimapOptions {
 
 /**
  * Top-down minimap canvas: terrain silhouette (re-sampled at most every `terrainIntervalMs`
- * after a carve), snail/projectile dots, wind arrow. Tapping reports the world position.
+ * after a carve), snail/projectile dots, the active snail's view
+ * cone, wind arrow. Tapping reports the world position.
  */
 export class MinimapView {
   readonly canvas: HTMLCanvasElement;
@@ -58,6 +101,8 @@ export class MinimapView {
   private readonly terrain: HTMLCanvasElement;
   private readonly gate: RefreshGate;
   private proj: MinimapProjection;
+  private last: GameSnapshot | null = null;
+  private local: { snailId: string; facing: number } | null = null;
   private grid: HeightGridLike | null = null;
   private readonly onPointer = (e: PointerEvent): void => {
     const r = this.canvas.getBoundingClientRect();
@@ -105,8 +150,19 @@ export class MinimapView {
     this.gate.request();
   }
 
+  /**
+   * Turns one snail's view cone at once as its player aims, ahead of the server; null follows
+   * the snapshot again. Direction only: nothing about where a shot would land.
+   */
+  look(local: { snailId: string; facing: number } | null): void {
+    if (local?.snailId === this.local?.snailId && local?.facing === this.local?.facing) return;
+    this.local = local;
+    if (this.last) this.draw(this.last);
+  }
+
   /** Redraws from a snapshot. */
   draw(snapshot: GameSnapshot): void {
+    this.last = snapshot;
     const ctx = this.ctx;
     if (!ctx || !this.grid) return;
     if (this.gate.due()) this.resample(this.grid);
@@ -117,7 +173,9 @@ export class MinimapView {
       (this.grid.nz - 1) * this.grid.cellSize,
     );
     ctx.drawImage(this.terrain, a.x, a.y, b.x - a.x, b.y - a.y);
-    for (const d of minimapDots(snapshot, this.proj)) drawMarker(ctx, d);
+    const dots = minimapDots(withFacing(snapshot, this.local), this.proj);
+    for (const d of dots) drawLook(ctx, d);
+    for (const d of dots) drawMarker(ctx, d);
     this.drawWind(ctx, snapshot.wind);
   }
 

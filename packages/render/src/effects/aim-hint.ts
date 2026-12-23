@@ -49,6 +49,8 @@ export interface AimHintOptions {
   seeThrough?: boolean;
   /** Metres of the path next to the snail left undrawn (default 0.9). */
   skip?: number;
+  /** Size of the dots (default 1). */
+  dotScale?: number;
 }
 
 /** A point in metres. */
@@ -148,7 +150,7 @@ function writeDots(
   layout: DotLayout,
   buf: Float32Array,
   time: number,
-  fade: boolean,
+  { fade, scale }: { fade: boolean; scale: number },
 ): void {
   const { dots } = parts;
   for (let i = 0; i < MAX_DOTS; i++) {
@@ -157,7 +159,7 @@ function writeDots(
     const u = live ? (buf[k + 3] ?? 0) : 0;
     const swell = Math.max(0, Math.sin((u * 2.2 - time * 1.4) * Math.PI * 2)) ** 6;
     // A path cut short thins away towards its end.
-    const r = live ? dotRadius(u) * (1 + 0.35 * swell) * (fade ? 1 - 0.85 * u : 1) : 0;
+    const r = live ? dotRadius(u) * (1 + 0.35 * swell) * (fade ? 1 - 0.85 * u : 1) * scale : 0;
     tmpPos.set(buf[k] ?? 0, buf[k + 1] ?? 0, buf[k + 2] ?? 0);
     tmpScale.set(r, r, r);
     tmpMat.compose(tmpPos, tmpQuat, tmpScale);
@@ -167,6 +169,15 @@ function writeDots(
   dots.instanceMatrix.needsUpdate = true;
   if (dots.instanceColor) dots.instanceColor.needsUpdate = true;
 }
+
+/** A path cut short thins away towards its end. */
+const dotStyle = (
+  aim: AimHintInput | null,
+  o: AimHintOptions,
+): { fade: boolean; scale: number } => ({
+  fade: aim?.maxLength !== undefined,
+  scale: o.dotScale ?? 1,
+});
 
 /**
  * Creates the aim hint: a marching arc of tapering dots (accent to paper, ink rim) along the
@@ -181,7 +192,7 @@ export function createAimHint(opts: AimHintOptions = {}): AimHint {
   let aim: AimHintInput | null = null;
   let time = 0;
   const show = (layout: DotLayout, colour: number): void => {
-    writeDots(parts, layout, buf, time, aim?.maxLength !== undefined);
+    writeDots(parts, layout, buf, time, dotStyle(aim, opts));
     placeMarker(parts, layout, colour, time);
   };
   const layer: ExtraLayer = {

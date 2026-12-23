@@ -24,6 +24,7 @@ export * from './camera/camera-pose.js';
 export * from './camera/follow-tracker.js';
 export * from './camera/camera-rig.js';
 export * from './camera/director.js';
+export * from './camera/view-watch.js';
 export * from './camera/shot-math.js';
 export * from './camera/time-warp.js';
 export * from './camera/replay.js';
@@ -61,5 +62,13 @@ export { runStudio } from './snail-studio.js';
 export * from './effects/emote-bubbles.js';
 export * from './effects/ghost-shot.js';
 export { showLoadingScreen, LOADING_TIPS } from './style/loading-screen.js';
-export { EYE_HEIGHT, EyeCamera, eyeFov, eyePosition, lookDirection } from './camera/eye-view.js';
+export { collectOccluders } from './camera/occluders.js';
+export {
+  CROSSHAIR_AT,
+  EYE_HEIGHT,
+  EyeCamera,
+  eyeFov,
+  eyePosition,
+  lookDirection,
+} from './camera/eye-view.js';
 export type { EyeAim, EyeSurroundings } from './camera/eye-view.js';

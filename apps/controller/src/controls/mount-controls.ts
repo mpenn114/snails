@@ -7,6 +7,7 @@ import { createAimStore, type AimStore } from './aim-store';
 import { bindJoystick } from './gestures';
 import { bindAimPad } from './aim-pad';
 import { wireDragHint } from './drag-hint';
+import { wireEyesOverlay } from './eyes-overlay';
 import { AIM_PANEL_HTML, wireAimPanel } from './aim-panel';
 import { relayAim } from './aim-sender';
 import { loadPrefs } from '../ui/prefs-store';
@@ -315,6 +316,7 @@ function wireAimAndFire(
   );
   const aiming = wireAiming(root, client, store, aim);
   const offHint = wireDragHint(root, store, safeStorage() ?? null);
+  const offEyes = wireEyesOverlay(root, store);
   const fire = wireFireButton({
     button: q(root, '.ctl-fire'),
     gauge: q(root, '.ctl-gauge'),
@@ -332,6 +334,7 @@ function wireAimAndFire(
       fire.dispose();
       serverAim.dispose();
       offHint();
+      offEyes();
     },
   };
 }

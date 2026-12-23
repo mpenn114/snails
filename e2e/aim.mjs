@@ -38,6 +38,12 @@ async function join_(browser, base, code, name, index, errors, research) {
     });
   });
   const frames = watch(page, name, errors);
+  page.on('websocket', (ws) =>
+    ws.on('framesent', (f) => {
+      const m = JSON.parse(String(f.payload));
+      if (m.type === 'aim' && m.facing !== undefined) frames.sentYaw = m.facing;
+    }),
+  );
   await page.goto(`${base}/?room=${code}`);
   await page.fill('#name', name);
   await page.fill('#room', code);
@@ -74,30 +80,79 @@ const onTurn = (phones) =>
     180000,
   );
 
-/** A drag on the free screen, sent inside the page (software GL makes mouse calls crawl). */
-const drag = (page, dx, dy) =>
-  page.evaluate(
-    async ([x, y]) => {
-      const el = document.querySelector('.ctl-aim');
-      el.setPointerCapture = () => {};
-      const send = (type, k) =>
-        el.dispatchEvent(
-          new PointerEvent(type, {
-            pointerId: 7,
-            bubbles: true,
-            clientX: 380 + x * k,
-            clientY: 170 + y * k,
-          }),
-        );
-      send('pointerdown', 0);
-      for (let i = 1; i <= 6; i++) {
-        await new Promise((res) => setTimeout(res, 40));
-        send('pointermove', i / 6);
-      }
-      send('pointerup', 1);
-    },
-    [dx, dy],
+/** Where the snails are, as this phone has been told. */
+function world(frames) {
+  const start = frames.findLast((m) => m.type === 'matchStarted');
+  const snap = frames.findLast((m) => m.type === 'snapshot');
+  const at = new Map(
+    snap.snails.map((s) => [s[0], { x: s[1] / 1000, y: s[2] / 1000, z: s[3] / 1000 }]),
   );
+  const snails = start.teams.flatMap((t) =>
+    t.snails.map((s) => ({ ...s, team: t.id, ...at.get(s.id) })),
+  );
+  return { snails, activeId: snap.turn[1] };
+}
+
+/**
+ * Turns to the enemy nearest to `want` metres with "Next target", then nudges the crosshair up
+ * to the flat throw that would carry there: what a player lines up, without any aid.
+ */
+async function layOn(page, frames, want) {
+  const { snails, activeId } = world(frames);
+  const me = snails.find((s) => s.id === activeId);
+  const flat = (s) => Math.hypot(s.x - me.x, s.z - me.z);
+  const enemies = snails.filter((s) => s.team !== me.team).sort((a, b) => flat(a) - flat(b));
+  const gap = (s) => Math.abs(flat(s) - want);
+  const target = [...enemies].sort((a, b) => gap(a) - gap(b))[0];
+  // Leaving and re-entering aim mode starts from 8 degrees; "Next target" starts from the nearest.
+  await page.click('.ctl-wbtn');
+  await page.click('.ctl-sheet.open button.ctl-tile:not([disabled]) >> nth=0');
+  for (let k = 0; k <= enemies.length; k++) {
+    await page.click('.ctl-next');
+    const d = flat(target);
+    const yaw = Math.atan2(-(target.z - me.z), target.x - me.x);
+    const aimed = frames.sentYaw;
+    if (aimed !== undefined && Math.abs(Math.sin((aimed - yaw) / 2)) < 0.01)
+      return { d, me, target };
+    await page.waitForTimeout(250);
+  }
+  fail(`could not turn to ${target.name}`);
+}
+
+/** The flat launch angle (radians) for `d` metres and `climb` up at `power`. */
+function flatAngle(d, climb, power) {
+  const v2 = (3 + 17 * power) ** 2;
+  const root = v2 * v2 - 9.81 * (9.81 * d * d + 2 * climb * v2);
+  return root < 0 ? Math.PI / 4 : Math.atan((v2 - Math.sqrt(root)) / (9.81 * d));
+}
+
+/** Sets the slider and nudges the elevation from the 8 degree start to `angle`. */
+const lay = (page, power, angle) =>
+  page.evaluate(
+    ([p, a]) => {
+      const track = document.querySelector('.ctl-power-track');
+      const r = track.getBoundingClientRect();
+      const at = { pointerId: 8, bubbles: true, clientX: r.x, clientY: r.y + r.height * (1 - p) };
+      const slider = document.querySelector('.ctl-power');
+      slider.setPointerCapture = () => {};
+      slider.dispatchEvent(new PointerEvent('pointerdown', at));
+      slider.dispatchEvent(new PointerEvent('pointerup', at));
+      const steps = Math.round((a - (8 * Math.PI) / 180) / (Math.PI / 360));
+      const arrow = document.querySelector(`.ctl-nudge [data-n=${steps > 0 ? 'up' : 'down'}]`);
+      for (let i = 0; i < Math.abs(steps); i++) arrow.click();
+    },
+    [power, angle],
+  );
+
+async function distanceShots(page, frames, map) {
+  for (const want of [10, 20, 35]) {
+    const { d, me, target } = await layOn(page, frames, want);
+    const power = d > 24 ? 1 : 0.8;
+    await lay(page, power, flatAngle(d, target.y - me.y, power));
+    step(`${map} ${want}m: crosshair on a throw at ${target.name}, ${d.toFixed(1)} m`);
+    await views(page, `${map}-at${want}m`);
+  }
+}
 
 async function views(page, name) {
   await page.waitForTimeout(2500);
@@ -138,6 +193,7 @@ async function playMap(browser, base, map, errors) {
   for (const [key, value] of Object.entries({
     mapStyle: map,
     mapSize: 'medium',
+    snails: '6',
     turn: '120',
     wind: 'low',
   })) {
@@ -149,7 +205,6 @@ async function playMap(browser, base, map, errors) {
   const { page, frames } = await onTurn(phones);
   await page.click('.ctl-aimbtn');
   await page.click('.ctl-next');
-  await drag(page, 0, -90);
   for (const [aid, done] of Object.entries(AIDS)) {
     research.done = done;
     await page.waitForTimeout(1500);
@@ -158,6 +213,7 @@ async function playMap(browser, base, map, errors) {
     await views(page, `${map}-${aid}`);
   }
   research.done = AIDS.none;
+  await distanceShots(page, frames, map);
   await page.click('.ctl-wbtn');
   await page.click('.ctl-sheet.open button.ctl-tile:not([disabled]) >> nth=1');
   if (!(await page.locator('.ctl.aiming').count())) fail('weapon switch left aim mode');

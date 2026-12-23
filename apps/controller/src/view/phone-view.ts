@@ -189,8 +189,9 @@ export class PhoneView {
       r.setResearchTeams(decoded.teams);
       this.research = decoded.teams;
       r.pushSnapshot(snap);
-      this.overlay?.onSnapshot(snap);
+      // Aim view first: it must know a shot has left before the camera drops aim mode.
       this.aimView?.onSnapshot(snap);
+      this.overlay?.onSnapshot(snap);
     } else if (msg.type === 'terrainHistory') {
       r.applyTerrainHistory(decodeTerrainHistory(msg) as unknown as SimEvent[]);
     } else if (msg.type === 'eventBatch') {
@@ -262,6 +263,7 @@ export class PhoneView {
       weak: () => this.saver.active || this.governor.settings.fpsCap > 0,
       researched: (teamId) => this.research?.find((t) => t.id === teamId)?.researched,
       now: () => this.deps.now(),
+      onLook: (local) => overlay.look(local),
     });
     const unbind = bindAimMode(overlay.camera, store);
     this.aimView = view;
