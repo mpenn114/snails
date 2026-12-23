@@ -15,6 +15,7 @@ export interface AimSetting {
 export function mountAimMemory(client: ControllerClient, store: AimStore): () => void {
   const fired = new Map<string, AimSetting>();
   const powers = new Map<string, number>();
+  const lastBySnail = new Map<string, number>();
   let snailId: string | null = null;
   let weaponId = store.state.weaponId;
   let restored: AimStore['state']['aim'] = null;
@@ -38,11 +39,13 @@ export function mountAimMemory(client: ControllerClient, store: AimStore): () =>
     client.on('turnStart', (m) => {
       snailId = m.snailId;
       restored = null;
+      store.setLastPower(lastBySnail.get(m.snailId) ?? null);
     }),
     client.on('eventBatch', (m) => {
       for (const e of m.events) {
         const { aim } = store.state;
         if (e.type === 'projectileFired' && e.snailId === snailId && store.state.myTurn && aim) {
+          if (snailId) lastBySnail.set(snailId, aim.power);
           fired.set(`${snailId}|${store.state.weaponId}`, { angle: aim.angle, power: aim.power });
         }
       }

@@ -92,3 +92,11 @@ export * from './trials/match.js';
 export * from './trials/evaluate.js';
 export * from './trials/run.js';
 export * from './trials/daily.js';
+export {
+  AIM_ORACLE_FLAG,
+  AIM_SIGHT_FLAG,
+  AIM_SIGHT_METRES,
+  aimAidFor,
+  limitAimHint,
+} from './research/aim-aid.js';
+export type { AimAid } from './research/aim-aid.js';

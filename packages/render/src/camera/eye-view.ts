@@ -19,6 +19,8 @@ export interface EyeAim {
   facing: number;
   /** Elevation (radians). */
   angle: number;
+  /** Above 1 narrows the view. */
+  zoom?: number;
 }
 
 /** What the eyes must stay out of. */
@@ -111,7 +113,7 @@ export class EyeCamera {
     this.probe.lookAt(at.x + dir.x, at.y + dir.y, at.z + dir.z);
     camera.position.lerp(this.eye.set(at.x, at.y, at.z), t);
     camera.quaternion.slerp(this.probe.quaternion, t);
-    camera.fov += (eyeFov(camera.aspect) - camera.fov) * t;
+    camera.fov += (eyeFov(camera.aspect) / Math.max(1, aim.zoom ?? 1) - camera.fov) * t;
     this.near ??= camera.near;
     camera.near = NEAR;
     camera.updateProjectionMatrix();

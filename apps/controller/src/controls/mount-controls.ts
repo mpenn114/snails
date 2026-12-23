@@ -178,6 +178,7 @@ function wireAiming(
   });
   const panel = wireAimPanel(root, {
     power: aim.power,
+    lastPower: () => store.state.lastPower,
     setPower: (p) => {
       store.setAimMode(true);
       store.setAim(aim.angle(), p, aim.facing());
