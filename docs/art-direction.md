@@ -48,15 +48,17 @@ Terrain is muted and earthy; shells and UI accents are the saturated things on s
 | 0 | cherry | `#e5283f` |
 | 1 | cobalt | `#1a46c8` |
 | 2 | sunflower | `#ffd21f` |
-| 3 | violet | `#b07cff` |
-| 4 | bubblegum | `#ff6fb8` |
-| 5 | cyan | `#12d0e6` |
+| 3 | plum | `#7a1458` |
+| 4 | pearl | `#f6f4fa` |
+| 5 | lilac | `#b07cff` |
 | 6 | tangerine | `#ff7a14` |
-| 7 | pearl | `#f6f4fa` |
+| 7 | cyan | `#12d0e6` |
 
 Chosen to differ in lightness as well as hue, so protanopia and deuteranopia still separate them
 (pairwise CIE76 delta E over 20 normally, over 10 under simulated protan/deutan; at least 25 from
 every terrain colour). The unit test enforces this. No team is green or brown; terrain owns those.
+Research shell tiers never mix the shell colour: they change the surface (rim, ridges, hoops,
+facets) and cover at most a fifth of it (`shell-colour.test.ts`).
 Pattern and decal channels in [snail-visuals.md](snail-visuals.md) remain the second cue.
 
 ## 2. Lighting
