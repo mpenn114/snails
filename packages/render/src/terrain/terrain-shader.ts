@@ -39,6 +39,7 @@ uniform vec3 uTerrainRock;
 uniform vec3 uTerrainRockAlt;
 uniform vec3 uTerrainDeep;
 uniform vec3 uTerrainScorch;
+uniform vec4 uTerrainHint;
 uniform float uTerrainDeepHeight;
 uniform float uTerrainDeepBand;
 uniform float uTerrainBare;
@@ -255,6 +256,17 @@ export const TERRAIN_FRAGMENT_COLOR = /* glsl */ `
   // Cave interiors and undersides are dark, with a cool tint.
   col *= mix(vec3(1.0), vec3(0.42, 0.4, 0.55), cave);
   col *= 1.0 - 0.3 * smoothstep(0.1, -0.5, up);
+
+  // Too steep to climb (steeper than 82 degrees or overhanging): cold, dark, upright streaks, so
+  // it reads at a glance apart from the warm banks a snail can crawl up.
+  float sheer = 1.0 - smoothstep(0.12, 0.2, up);
+  float streak = terrainNoise(vec3(wp.x * 3.5, wp.y * 0.35, wp.z * 3.5));
+  col = mix(col, col * mix(vec3(0.48, 0.52, 0.7), vec3(0.82, 0.86, 1.02), streak), sheer * (1.0 - cave));
+  // Round the snail being driven, hatch those faces amber.
+  float near = uTerrainHint.w * (1.0 - smoothstep(2.0, 3.2, distance(wp.xz, uTerrainHint.xz)))
+    * step(abs(wp.y - uTerrainHint.y - 0.6), 1.6);
+  float hatch = step(0.55, fract((wp.x + wp.z + wp.y * 1.6) * 1.8));
+  col = mix(col, vec3(1.0, 0.55, 0.08), near * sheer * hatch * 0.75);
 
   // Large soft value drift.
   col *= 0.95 + 0.1 * terrainNoise(wp * 0.11 + 3.0);

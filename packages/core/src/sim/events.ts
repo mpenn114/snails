@@ -174,6 +174,13 @@ export interface SnailJumpedEvent {
   air: boolean;
 }
 
+/** A crawling snail refused to go on: the face ahead is too steep, or a deadly drop. */
+export interface ClimbBlockedEvent {
+  type: 'climbBlocked';
+  snailId: string;
+  reason: 'wall' | 'edge';
+}
+
 /** A command failed validation. */
 export interface CommandRejectedEvent {
   type: 'commandRejected';
@@ -407,6 +414,7 @@ export type SimEvent =
   | SnailDrownedEvent
   | SnailLandedEvent
   | SnailJumpedEvent
+  | ClimbBlockedEvent
   | CommandRejectedEvent
   | StatusAppliedEvent
   | StatusExpiredEvent
@@ -459,6 +467,7 @@ export const SIM_EVENT_TYPES: readonly SimEventType[] = [
   'snailDrowned',
   'snailLanded',
   'snailJumped',
+  'climbBlocked',
   'snailShelled',
   'snailRespawned',
   'commandRejected',

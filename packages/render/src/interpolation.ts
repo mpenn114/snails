@@ -88,11 +88,18 @@ export interface InterpolatedView extends RenderState {
   next: GameSnapshot;
 }
 
+/** Share of each arrival's deviation the clock estimate takes on. */
+const CLOCK_GAIN = 0.05;
+/** Deviation (ticks) beyond which the clock jumps instead of easing (stalls, reconnects). */
+const CLOCK_SNAP = 15;
+/** First arrivals of a stream, during which the estimate follows the promptest one. */
+const CLOCK_WARMUP = 8;
+
 /** Options for {@link SnapshotBuffer}. */
 export interface SnapshotBufferOptions {
   /** Clock in milliseconds. */
   now: () => number;
-  /** Interpolation delay in ticks (default 4: one 20 Hz snapshot plus a tick of jitter). */
+  /** Interpolation delay in ticks (default 6: one 20 Hz snapshot plus 50 ms of jitter). */
   delayTicks?: number;
   /** How far behind the render clock is, in ms (hit-stop and slow motion). */
   lagMs?: () => number;
@@ -107,7 +114,11 @@ export interface SnapshotBufferOptions {
 /** Bounded, tick-ordered snapshot ring that yields interpolated render state. */
 export class SnapshotBuffer implements RenderStateSource {
   private snaps: GameSnapshot[] = [];
-  private newestArrival = 0;
+  /** Estimated server tick at clock zero, smoothed over arrivals so jitter does not show. */
+  private offset = 0;
+  private arrivals = 0;
+  /** Furthest render tick (before lag) handed out: the view never steps back. */
+  private shown = -Infinity;
   private readonly now: () => number;
   private readonly delayTicks: number;
   private readonly capacity: number;
@@ -119,7 +130,7 @@ export class SnapshotBuffer implements RenderStateSource {
   constructor(options: SnapshotBufferOptions) {
     this.lagMs = options.lagMs ?? (() => 0);
     this.now = options.now;
-    this.delayTicks = options.delayTicks ?? 4;
+    this.delayTicks = options.delayTicks ?? 6;
     this.capacity = Math.max(2, options.capacity ?? 48);
     this.tickMs = options.tickMs ?? FIXED_DT * 1000;
     this.snapGapTicks = options.snapGapTicks ?? 30;
@@ -136,21 +147,30 @@ export class SnapshotBuffer implements RenderStateSource {
     if (newest && snapshot.tick <= newest.tick) return false;
     this.snaps.push(snapshot);
     if (this.snaps.length > this.capacity) this.snaps.shift();
-    this.newestArrival = this.now();
+    const sample = snapshot.tick - this.now() / this.tickMs;
+    const drift = sample - this.offset;
+    this.arrivals = this.snaps.length === 1 ? 1 : this.arrivals + 1;
+    if (this.arrivals === 1 || Math.abs(drift) > CLOCK_SNAP) {
+      this.offset = sample;
+      this.shown = -Infinity;
+    } else if (this.arrivals <= CLOCK_WARMUP) this.offset = Math.max(this.offset, sample);
+    else this.offset += drift * CLOCK_GAIN;
     return true;
   }
 
   /** Clears all snapshots (e.g. on new match). */
   reset(): void {
     this.snaps = [];
+    this.shown = -Infinity;
   }
 
   /** Interpolated view for the current clock time, or null when empty. */
   getView(): InterpolatedView | null {
     const newest = this.snaps[this.snaps.length - 1];
     if (!newest) return null;
-    const age = this.now() - this.newestArrival - this.lagMs();
-    const renderTick = newest.tick + age / this.tickMs - this.delayTicks;
+    const live = this.now() / this.tickMs + this.offset - this.delayTicks;
+    this.shown = Math.max(this.shown, Math.min(live, newest.tick));
+    const renderTick = this.shown - this.lagMs() / this.tickMs;
     const first = this.snaps[0] as GameSnapshot;
     if (renderTick >= newest.tick) return hold(newest);
     if (renderTick <= first.tick) return hold(first);

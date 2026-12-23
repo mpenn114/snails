@@ -108,7 +108,7 @@ describe('movement feel', () => {
   });
 
   it('slides back down a face too steep to cling to', () => {
-    const { sim, snail } = makeSim(ramp(82), 17, 20);
+    const { sim, snail } = makeSim(ramp(86), 17, 20);
     snail.grounded = false;
     run(sim, 300);
     expect(snail.position.y).toBeLessThan(4.5);

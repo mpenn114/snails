@@ -93,6 +93,11 @@ const plain = [
     air: z.boolean(),
     flip: z.boolean().optional(),
   }),
+  z.object({
+    type: z.literal('climbBlocked'),
+    snailId: z.string(),
+    reason: z.enum(['wall', 'edge']),
+  }),
   z.object({ type: z.literal('snailShelled'), snailId: z.string() }),
   z.object({
     type: z.literal('snailRespawned'),

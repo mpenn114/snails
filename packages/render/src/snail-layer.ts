@@ -13,6 +13,7 @@ import { FlowerAssets, createFlower } from './snail/death-flower.js';
 import { ShellDebris, crossingFragmentCount, hitFragmentCount } from './snail/shell-debris.js';
 import { crackStateFor } from './snail/crack-damage.js';
 import { footPosition, groundNormalAt } from './snail/terrain-tilt.js';
+import { hintSteepGround } from './terrain/steep-hint.js';
 import { snailViewsFromSnapshot, type SnailView } from './snail-view.js';
 import { surfaceSampler, type SurfaceSampler } from './snail/seating.js';
 import type { HatId } from './snail/hats/index.js';
@@ -29,6 +30,9 @@ export const LABEL_MIN_SCALE = 0.45;
 /** Height of the health digits (m at label scale 1) and the smallest readable size in pixels. */
 const NUMBER_HEIGHT = 0.2;
 const NUMBER_MIN_PX = 11;
+
+/** Fastest the drawn snail slides towards its seat on a slope (m/s): no snapping. */
+const MAX_SEAT_SPEED = 1.2;
 
 /** Label scale giving a roughly constant on-screen size: proportional to distance (clamped). */
 export function labelScaleForDistance(distance: number): number {
@@ -244,6 +248,7 @@ export class SnailLayer {
       this.debris.forget(id);
     }
     this.debris.advance(dt);
+    hintSteepGround(views.find((v) => v.isActive && v.alive));
     this.syncFlowers(views);
     this.declutterDirty = true;
     this.declutter();
@@ -258,8 +263,10 @@ export class SnailLayer {
     const want = normal ? footPosition(v.position, normal) : v.position;
     const last = this.offsets.get(v.id) ?? { x: 0, y: 0, z: 0 };
     const k = dt > 0 ? 1 - Math.exp(-12 * dt) : 1;
+    const max = dt > 0 ? MAX_SEAT_SPEED * dt : Infinity;
     for (const axis of ['x', 'y', 'z'] as const) {
-      last[axis] += (want[axis] - v.position[axis] - last[axis]) * k;
+      const step = (want[axis] - v.position[axis] - last[axis]) * k;
+      last[axis] += Math.min(max, Math.max(-max, step));
     }
     this.offsets.set(v.id, last);
     return {
@@ -279,10 +286,22 @@ export class SnailLayer {
         this.meshes.get(e.snailId)?.animator.landed(Math.min(1, e.impactSpeed / 10));
         continue;
       }
+      if (e.type === 'climbBlocked') {
+        this.refuse(e.snailId);
+        continue;
+      }
       if (e.type === 'snailDrowned') this.meshes.get(e.snailId)?.markDrowned();
       if (e.type === 'snailDamaged') this.shedOnHit(e.snailId, e.amount);
       for (const r of [...reactionsForEvent(e), ...this.shots.feed(e)]) this.react(r);
     }
+  }
+
+  /** "Can't go that way": a little puff at the snail's nose and a wobble. */
+  private refuse(id: string): void {
+    const mesh = this.meshes.get(id);
+    if (!mesh) return;
+    this.debris.spawnPuff(mesh.group.position);
+    mesh.animator.landed(0.45);
   }
 
   /** Applies one reaction to the snail, team or neighbourhood it targets. */

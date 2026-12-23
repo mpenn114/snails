@@ -23,6 +23,7 @@ import {
   TERRAIN_VERTEX_MAIN,
   TERRAIN_VERTEX_PARS,
 } from './terrain-shader.js';
+import { steepHint } from './steep-hint.js';
 import {
   TERRAIN_LAYERS,
   createNeutralTexture,
@@ -172,6 +173,7 @@ function buildUniforms(
     uTerrainWater: { value: opts.waterLevel ?? 0 },
     uTerrainSnowStart: { value: opts.snowStart ?? DEFAULT_SNOW_START },
     uTerrainScorch: { value: new Color(palette.scorch) },
+    uTerrainHint: steepHint,
     uTerrainDeepHeight: { value: opts.deepHeight ?? 0 },
     uTerrainDeepBand: { value: opts.deepBand ?? 8 },
     uTerrainBare: { value: opts.bare ?? 0 },
