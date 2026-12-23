@@ -35,7 +35,9 @@ export function addObject(state: GameState, init: Omit<MapObject, 'id'>): MapObj
 
 /** True while any object is counting down or falling (the turn waits for it). */
 export function objectsBusy(state: GameState): boolean {
-  return (state.objects ?? []).some((o) => o.fuse !== undefined || o.velocityY !== 0);
+  return (state.objects ?? []).some(
+    (o) => o.fuse !== undefined || o.velocityY !== 0 || o.armSeconds !== undefined,
+  );
 }
 
 /**

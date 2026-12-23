@@ -17,7 +17,8 @@ export const beetleBarrage = {
   effects: [
     {
       type: 'schedule',
-      turns: 2,
+      turns: 0,
+      seconds: 2,
       line: { count: 6, length: 12 },
       telegraph: { radius: 2.5, style: 'strike' },
       effects: [

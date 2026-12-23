@@ -154,6 +154,7 @@ function scheduledFromWire(e: ScheduledState): ScheduledEffect {
     ownerSnailId: '',
     position: e.position,
     turnsLeft: e.turnsLeft,
+    ...(e.secondsLeft !== undefined ? { secondsLeft: e.secondsLeft } : {}),
     effects: [],
     telegraph: { radius: e.radius, style: e.style },
   };

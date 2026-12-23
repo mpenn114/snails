@@ -14,6 +14,8 @@ export const DamageEffectSchema = z
     maxDamage: nonNeg,
     knockback: nonNeg.optional(),
     falloff: FalloffSchema.optional(),
+    /** Upward bias of the knockback (default 0.3); higher throws victims into the air. */
+    lift: nonNeg.optional(),
     /** False suppresses the `explosion` event (no blast visuals or scorch); default true. */
     announce: z.boolean().optional(),
   })
@@ -127,6 +129,8 @@ export const MineEffectSchema = z
     type: z.literal('mine'),
     triggerRadius: pos,
     armTurns: z.number().int().nonnegative(),
+    /** Real seconds before it arms, within the turn it was dropped. */
+    armSeconds: pos.optional(),
     turns: z.number().int().positive(),
     effects: z.array(BasicEffectSchema).min(1),
   })
@@ -140,7 +144,9 @@ export const MineEffectSchema = z
 export const ScheduleEffectSchema = z
   .object({
     type: z.literal('schedule'),
-    turns: z.number().int().positive(),
+    turns: z.number().int().nonnegative(),
+    /** With `turns: 0`, run this many seconds after the hit, in the same turn. */
+    seconds: pos.optional(),
     effects: z.array(BasicEffectSchema).min(1),
     /** Stick to a snail within 1.1 m of the point and follow it until the effects run. */
     stick: z.boolean().optional(),

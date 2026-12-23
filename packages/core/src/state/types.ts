@@ -119,6 +119,8 @@ export interface ScheduledEffect {
   position: Vec3;
   /** Remaining turn starts; the effects run when it reaches 0. */
   turnsLeft: number;
+  /** Seconds left for an effect that runs within the turn (`turnsLeft` is 0). */
+  secondsLeft?: number;
   /** Snail the entry is stuck to; its position follows that snail. */
   stickSnailId?: string;
   /** Effects run at `position` (never another `schedule`). */
@@ -150,6 +152,8 @@ export interface MapObject {
   fuse?: number;
   /** Turn starts until a mine arms; 0 or absent = armed. */
   armIn?: number;
+  /** Seconds until a mine arms. */
+  armSeconds?: number;
   /** Remaining turn starts of a mine; absent = permanent. */
   turnsLeft?: number;
   /** Proximity trigger radius of a mine. */
