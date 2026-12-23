@@ -7,7 +7,7 @@ export function extraHtml(b: TeamBar): string {
   if (b.score !== null)
     return `<span class="extra">HILL <b class="score">${b.score}/${b.target ?? ''}</b></span>`;
   if (b.idle)
-    return `<span class="extra busy idle" title="Nothing being researched">\u2697 research!</span>`;
+    return `<span class="extra busy idle" title="Nothing being researched">\u2697 RESEARCH!</span>`;
   if (!b.techs && !b.researching) return '';
   const tech = `\u2605 ${b.techs}${b.researching ? ' \u2022 researching' : ''}`;
   return `<span class="extra${b.researching ? ' busy' : ''}">${tech}</span>`;
