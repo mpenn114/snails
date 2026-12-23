@@ -1,9 +1,9 @@
 /** Turn banner, weapon callout, announcer line, kill feed, combat text, sudden death. */
 export const HUD_EVENT_CSS = `
-.turnbanner{position:absolute;left:-5vw;right:-5vw;top:31%;height:12.5vw;display:grid;place-items:center;transform:rotate(-3deg);animation:tb-life 2.6s both}
+.turnbanner{position:absolute;left:-5vw;right:-5vw;top:15%;height:8.6vw;display:grid;place-items:center;transform:rotate(-3deg);animation:tb-life 2.6s both}
 .turnbanner .band{position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.28),transparent 38%,rgba(0,0,0,.22)),var(--tc);border-block:.5vw solid var(--snl-paper);box-shadow:0 0 0 .4vw var(--snl-ink),0 1vw 3vw rgba(0,0,0,.45);animation:tb-band .45s cubic-bezier(.2,1.1,.3,1) both}
 .turnbanner .stripes{position:absolute;inset:0;opacity:.16;background:repeating-linear-gradient(115deg,#fff 0 2.2vw,transparent 2.2vw 4.8vw);animation:tb-stripes 2.6s linear both}
-.turnbanner .words{position:relative;text-align:center;animation:tb-words .55s cubic-bezier(.2,1.5,.4,1) .12s both}
+.turnbanner .words{scale:.7;position:relative;text-align:center;animation:tb-words .55s cubic-bezier(.2,1.5,.4,1) .12s both}
 .turnbanner .big{font-size:6.2vw;text-transform:uppercase;white-space:nowrap}
 .turnbanner .small{font-size:1.7vw;font-weight:900;letter-spacing:.34em;text-transform:uppercase;text-shadow:0 .15vw .3vw var(--snl-ink)}
 @keyframes tb-life{0%,82%{opacity:1;translate:0}100%{opacity:0;translate:14vw}}
@@ -41,8 +41,8 @@ export const HUD_EVENT_CSS = `
 .sd-stamp .small{font-size:2.4vw;font-weight:900;margin-top:1vw}
 @keyframes sd-slam{from{scale:3.2;opacity:0}}
 @keyframes sd-life{80%{opacity:1}100%{opacity:0;visibility:hidden}}
-.research-banner-slot{position:fixed;top:19vh;left:50%;transform:translateX(-50%);pointer-events:none;z-index:4}
-.research-banner{padding:.6vw 2.4vw;font-size:2vw;font-weight:900;font-family:var(--snl-font);color:var(--snl-paper);background:rgba(var(--snl-ink-rgb),.9);border-bottom:.4vw solid;border-radius:var(--snl-radius);white-space:nowrap;animation:banner-in .35s ease-out}
+.research-banner-slot{position:fixed;top:66vh;right:1.2vw;pointer-events:none;z-index:4}
+.research-banner{padding:.35vw 1vw;font-size:1.15vw;font-weight:900;font-family:var(--snl-font);color:var(--snl-paper);background:rgba(var(--snl-ink-rgb),.9);border-bottom:.4vw solid;border-radius:var(--snl-radius);white-space:nowrap;animation:banner-in .35s ease-out}
 @keyframes banner-in{from{opacity:0;transform:translateY(-2vh) scale(.94)}}
 `;
 

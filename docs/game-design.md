@@ -241,7 +241,7 @@ Both fall if the ground under them is carved away and are lost in water.
 - **Last team standing** (Classic).
 - **First to research goal** (Research race).
 - **Hold the zone** (King of the Hill).
-- **Sudden death:** From round 20 (configurable, or off), water rises 1 m per round (a share at
+- **Sudden death:** From round 20 (configurable, or off), water rises 0.6 m per round (a share at
   every turn start) and/or max health of every snail falls to 1 over 5 rounds, per the
   sudden-death type setting (water, drain, or both; default both). The display announces it.
   Ensures every match ends.

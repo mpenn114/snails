@@ -66,7 +66,7 @@ export const MatchSettingsSchema = z.object({
   /** What sudden death does. */
   suddenDeathType: z.enum(SUDDEN_DEATH_TYPES).default('both'),
   /** Metres the water rises per round once sudden death is on (water and both). */
-  suddenDeathWaterRise: z.number().min(0.1).max(5).default(1),
+  suddenDeathWaterRise: z.number().min(0.1).max(5).default(0.6),
   /** Rounds over which maximum health falls to 1 (drain and both). */
   suddenDeathDrainRounds: z.number().int().min(1).max(20).default(5),
   /** Map hazards: exploding pufferball barrels and bouncy mushrooms. */
