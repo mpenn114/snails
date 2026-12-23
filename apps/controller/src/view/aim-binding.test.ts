@@ -8,7 +8,7 @@ import type { ViewCameraMode } from './camera-modes';
 /** A camera made of the pure mode machine, like `CameraController` minus the rig. */
 function fakeCamera(): AimCameraLike & {
   machine: CameraModeMachine;
-  localAim: number | null;
+  localAim: Parameters<AimCameraLike['setLocalAim']>[0];
 } {
   const listeners = new Set<(m: ViewCameraMode) => void>();
   const machine = new CameraModeMachine();
@@ -19,7 +19,7 @@ function fakeCamera(): AimCameraLike & {
   };
   return {
     machine,
-    localAim: null,
+    localAim: null as Parameters<AimCameraLike['setLocalAim']>[0],
     get mode() {
       return machine.mode;
     },
@@ -54,7 +54,7 @@ describe('bindAimMode', () => {
     bindAimMode(cam, store);
     store.setMyTurn(true);
     store.setAim(0.7, 0.5);
-    expect(cam.localAim).toBe(0.7);
+    expect(cam.localAim).toEqual({ angle: 0.7, power: 0.5, zoom: 1 });
   });
 
   it('a shot in flight resets the store (and the Aim button) to off', () => {

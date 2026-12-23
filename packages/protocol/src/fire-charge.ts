@@ -23,7 +23,8 @@ export function powerLabel(power: number): string {
 }
 
 /** Messages the charge controller sends (a subset of the wire intents). */
-export type ChargeMessage = { type: 'aim'; angle: number; power: number } | { type: 'fire' };
+export type ChargeMessage =
+  { type: 'aim'; angle: number; power: number; facing?: number } | { type: 'fire' };
 
 /** Everything the charge controller needs from its surroundings. */
 export interface FireChargeDeps {
@@ -33,6 +34,8 @@ export interface FireChargeDeps {
   needsCharge(): boolean;
   /** Current aim elevation to send along with the power. */
   angle(): number;
+  /** Aimed yaw to send along, when the player has turned the snail while aiming. */
+  facing?(): number | undefined;
   /** Live charge (also the final power): drives the gauge and the local aim view. */
   onCharge(angle: number, power: number): void;
   /** Charging ended: `fired` is false for a cancelled or too short hold. */
@@ -63,6 +66,10 @@ export function createFireCharge(deps: FireChargeDeps): FireCharge {
   let stop: (() => void) | null = null;
   let charged = 0; // ms of visible charging
   let last = 0;
+  const aimMessage = (angle: number, power: number): ChargeMessage => {
+    const facing = deps.facing?.();
+    return { type: 'aim', angle, power, ...(facing === undefined ? {} : { facing }) };
+  };
   const power = (): number => {
     const now = deps.now();
     charged += Math.min(CHARGE_MAX_GAP_MS, Math.max(0, now - last));
@@ -89,7 +96,7 @@ export function createFireCharge(deps: FireChargeDeps): FireCharge {
         const a = deps.angle();
         const p = power();
         deps.onCharge(a, p);
-        deps.send({ type: 'aim', angle: a, power: p });
+        deps.send(aimMessage(a, p));
       }, CHARGE_TICK_MS);
     },
     release() {
@@ -104,7 +111,7 @@ export function createFireCharge(deps: FireChargeDeps): FireCharge {
       const a = deps.angle();
       const p = power();
       deps.onCharge(a, p);
-      deps.send({ type: 'aim', angle: a, power: p });
+      deps.send(aimMessage(a, p));
       deps.send({ type: 'fire' });
       finish(true);
     },

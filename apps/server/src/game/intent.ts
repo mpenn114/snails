@@ -102,6 +102,9 @@ export function intentToCommand(
         snailId: snail.id,
         angle: clamp(intent.angle, -HALF_PI, HALF_PI),
         power: clamp(intent.power, 0, 1),
+        ...(intent.facing !== undefined && Number.isFinite(intent.facing)
+          ? { facing: intent.facing }
+          : {}),
       };
     case 'steer':
       return { type: 'steer', snailId: snail.id, input: clamp(intent.input, -1, 1) };

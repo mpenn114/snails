@@ -7,7 +7,11 @@ export interface AimState {
   /** Selected weapon id, or null before a selection. */
   weaponId: string | null;
   /** Local aim elevation (radians) and power (0..1), or null before the first drag this turn. */
-  aim: { angle: number; power: number } | null;
+  aim: { angle: number; power: number; facing?: number } | null;
+  /** Camera zoom while aiming (1 is the default, more is closer). */
+  zoom: number;
+  /** Counts presses of "next target"; the 3D view answers each one. */
+  targetRequest: number;
 }
 
 /** Small observable shared by the controls (writer) and the 3D view (reader). */
@@ -22,13 +26,27 @@ export interface AimStore {
   setAimMode(on: boolean): void;
   /** Sets the selected weapon. */
   setWeapon(weaponId: string | null): void;
-  /** Sets the live local aim. */
-  setAim(angle: number, power: number): void;
+  /** Sets the live local aim; an omitted `facing` keeps the yaw aimed so far. */
+  setAim(angle: number, power: number, facing?: number): void;
+  /** Zooms the aim camera by a factor. */
+  zoomBy(factor: number): void;
+  /** Asks to turn to the next enemy. */
+  nextTarget(): void;
 }
+
+const MIN_ZOOM = 0.6;
+const MAX_ZOOM = 2.2;
 
 /** Creates an {@link AimStore}. */
 export function createAimStore(): AimStore {
-  let state: AimState = { myTurn: false, aimMode: false, weaponId: null, aim: null };
+  let state: AimState = {
+    myTurn: false,
+    aimMode: false,
+    weaponId: null,
+    aim: null,
+    zoom: 1,
+    targetRequest: 0,
+  };
   const listeners = new Set<(s: Readonly<AimState>) => void>();
   const update = (patch: Partial<AimState>): void => {
     const next = { ...state, ...patch };
@@ -55,8 +73,16 @@ export function createAimStore(): AimStore {
     setWeapon(weaponId) {
       update({ weaponId });
     },
-    setAim(angle, power) {
-      update({ aim: { angle, power } });
+    setAim(angle, power, facing) {
+      const yaw = facing ?? state.aim?.facing;
+      update({ aim: { angle, power, ...(yaw === undefined ? {} : { facing: yaw }) } });
+    },
+    zoomBy(factor) {
+      if (!Number.isFinite(factor) || factor <= 0) return;
+      update({ zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, state.zoom * factor)) });
+    },
+    nextTarget() {
+      if (state.myTurn && state.aimMode) update({ targetRequest: state.targetRequest + 1 });
     },
   };
 }
