@@ -1,4 +1,4 @@
-import { cpuMs } from '../../../core/src/terrain/cpu-clock.testkit.js';
+import { cpuUsage } from 'node:process';
 import { loadContentPacks, TERRAIN_STYLES } from '@snails/core';
 import { basePack } from '@snails/content-base';
 import { describe, expect, it } from 'vitest';
@@ -8,6 +8,12 @@ import { formatStyleTable, runAiMatches, summarize, withoutTimings } from './sum
 import { thinkTimeStats } from './think-time.js';
 
 const registries = loadContentPacks([basePack]).registries;
+/** CPU time of this test worker in ms: unlike wall time it does not grow on a busy machine. */
+function cpuMs(): number {
+  const { user, system } = cpuUsage();
+  return (user + system) / 1000;
+}
+
 const base = {
   registries,
   teams: [

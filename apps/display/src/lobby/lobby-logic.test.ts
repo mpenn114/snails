@@ -50,7 +50,7 @@ describe('display lobby logic', () => {
       Health: '100',
       Wind: 'Normal',
       Crates: 'Normal',
-      'Sudden death': 'Round 20, water and drain',
+      'Sudden death': 'Round 9, water and drain',
       'Fall damage': 'On',
       'Friendly fire': 'On',
     });
