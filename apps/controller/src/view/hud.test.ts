@@ -111,6 +111,19 @@ describe('minimap', () => {
     expect(dots.find((d) => d.kind === 'projectile')).toMatchObject({ x: 40, y: 40 });
   });
 
+  it('shows where the active snail looks, and only the active one', () => {
+    const s = snap();
+    const active = s.teams[0]?.snails.find((x) => x.id === 'b');
+    if (active) active.facing = Math.PI / 2;
+    const dots = minimapDots(s, makeProjection(100, 100, 100, 100));
+    const looking = dots.filter((d) => d.look);
+    expect(looking).toHaveLength(1);
+    expect(looking[0]?.active).toBe(true);
+    // Facing π/2 is world -Z, which is up on the map.
+    expect(looking[0]?.look?.dx).toBeCloseTo(0);
+    expect(looking[0]?.look?.dy).toBeCloseTo(-1);
+  });
+
   it('wind arrow follows the facing convention and clamps length', () => {
     const w = windArrow({ strength: 50, direction: Math.PI / 2 });
     expect(w.dx).toBeCloseTo(0);
