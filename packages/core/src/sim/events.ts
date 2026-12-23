@@ -1,3 +1,6 @@
+import type { ClimbBlockedEvent, SnailJumpedEvent } from './movement-events.js';
+
+export type { ClimbBlockedEvent, SnailJumpedEvent };
 import type { MatchStatus, TurnPhase, Vec3 } from '../state/types.js';
 import type { GadgetEvent } from './gadget-events.js';
 import type { ChunkId } from '../terrain/sdf-grid.js';
@@ -163,22 +166,6 @@ export interface SnailLandedEvent {
   snailId: string;
   impactSpeed: number;
   fallDistance: number;
-}
-
-/** A snail launched itself into a jump (`air` for an extra mid-air jump). */
-export interface SnailJumpedEvent {
-  type: 'snailJumped';
-  /** True for a backflip. */
-  flip?: boolean;
-  snailId: string;
-  air: boolean;
-}
-
-/** A crawling snail refused to go on: the face ahead is too steep, or a deadly drop. */
-export interface ClimbBlockedEvent {
-  type: 'climbBlocked';
-  snailId: string;
-  reason: 'wall' | 'edge';
 }
 
 /** A command failed validation. */
