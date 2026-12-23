@@ -114,6 +114,29 @@ async function lineUp(page, me, target) {
   return { ok: false, steps: 30, best };
 }
 
+/** A clumsy human's slip: 3 to 5 degrees of drag, either way, and 5% on the slider. */
+const slip = () => ((Math.random() < 0.5 ? -1 : 1) * (3 + 2 * Math.random()) * Math.PI) / 180;
+const fumble = (power) => Math.min(1, Math.max(0.05, power + (Math.random() - 0.5) * 0.1));
+
+/** Aims like someone in a hurry: a first guess, two rough corrections, then fire whatever. */
+async function clumsyLineUp(page, me, target) {
+  const perPx = Math.PI / 3 / page.viewportSize().height;
+  let power = 0.5;
+  if (!(await setPower(page, fumble(power)))) return { ok: false, lost: true };
+  await drag(page, slip() / perPx, -(0.35 + slip()) / perPx);
+  for (let i = 0; i < 2; i++) {
+    const hit = await landing(page);
+    if (hit) {
+      const side = wrap(yaw(me, hit) - yaw(me, target));
+      await drag(page, (side + slip()) / perPx, 0);
+      power *= Math.sqrt(flat(me, target) / Math.max(1, flat(me, hit)));
+    } else power -= 0.2;
+    power = Math.min(1, Math.max(0.1, power));
+    if (!(await setPower(page, fumble(power)))) return { ok: false, lost: true };
+  }
+  return { ok: true, steps: 2 };
+}
+
 async function join_(browser, base, code, name, index, errors) {
   const ctx = await browser.newContext({
     ...devices['Pixel 7'],
@@ -162,6 +185,8 @@ const onTurn = (phones) =>
   );
 
 async function endTurn(page) {
+  // End turn is tucked away while aiming.
+  if (await page.locator('.ctl.aiming').count()) await page.click('.ctl-aimbtn');
   await page.click('.ctl-end');
   await page.click('.ctl-end.arm');
   await page.waitForSelector('.ctl.mine', { state: 'detached', timeout: 60000 }).catch(() => {});
@@ -210,7 +235,7 @@ async function attempt(phones, want, map, tried) {
     await ensureAim(p.page);
     for (let k = 0; k <= enemies.indexOf(target); k++) await p.page.click('.ctl-next');
     const began = Date.now();
-    const found = await lineUp(p.page, me, target);
+    const found = await (process.env.CLUMSY ? clumsyLineUp : lineUp)(p.page, me, target);
     step(`lined up in ${((Date.now() - began) / 1000).toFixed(0)}s: ${found.ok}`);
     if (turn === 0 || found.ok) await shot(p.page, `${map}-${want}m-aim`);
     if (found.lost) {
@@ -297,8 +322,14 @@ async function playMap(browser, base, map, errors) {
   const results = [];
   for (const want of DISTANCES) {
     const tried = new Set();
-    let hit = await attempt(phones, want, map, tried);
-    if (hit === false) hit = await attempt(phones, want, map, tried);
+    let hit = null;
+    try {
+      hit = await attempt(phones, want, map, tried);
+      if (hit === false) hit = await attempt(phones, want, map, tried);
+    } catch (e) {
+      step(`${map} ${want}m: script error ${String(e.message).split('\n')[0]}`);
+    }
+    step(`RESULT ${map} ${want}m ${hit === null ? 'not tested' : hit ? 'HIT' : 'MISS'}`);
     results.push([map, want, hit]);
   }
   for (const p of phones) await p.page.context().close();
