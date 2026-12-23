@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createMatch, type MatchSettingsInput, type Snail, type Vec3 } from '@snails/core';
+import type { CameraPose } from './camera-pose.js';
 import * as shots from './director-shots.js';
 import { judgeView, offsetPose, pickOffset, type ViewQuery } from './viewpoint.js';
 
@@ -25,18 +26,41 @@ function world(seed: number, mapStyle: NonNullable<MatchSettingsInput['mapStyle'
 
 const body = (p: Vec3): Vec3[] => [shots.headOf(p, 0.35), shots.headOf(p, 0.9)];
 
+/**
+ * The highest point of the steepest arc from `a` to `b` that stays in open air, or null when no
+ * shot can fly between them (another chamber): a shell is never filmed inside rock.
+ */
+function apex(a: Vec3, b: Vec3, ctx: shots.ShotContext): Vec3 | null {
+  for (const rise of [5, 3.5, 2, 1, 0.5]) {
+    const at = (k: number): Vec3 => ({
+      x: a.x + (b.x - a.x) * k,
+      y: a.y + 0.6 + (b.y - a.y) * k + rise * 4 * k * (1 - k),
+      z: a.z + (b.z - a.z) * k,
+    });
+    const clear = Array.from({ length: 41 }, (_, i) => at(i / 40)).every(
+      (p) => ctx.sdf(p.x, p.y, p.z) >= 0.15,
+    );
+    if (clear) return at(0.5);
+  }
+  return null;
+}
+
 /** The authored pose and subjects of each shot kind for a shooter and a target. */
 function kinds(a: Snail, b: Snail, ctx: shots.ShotContext) {
   const from = a.position;
   const to = b.position;
-  const mid = { x: (from.x + to.x) / 2, y: Math.max(from.y, to.y) + 5, z: (from.z + to.z) / 2 };
+  const high = { x: (from.x + to.x) / 2, y: Math.max(from.y, to.y) + 5, z: (from.z + to.z) / 2 };
+  const flight = apex(from, to, ctx);
+  const mid = flight ?? high;
   const axis = { from, to };
   return {
     intro: [shots.facePose(a), body(from)],
     follow: [shots.shoulderPose(a, 0.5), body(from)],
     reaction: [shots.facePose(b, 3.6), body(to)],
     aim: [shots.aimPose(from, [from, mid, to], 1), body(from)],
-    chase: [shots.chasePose(mid, to, to, axis, 1, ctx), [mid, shots.headOf(to, 0.5)]],
+    ...(flight
+      ? { chase: [shots.chasePose(mid, to, to, axis, 1, ctx), [mid, shots.headOf(to, 0.5)]] }
+      : {}),
     impact: [shots.impactPose(to, 3, [to], 0, ctx), [shots.headOf(to, 0.8)]],
     victory: [shots.victoryPose([a], 0, ctx), body(from)],
   } as const;
@@ -52,7 +76,9 @@ describe('camera framing rules on every map style', () => {
         const ctx = { lens, currentYaw: 0, sdf, water };
         snails.forEach((a, i) => {
           const b = snails[(i + 3) % snails.length]!;
-          for (const [kind, [pose, subjects]] of Object.entries(kinds(a, b, ctx))) {
+          for (const [kind, [pose, subjects]] of Object.entries(
+            kinds(a, b, ctx) as Record<string, readonly [CameraPose, Vec3[]]>,
+          )) {
             const q: ViewQuery = { subjects, sdf, occluders: [], lens };
             const view = offsetPose(pose, pickOffset(pose, q, 1.4, null));
             const r = judgeView(view, q);
