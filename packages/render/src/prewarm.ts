@@ -12,6 +12,9 @@ import type { GameView } from './view.js';
 /** Seconds after which the warm-up starts even if the scene is still being built. */
 const MAX_WAIT = 6;
 
+/** Wall-clock ms after which drawing is released whatever happened (stalled or lost loop). */
+const HARD_LIMIT = 12_000;
+
 const AT = { x: 0, y: -50, z: 0 };
 
 /** Stand-in items that make each lazily built layer create its materials. */
@@ -87,7 +90,6 @@ export function createPrewarm(
   let waited = 0;
   let started = false;
   let samples: ReturnType<typeof sampleLayers> | null = null;
-  let finished = false;
   const cancel = new AbortController();
   let done: () => void = () => undefined;
   let finished = false;
@@ -101,9 +103,20 @@ export function createPrewarm(
     // Once only: a late compile must not release the hold a newer match took on this view.
     if (finished) return;
     finished = true;
+    clearTimeout(limit);
     view.holdRendering?.(false);
-    finished = true;
     done();
+  };
+  // Not the frame clock: a slow phone advances it far behind real time, a lost context not at all.
+  const limit = setTimeout(finish, HARD_LIMIT);
+  const compile = (): void => {
+    if (!view.compile) return finish();
+    try {
+      samples = sampleLayers();
+      void view.compile(samples.group, cancel.signal).then(finish, finish);
+    } catch {
+      finish();
+    }
   };
   return {
     ready,
@@ -112,9 +125,7 @@ export function createPrewarm(
       waited += dt;
       if (waited < MAX_WAIT && !(state && terrain.idle && (props?.settled ?? true))) return;
       started = true;
-      if (!view.compile) return finish();
-      samples = sampleLayers();
-      void view.compile(samples.group, cancel.signal).then(finish, finish);
+      compile();
     },
     dispose: () => {
       cancel.abort();

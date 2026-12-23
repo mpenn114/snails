@@ -81,10 +81,7 @@ export interface MatchRendererDeps {
   random?: () => number;
   /** Name-tag texture factory for snail labels (inject in Node). */
   labelFactory?: LabelTextureFactory;
-  /**
-   * URL prefix (ending in `/`) the scenery models are served from, e.g. `./models/`. Without it
-   * no props are drawn (tests, headless use).
-   */
+  /** URL prefix (ending in `/`) of the scenery models; without it no props are drawn. */
   modelBaseUrl?: string;
   /** Model loader override (tests inject a fake; default fetches glTF with GLTFLoader). */
   modelLoader?: ModelLoader;
@@ -213,8 +210,8 @@ export class MatchRenderer {
     const { material, terrain } = this.makeTerrain(view, grid, { source, waterLevel, mapStyle });
     const snails = this.makeSnails(view, grid);
     snails.setWaterLevel(waterLevel);
-    const projectiles = makeProjectiles(q);
-    const items = makeItemLayers();
+    const projectiles = makeProjectiles(q),
+      items = makeItemLayers();
     const { areas, scheduled, crates, objects, hill } = items;
     const strands = makeStrands(q.particleScale, this.deps.random);
     const explosions = makeExplosions(q, grid, mapStyle, this.deps.random);
@@ -222,8 +219,8 @@ export class MatchRenderer {
     const props = makeProps(grid, waterLevel, q, mapStyle, this.deps.modelBaseUrl, loader);
     view.roots.entities.add(snails.group, snails.debrisGroup, ...(props ? [props.group] : []));
     const splashes = makeSplashes(view, source, waterLevel, this.deps.random);
-    const still = wantsStillCamera(this.deps.rigOptions);
-    const wind = makeScenery(grid, waterLevel, q.particleScale, still, this.deps.random);
+    const still = wantsStillCamera(this.deps.rigOptions),
+      wind = makeScenery(grid, waterLevel, q.particleScale, still, this.deps.random);
     const unlock = this.makeUnlock(view, snails);
     const effects = [projectiles, areas, scheduled, explosions, splashes, strands, crates].map(
       (l) => l.group,

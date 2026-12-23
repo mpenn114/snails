@@ -7,7 +7,6 @@ import { LOGO_CSS, logoSvg } from './logo.js';
 
 /** Short hints, one at a time under the bar. */
 export const LOADING_TIPS: readonly string[] = [
-  'On a phone? Turn it sideways for a wider view.',
   'Craters stay: dig a bunker, or dig the ground out from under a rival.',
   'Water is deadly. A small nudge near the edge beats a big blast.',
   'Watch the wind before a long lob.',
@@ -18,9 +17,12 @@ export const LOADING_TIPS: readonly string[] = [
 
 const TIP_MS = 3500;
 const POLL_MS = 100;
+/** The screen never outlives this, whatever the task does, ms. */
+export const LOADING_LIMIT_MS = 15_000;
+const FADE_MS = 400;
 
 const CSS = `${LOGO_CSS}
-.snl-load{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;box-sizing:border-box;pointer-events:none;
+.snl-load{position:absolute;inset:0;z-index:15;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;box-sizing:border-box;pointer-events:none;
   background:linear-gradient(165deg,#3a2f52,#2b2438 45%,#1e3a30);color:#fff6e4;font-family:var(--snl-font,system-ui);text-align:center;transition:opacity .35s}
 .snl-load.done{opacity:0}
 .snl-load .snl-logo{width:min(420px,76vw)}
@@ -38,6 +40,8 @@ export function showLoadingScreen(
   task: Promise<void> & { progress(): number },
 ): () => void {
   const doc = container.ownerDocument;
+  // A rematch while the last one was still loading: only one screen at a time.
+  container.querySelector('.snl-load')?.remove();
   const el = doc.createElement('div');
   el.className = 'snl-load';
   el.setAttribute('role', 'status');
@@ -59,12 +63,15 @@ export function showLoadingScreen(
   }, POLL_MS);
   const remove = (): void => {
     clearInterval(timer);
+    clearTimeout(limit);
     el.remove();
   };
-  void task.then(() => {
+  const leave = (): void => {
     bar.style.transform = 'scaleX(1)';
     el.classList.add('done');
-    setTimeout(remove, 400);
-  });
+    setTimeout(remove, FADE_MS);
+  };
+  const limit = setTimeout(leave, LOADING_LIMIT_MS);
+  void task.then(leave, leave);
   return remove;
 }
