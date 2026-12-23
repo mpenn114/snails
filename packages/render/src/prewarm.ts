@@ -87,7 +87,8 @@ export function createPrewarm(
   let waited = 0;
   let started = false;
   let samples: ReturnType<typeof sampleLayers> | null = null;
-  let disposed = false;
+  let finished = false;
+  const cancel = new AbortController();
   let done: () => void = () => undefined;
   let finished = false;
   const progress = (): number => {
@@ -97,6 +98,9 @@ export function createPrewarm(
   const ready = Object.assign(new Promise<void>((resolve) => (done = resolve)), { progress });
   view.holdRendering?.(true);
   const finish = (): void => {
+    // Once only: a late compile must not release the hold a newer match took on this view.
+    if (finished) return;
+    finished = true;
     view.holdRendering?.(false);
     finished = true;
     done();
@@ -104,16 +108,16 @@ export function createPrewarm(
   return {
     ready,
     updater: (dt, state) => {
-      if (started || disposed) return;
+      if (started || finished) return;
       waited += dt;
       if (waited < MAX_WAIT && !(state && terrain.idle && (props?.settled ?? true))) return;
       started = true;
       if (!view.compile) return finish();
       samples = sampleLayers();
-      void view.compile(samples.group).then(finish, finish);
+      void view.compile(samples.group, cancel.signal).then(finish, finish);
     },
     dispose: () => {
-      disposed = true;
+      cancel.abort();
       samples?.dispose();
       finish();
     },
