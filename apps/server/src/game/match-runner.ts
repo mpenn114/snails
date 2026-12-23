@@ -132,6 +132,8 @@ function viewerTeams(member: Member): readonly string[] {
   return member.role === 'controller' ? member.teamIds : [];
 }
 
+const isScreen = (member: Member): boolean => member.role === 'display';
+
 /**
  * Runs one match for a room: owns the {@link GameSession}, broadcasts its output to every
  * client, authorises intents (`perPlayer`: the turn's rotating commander; `hotSeat`: any phone
@@ -222,7 +224,7 @@ export class MatchRunner implements ActiveMatch {
         tick: this.session.tick,
         events: [...this.terrainLog],
       });
-    member.send(filterMessage(this.session.snapshot(), viewerTeams(member)));
+    member.send(filterMessage(this.session.snapshot(), viewerTeams(member), isScreen(member)));
     member.send(this.session.inventoryMessage());
     if (this.trial?.latest) member.send(this.trial.latest);
     const turn = this.session.currentTurn();
@@ -327,7 +329,8 @@ export class MatchRunner implements ActiveMatch {
   }
 
   private broadcast(msg: ServerMessage): void {
-    for (const m of this.room.members.values()) m.send(filterMessage(msg, viewerTeams(m)));
+    for (const m of this.room.members.values())
+      m.send(filterMessage(msg, viewerTeams(m), isScreen(m)));
   }
 
   private rejectNotYourTurn(member: Member): void {

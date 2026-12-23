@@ -41,6 +41,17 @@ const teamsOf = (m: unknown): Snapshot['teams'] => (m as Snapshot).teams;
 const typesOf = (m: unknown): string[] => (m as EventBatch).events.map((e) => e.type);
 
 describe('privacy filter', () => {
+  it('tells only the TV what each team is researching', () => {
+    const active = { techId: 'x', turnsLeft: 2, paid: 1 };
+    const msg = {
+      type: 'snapshot',
+      teams: [{ id: 'a', research: { active } }, { id: 'b' }],
+    } as unknown as Snapshot;
+    const tv = filterMessage(msg, [], true) as Snapshot;
+    expect(tv.teams?.[0]).toEqual({ id: 'a', current: { techId: 'x', turnsLeft: 2 } });
+    expect((filterMessage(msg, ['b']) as Snapshot).teams?.[0]).toEqual({ id: 'a' });
+  });
+
   it('strips every research object for a display but keeps researching flags', () => {
     const t = teamsOf(filterMessage(snap, []));
     expect(t?.map((e) => e.research)).toEqual([undefined, undefined]);
