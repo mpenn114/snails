@@ -125,10 +125,29 @@ export function resolveOcclusion(
   };
 }
 
+/** The first point from `from` towards `to` clear of rock, or `from` when there is none. */
+function firstFree(
+  from: Point3,
+  to: Point3,
+  sdf: SdfSampler,
+  clearance: number,
+  step: number,
+): Point3 {
+  const len = Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z);
+  for (let t = step; t < len; t += step) {
+    const k = t / len;
+    const x = from.x + (to.x - from.x) * k;
+    const y = from.y + (to.y - from.y) * k;
+    const z = from.z + (to.z - from.z) * k;
+    if (sdf(x, y, z) >= clearance) return { x, y, z };
+  }
+  return from;
+}
+
 /**
  * Last-resort guard for the final camera position: when it lies inside rock, slides it back
- * along the line to the target to the last free point. A target that is itself in rock is left
- * alone.
+ * along the line to the target to the last free point. When the target is itself in rock the
+ * lens takes the first free point towards it.
  */
 export function pullOutOfRock(
   target: Point3,
@@ -137,7 +156,8 @@ export function pullOutOfRock(
   clearance = 0.3,
   step = 0.25,
 ): Point3 {
-  if (sdf(pos.x, pos.y, pos.z) >= clearance || sdf(target.x, target.y, target.z) < 0) return pos;
+  if (sdf(pos.x, pos.y, pos.z) >= clearance) return pos;
+  if (sdf(target.x, target.y, target.z) < 0) return firstFree(pos, target, sdf, clearance, step);
   const dx = pos.x - target.x;
   const dy = pos.y - target.y;
   const dz = pos.z - target.z;

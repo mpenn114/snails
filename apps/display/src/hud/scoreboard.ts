@@ -1,4 +1,5 @@
-import { teamGlyphForColour } from '@snails/render';
+import { technologies } from '@snails/content-base';
+import { iconSvg, teamGlyphForColour } from '@snails/render';
 import type { TeamBar } from '../match/hud-model';
 import { esc, safeColour } from './text';
 
@@ -6,11 +7,7 @@ import { esc, safeColour } from './text';
 export function extraHtml(b: TeamBar): string {
   if (b.score !== null)
     return `<span class="extra">HILL <b class="score">${b.score}/${b.target ?? ''}</b></span>`;
-  if (b.idle)
-    return `<span class="extra busy idle" title="Nothing being researched">\u2697 RESEARCH!</span>`;
-  if (!b.techs && !b.researching) return '';
-  const tech = `\u2605 ${b.techs}${b.researching ? ' \u2022 researching' : ''}`;
-  return `<span class="extra${b.researching ? ' busy' : ''}">${tech}</span>`;
+  return b.techs ? `<span class="extra">\u2605 ${b.techs}</span>` : '';
 }
 
 /** One pip per snail, dead ones hollow. */
@@ -20,20 +17,37 @@ export function pipsHtml(b: TeamBar): string {
   return out + extraHtml(b);
 }
 
+const techNames = new Map(technologies.map((t) => [t.id, t.name]));
+
+/** What the team is researching, as a small cell under its score; empty when idle. */
+export function researchHtml(b: TeamBar): string {
+  const now = b.current;
+  if (!now) return '';
+  const turns = `${now.turnsLeft} turn${now.turnsLeft === 1 ? '' : 's'}`;
+  return (
+    `${iconSvg(now.techId)}<span class="tech">${esc(techNames.get(now.techId) ?? now.techId)}</span>` +
+    `<b>${turns}</b>`
+  );
+}
+
 /** Static shell of a team card. */
 export function cardHtml(b: TeamBar): string {
   const glyph = teamGlyphForColour(b.colour) || '\u25cf';
   return (
     `<div class="badge">${glyph}</div><div class="body"><div class="row">` +
     `<span class="name">${esc(b.name)}</span><span class="hp">${Math.round(b.health)}</span></div>` +
-    `<div class="hbar"><i class="ghost"></i><i class="fill"></i></div><div class="pips">${pipsHtml(b)}</div></div>`
+    `<div class="hbar"><i class="ghost"></i><i class="fill"></i></div><div class="pips">${pipsHtml(b)}</div>` +
+    `<div class="research">${researchHtml(b)}</div></div>`
   );
 }
+
+const DARK_TEAMS = new Set(['#1a46c8', '#660044']);
 
 interface Card {
   el: HTMLElement;
   health: number;
   pips: string;
+  research: string;
 }
 
 /** Keyed team cards: kept in the DOM so health drains animate. */
@@ -46,9 +60,11 @@ export function mountScoreboard(root: HTMLElement): { update: (bars: readonly Te
     const el = document.createElement('div');
     el.className = 'card plate';
     el.style.setProperty('--tc', safeColour(b.colour));
+    // Dark shell colours need a pale glyph on its badge.
+    if (DARK_TEAMS.has(b.colour.toLowerCase())) el.style.setProperty('--tg', 'var(--snl-paper)');
     el.innerHTML = cardHtml(b);
     board.appendChild(el);
-    return { el, health: b.health, pips: pipsHtml(b) };
+    return { el, health: b.health, pips: pipsHtml(b), research: researchHtml(b) };
   };
   const paint = (c: Card, b: TeamBar): void => {
     const q = <T extends Element>(s: string): T => c.el.querySelector(s) as unknown as T;
@@ -58,6 +74,8 @@ export function mountScoreboard(root: HTMLElement): { update: (bars: readonly Te
     q<HTMLElement>('.hp').textContent = String(Math.round(b.health));
     const pips = pipsHtml(b);
     if (pips !== c.pips) q<HTMLElement>('.pips').innerHTML = c.pips = pips;
+    const research = researchHtml(b);
+    if (research !== c.research) q<HTMLElement>('.research').innerHTML = c.research = research;
     c.el.classList.toggle('active', b.active);
     c.el.classList.toggle('out', b.alive === 0);
     if (b.health < c.health) {

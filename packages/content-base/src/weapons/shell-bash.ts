@@ -20,7 +20,7 @@ export const shellBash = {
       type: 'damage',
       radius: 0.9,
       maxDamage: 30,
-      knockback: 19,
+      knockback: 11,
       falloff: 'linear',
       announce: false,
     },

@@ -1,6 +1,7 @@
 import { LIGHTING } from './style/palette.js';
 import { configureRenderer } from './style/renderer-setup.js';
 import * as THREE from 'three';
+import { thinInstances, type RenderBudget } from './perf/render-budget.js';
 import {
   applyQuality,
   qualitySettings,
@@ -15,7 +16,7 @@ import {
   type RendererLike,
   type RenderStateSource,
 } from './render-loop.js';
-import { compileFor } from './view-compile.js';
+import { compileFor, keepPrograms } from './view-compile.js';
 import {
   createPostController,
   type PostController,
@@ -81,6 +82,8 @@ export interface GameView {
   compile?(extra: THREE.Object3D, signal?: AbortSignal): Promise<void>;
   /** Switches the cosmetic time-of-day look. */
   setMood(mood: MoodName): void;
+  /** Applies the adaptive costs: resolution, shadow rate, ambient occlusion and grass. */
+  setBudget?(budget: RenderBudget): void;
   /** Switches tier at runtime (pixel ratio, shadow flag, draw distance); see applyQuality. */
   setTier(tier: QualityTier): void;
   dispose(): void;
@@ -202,14 +205,19 @@ export function createGameViewWith(deps: GameViewDeps): GameView {
   };
 }
 
+/** One renderer per canvas, so a rematch keeps the linked programs. */
+const renderers = new WeakMap<HTMLCanvasElement, THREE.WebGLRenderer>();
 /** Creates a WebGL renderer on a canvas, builds the view and starts rAF rendering. */
 export function createGameView(canvas: HTMLCanvasElement, opts: GameViewOptions): GameView {
   const q = qualitySettings(opts.tier, window.devicePixelRatio);
-  const renderer = new THREE.WebGLRenderer({
-    canvas,
-    antialias: q.antialias,
-    ...(opts.powerPreference ? { powerPreference: opts.powerPreference } : {}),
-  });
+  const renderer =
+    renderers.get(canvas) ??
+    new THREE.WebGLRenderer({
+      canvas,
+      antialias: q.antialias,
+      ...(opts.powerPreference ? { powerPreference: opts.powerPreference } : {}),
+    });
+  renderers.set(canvas, renderer);
   configureRenderer(renderer);
   opts.onRenderer?.(renderer);
   renderer.shadowMap.enabled = q.shadows;
@@ -233,5 +241,47 @@ export function createGameView(canvas: HTMLCanvasElement, opts: GameViewOptions)
     ...(opts.waterLevel !== undefined ? { waterLevel: opts.waterLevel } : {}),
   });
   view.resize(canvas.clientWidth || 1, canvas.clientHeight || 1);
+  view.setBudget = budgetSetter(view, renderer);
+  return keepingRenderer(view, renderer);
+}
+
+/** Disposing the view leaves the renderer (and its programs) for the next match. */
+function keepingRenderer(view: GameView, renderer: THREE.WebGLRenderer): GameView {
+  const dispose = view.dispose.bind(view);
+  view.dispose = () => {
+    keepPrograms(renderer);
+    const free = renderer.dispose.bind(renderer);
+    renderer.dispose = () => undefined;
+    dispose();
+    renderer.dispose = free;
+  };
   return view;
+}
+
+/** Resolution, shadow refresh rate, ambient occlusion and grass, all without recompiling. */
+function budgetSetter(view: GameView, renderer: THREE.WebGLRenderer): (b: RenderBudget) => void {
+  let budget: RenderBudget | null = null;
+  let frame = 0;
+  const apply = (): void => {
+    if (!budget) return;
+    const ratio = view.quality.pixelRatio * budget.resolution;
+    // Compared with the renderer, not remembered: a tier change resets the ratio.
+    if (renderer.getPixelRatio() !== ratio) {
+      const canvas = renderer.domElement;
+      renderer.setPixelRatio(ratio);
+      view.resize(canvas.clientWidth || 1, canvas.clientHeight || 1);
+    }
+    renderer.shadowMap.autoUpdate = false;
+    if (frame % budget.shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
+    view.loop.setAmbientOcclusion(budget.ao);
+    // Grass is planted after the view is built, so look again now and then.
+    if (frame % 120 === 0) thinInstances(view.roots.entities, budget.grass);
+    frame++;
+  };
+  view.addUpdater(apply);
+  return (b) => {
+    budget = b;
+    frame = 0;
+    apply();
+  };
 }

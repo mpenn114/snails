@@ -6,12 +6,18 @@ const errors = [];
 let browser;
 const { server, base } = await startServer();
 
-/** Holds a pad button for a moment (the app polls once per frame, so give it a few). */
+/** Waits until the page has drawn `n` more frames (software GL can take over a second for one). */
+const drawn = (page, n = 3) =>
+  page.evaluate(async (count) => {
+    for (let i = 0; i < count; i++) await new Promise((r) => requestAnimationFrame(r));
+  }, n);
+
+/** Holds a pad button for `ms` and at least three frames, since the app polls once per frame. */
 async function press(page, button, ms = 500) {
   await page.evaluate((b) => window.__pad.add(b), button);
-  await page.waitForTimeout(ms);
+  await Promise.all([page.waitForTimeout(ms), drawn(page)]);
   await page.evaluate((b) => window.__pad.delete(b), button);
-  await page.waitForTimeout(500);
+  await Promise.all([page.waitForTimeout(500), drawn(page)]);
 }
 const focused = (page) =>
   page.evaluate(() => {
@@ -49,6 +55,7 @@ try {
   await press(page, 0);
   await page.waitForSelector('.lh-weapons', { timeout: 180000 });
   step('match started from the pad');
+  await press(page, 6, 900);
   await press(page, 2, 900);
   await until(
     'the pad shot is fired',

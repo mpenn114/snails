@@ -11,6 +11,8 @@ const BRANCHES = [
 
 const byId = new Map(technologies.map((t) => [t.id, t]));
 
+const turns = (n: number): string => `${n} turn${n === 1 ? '' : 's'}`;
+
 /**
  * The research tree of the person at the computer, as a panel.
  * @param setting research preset of the match
@@ -26,13 +28,13 @@ export function researchHtml(setting: 'on' | 'fast', entry: WireTeamEntry | unde
     let note = '';
     if (team.researched.includes(def.id)) [cls, note] = ['researched', 'Researched'];
     else if (r.active?.techId === def.id)
-      [cls, note] = ['active', `${r.active.turnsLeft} turns left`];
+      [cls, note] = ['active', `${turns(r.active.turnsLeft)} left`];
     else if (r.queue.includes(def.id)) [cls, note] = ['queued', 'Queued (select to cancel)'];
     else {
       const check = canResearch(state, team, def, { get: (id) => byId.get(id) });
       cls = check.ok ? 'available' : 'locked';
       note = check.ok
-        ? `${techCost(state, team, def)} calcium, ${techTurns(state, def)} turns`
+        ? `${techCost(state, team, def)} calcium, ${turns(techTurns(state, def))}`
         : check.message;
     }
     return `<button type="button" class="s-btn lh-tech ${cls}" data-tech="${def.id}" data-state="${cls}" title="${def.description}"><b>${def.name}</b><small>${note}</small></button>`;

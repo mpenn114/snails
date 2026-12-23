@@ -184,7 +184,7 @@ unlocks, crates and match settings.
 | 1 | Pebble Toss | Projectile | Plain stone lobbed with power control. | 40 direct, r=3.5 m | Infinite ammo; the default. |
 | 2 | Salt Shaker | Projectile | Cluster of 5 salt grains, spread by power. Salt is the snail's nemesis. | 18 each, r=1.5 m | Salt does an extra 4 damage per turn to the target for 2 turns (burn-like). |
 | 3 | Slime Grenade | Thrown | 3 s fuse; bursts into sticky goo. | 48, r=3.5 m | Goo slows snails in radius by 50% for 1 turn. |
-| 4 | Pebble Roller | Bouncing | Heavy round stone; rolls downhill and bounces; 4 s fuse. | 45, r=3 m | 3 uses. Great on slopes; terrain-dependent. Terrain never detonates it (bounce motion); only the fuse or a snail does. |
+| 4 | Pebble Roller | Bouncing | Heavy round stone; rolls downhill and bounces; 4 s fuse. | 45, r=3 m | 2 uses. Great on slopes; terrain-dependent. Terrain never detonates it (bounce motion); only the fuse or a snail does. |
 | 5 | Radula Missile | Guided | Launches; player steers left/right with the joystick for 4 s. | 60, r=3 m | Short guidance window; wind has a strong effect. |
 | 6 | Spore Cloud | Area | Mushroom spore canister. Cloud lingers 3 turns. | 6 per turn start, r=4 m | Ignores shell retreat. Blown by wind. |
 | 7 | Shell Drill | Digger | Spinning drill tunnels 8 m in the aimed direction. | 0 (25 if it hits a snail) | Escape and flank tool. Tube 1.6 m wide; rock stops it (carve power 20 < rock 30). |
@@ -242,7 +242,7 @@ Both fall if the ground under them is carved away and are lost in water.
 - **Last team standing** (Classic).
 - **First to research goal** (Research race).
 - **Hold the zone** (King of the Hill).
-- **Sudden death:** From round 20 (configurable, or off), water rises 0.6 m per round (a share at
+- **Sudden death:** From round 9 (configurable, or off), water rises 0.6 m per round (a share at
   every turn start) and/or max health of every snail falls to 1 over 5 rounds, per the
   sudden-death type setting (water, drain, or both; default both). The display announces it.
   Ensures every match ends.

@@ -19,7 +19,7 @@ export const eggTimer = {
       telegraph: { radius: 3, style: 'strike' },
       effects: [
         { type: 'carve', radius: 2, power: 20 },
-        { type: 'damage', radius: 4, maxDamage: 75, knockback: 14, falloff: 'linear' },
+        { type: 'damage', radius: 4, maxDamage: 75, knockback: 12, falloff: 'linear' },
       ],
     },
   ],

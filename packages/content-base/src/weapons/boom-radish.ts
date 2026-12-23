@@ -26,10 +26,10 @@ export const boomRadish = {
       telegraph: { radius: 4.5, style: 'radish' },
       effects: [
         { type: 'carve', radius: 3.5, power: 60 },
-        { type: 'damage', radius: 4.5, maxDamage: 75, knockback: 18, falloff: 'linear' },
+        { type: 'damage', radius: 4.5, maxDamage: 75, knockback: 13, falloff: 'linear' },
       ],
     },
   ],
-  aiHint: { radius: 4.5, maxDamage: 75, knockback: 18 },
+  aiHint: { radius: 4.5, maxDamage: 75, knockback: 13 },
   ammo: 1,
 } satisfies WeaponDefinition;

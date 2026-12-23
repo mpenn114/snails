@@ -165,3 +165,10 @@ Time-slicing keeps the worker under a per-turn CPU limit (default 200 ms) even o
   [technology-research.md](technology-research.md).
 - **Fuzzing:** random weapons, maps and settings catch crashes in `planTurn`.
 - Failures reproduce with the printed seed, replayed in the display for debugging.
+
+## Balance benchmark
+
+`pnpm sim:bench [--matches 12] [--styles canyon,island] [--teams 2]` plays the real CPU brain with
+mixed difficulties on each terrain style (one process per style) and prints median and p90 rounds,
+first-mover win rate, stalemates, idle turns and each weapon's share of damage. Use it, not
+`sim:balance` (a bot that never moves and ignores terrain when aiming), to judge match length.

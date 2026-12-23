@@ -6,6 +6,8 @@ import type { PostConfig } from './post-config.js';
 export interface FrameRenderer {
   /** Renders the scene through the chain; `dt` is seconds since the last frame. */
   render(dt: number): void;
+  /** Skips or restores the ambient occlusion pass, where there is one. */
+  setAmbientOcclusion?(on: boolean): void;
   /** Resizes the chain's buffers (CSS pixels; the renderer's pixel ratio applies). */
   setSize(width: number, height: number): void;
   /** Releases all GPU resources. */
@@ -61,7 +63,7 @@ function addAo(
   m: PostModules,
 ) {
   const ao = deps.config.ao;
-  if (!ao) return;
+  if (!ao) return null;
   const pass = new m.n8ao.N8AOPostPass(deps.scene, deps.camera, deps.width, deps.height);
   pass.setQualityMode('Medium');
   pass.configuration.halfRes = true;
@@ -71,6 +73,7 @@ function addAo(
   // Occlusion tints towards blue-violet rather than black.
   pass.configuration.color = new Color(ao.color);
   composer.addPass(pass);
+  return pass;
 }
 
 function buildEffects(cfg: PostConfig, pp: Pp): InstanceType<Pp['Effect']>[] {
@@ -112,13 +115,16 @@ export async function createPostPipeline(deps: PostPipelineDeps): Promise<FrameR
     multisampling: 0,
   });
   composer.addPass(new pp.RenderPass(deps.scene, deps.camera));
-  addAo(composer, deps, modules);
+  const ao = addAo(composer, deps, modules);
   composer.addPass(new pp.EffectPass(deps.camera, ...buildEffects(deps.config, pp)));
   const smaa = new pp.SMAAEffect({ preset: pp.SMAAPreset.HIGH });
   composer.addPass(new pp.EffectPass(deps.camera, smaa));
   composer.setSize(deps.width, deps.height, false);
   return {
     render: (dt) => composer.render(dt),
+    setAmbientOcclusion: (on) => {
+      if (ao) ao.enabled = on;
+    },
     setSize: (w, h) => composer.setSize(w, h, false),
     dispose: () => composer.dispose(),
   };

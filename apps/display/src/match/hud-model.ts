@@ -22,8 +22,8 @@ export interface TeamBar {
   /** Completed technologies, and whether research is running. */
   techs: number;
   researching: boolean;
-  /** Could be researching and is not. */
-  idle?: boolean;
+  /** The tech in progress. */
+  current?: { techId: string; turnsLeft: number };
 }
 
 /** The snail that plays next. */
@@ -37,7 +37,7 @@ export interface NextUp {
 export interface TeamResearchInfo {
   id: string;
   researching?: boolean | undefined;
-  idle?: boolean | undefined;
+  current?: { techId: string; turnsLeft: number } | undefined;
   researched?: readonly string[] | undefined;
 }
 
@@ -109,7 +109,7 @@ export function hudFromSnapshot(
       total: t.snails.length,
       techs: research?.researched?.length ?? 0,
       researching: research?.researching === true,
-      ...(research?.idle ? { idle: true } : {}),
+      ...(research?.current ? { current: research.current } : {}),
       name: t.name,
       colour: t.colour,
       health,

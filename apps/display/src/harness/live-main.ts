@@ -1,5 +1,6 @@
 import { MatchRenderer, QUALITY_TIERS, createGameView, pickDefaultTier } from '@snails/render';
 import type { QualityTier } from '@snails/render';
+import type { MapSize, TerrainStyle } from '@snails/core';
 import { createFakeServer } from './fake-server';
 import { createFrameStats } from './frame-stats';
 import { createOverlay } from './overlay';
@@ -62,6 +63,10 @@ const server = createFakeServer({
   seed: num('seed', 1),
   speed: num('speed', 1),
   snapshotEvery: num('snapshotEvery', 3),
+  teams: num('teams', 4),
+  snailsPerTeam: num('snails', 4),
+  ...(params.has('style') ? { style: params.get('style') as TerrainStyle } : {}),
+  ...(params.has('size') ? { size: params.get('size') as MapSize } : {}),
   sink: {
     onInit: (init) => renderer.init(init),
     onSnapshot: (s) => void renderer.pushSnapshot(s),

@@ -17,7 +17,10 @@ export const CLICK_SLOP = 8;
 /** Power change per wheel notch. */
 export const WHEEL_POWER = 0.04;
 
-/** Mouse: move to aim (both axes), wheel sets power, left click fires. Dragging is the camera's. */
+/**
+ * Mouse: right click toggles aim, moving then aims, wheel sets power, left click fires.
+ * Dragging is the camera's.
+ */
 function bindMouse(el: HTMLElement, sink: InputSink): () => void {
   let last: { x: number; y: number } | null = null;
   let press: { x: number; y: number } | null = null;
@@ -27,12 +30,13 @@ function bindMouse(el: HTMLElement, sink: InputSink): () => void {
   };
   const leave = (): void => void (last = null);
   const down = (e: PointerEvent): void => {
-    press = e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
+    press = e.button === 0 || e.button === 2 ? { x: e.clientX, y: e.clientY } : null;
   };
   const up = (e: PointerEvent): void => {
     if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) <= CLICK_SLOP) {
-      sink.press('shoot');
-      sink.release('shoot');
+      const a: Action = e.button === 2 ? 'aimMode' : 'shoot';
+      sink.press(a);
+      sink.release(a);
     }
     press = null;
   };
