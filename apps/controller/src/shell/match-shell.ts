@@ -117,7 +117,7 @@ function mountInput(
   parent: HTMLElement,
   client: ControllerClient,
   deps: ReturnType<typeof controlDeps>,
-  view: Pick<Parameters<typeof mountControls>[2], 'screenFacing' | 'onAimingChange'>,
+  view: Pick<Parameters<typeof mountControls>[2], 'screenFacing'>,
 ): () => void {
   const disposeMemory = deps.aimStore ? mountAimMemory(client, deps.aimStore) : null;
   const disposeControls = mountControls(parent, client, { ...deps, ...view });
@@ -136,7 +136,6 @@ function mountSession(client: ControllerClient, screen: HTMLElement, playerId: s
   const facing = trackScreenFacing(client, () => phone.handle.cameraYaw());
   const disposeControls = mountInput(controls, client, controlDeps(playerId, aimStore), {
     screenFacing: facing.screenFacing,
-    onAimingChange: (a) => phone.handle.setAiming(a),
   });
   const showLobby = () => mountLobbyView(screen, playerId, (m) => client.send(m));
   const disposeSpectate = mountSpectate(modal, client, playerId, () => {

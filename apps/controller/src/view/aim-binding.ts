@@ -5,7 +5,7 @@ import type { ViewCameraMode } from './camera-modes';
 export interface AimCameraLike {
   readonly mode: ViewCameraMode;
   setAimLatched(latched: boolean): void;
-  setLocalAim(angle: number | null): void;
+  setLocalAim(aim: { angle?: number; facing?: number; zoom?: number } | null): void;
   onModeChange(fn: (mode: ViewCameraMode) => void): () => void;
 }
 
@@ -18,7 +18,7 @@ export interface AimCameraLike {
  */
 export function bindAimMode(camera: AimCameraLike, store: AimStore): () => void {
   const toCamera = (s: Readonly<AimState>): void => {
-    camera.setLocalAim(s.aim?.angle ?? null);
+    camera.setLocalAim({ ...s.aim, zoom: s.zoom });
     const want = s.myTurn && s.aimMode;
     camera.setAimLatched(want);
     // The camera refused (a shot is in flight): do not leave the button stuck on.

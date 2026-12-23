@@ -122,6 +122,8 @@ const adapter = new MatchAdapter({
     }
   },
 });
+// Read by e2e/human to tell whether the active snail is on screen.
+(window as unknown as { __snailsCamera: unknown }).__snailsCamera = () => renderer.cameraRig?.camera;
 (window as unknown as { __snailsTerrain: unknown }).__snailsTerrain = createTerrainProbe(
   () => renderer.terrainReplica,
 );

@@ -46,7 +46,7 @@ export class MatchOverlay {
 
   constructor(private readonly deps: MatchOverlayDeps) {
     const doc = deps.doc ?? document;
-    this.camera = new CameraController(deps.rig);
+    this.camera = new CameraController(deps.rig, deps.now);
     this.name = rosterNamer(deps.teams);
     this.gestures = new GestureTracker(() => deps.rig.pose().distance);
     this.hud = new HudView(doc, { onModeButton: () => this.camera.cycle() });
