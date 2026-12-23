@@ -150,7 +150,7 @@ function build(o: AiMatchOptions, turnCap: number): Run {
       name: (TEAM_IDS[i] as string).toUpperCase(),
       colour: COLOURS[i] as string,
     })),
-    terrain: aiTerrainConfig(o.style),
+    terrain: aiTerrainConfig(o.style, o.teams.length * (o.snailsPerTeam ?? 2)),
     turn: { maxTurns: turnCap },
     weapons: r.weapons.list(),
     statuses: r.statuses.list(),
