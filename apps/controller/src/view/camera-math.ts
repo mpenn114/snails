@@ -15,6 +15,8 @@ export interface AimCameraOptions {
   eyeHeight: number;
   /** How far behind the snail's position the eye sits along its facing (metres). */
   eyeBack: number;
+  /** How far to the snail's right the eye stands. */
+  eyeSide: number;
   /** Distance from the eye to the look-at point (the orbit radius of the rig). */
   lookDistance: number;
   /** View tilt at zero aim elevation (negative looks down, keeping the snail and ground in frame). */
@@ -28,12 +30,13 @@ export interface AimCameraOptions {
 
 /** Default aim camera tuning: close over the shoulder, the snail large in the lower third. */
 export const DEFAULT_AIM_CAMERA: AimCameraOptions = {
-  eyeHeight: 2.7,
-  eyeBack: 5,
+  eyeHeight: 3.7,
+  eyeBack: 6,
+  eyeSide: 2.4,
   lookDistance: 10,
-  baseLook: -0.27,
+  baseLook: -0.32,
   lookGain: 0.25,
-  minLook: -0.36,
+  minLook: -0.42,
   maxLook: 0.05,
 };
 
@@ -56,10 +59,13 @@ export function aimPose(
   const look = Math.min(o.maxLook, Math.max(o.minLook, o.baseLook + aimAngle * o.lookGain));
   const fx = Math.cos(facing);
   const fz = -Math.sin(facing);
+  // Stepped to the right, so the arc reads as a curve and the snail does not hide its end.
+  // A narrow (portrait, zoom below 1) screen has room for less of a step.
+  const side = (o.eyeSide / zoom) * (zoom < 1 ? 0.45 : 1);
   const eye = {
-    x: snail.x - (fx * o.eyeBack) / zoom,
+    x: snail.x - (fx * o.eyeBack) / zoom - fz * side,
     y: snail.y + o.eyeHeight / Math.sqrt(zoom),
-    z: snail.z - (fz * o.eyeBack) / zoom,
+    z: snail.z - (fz * o.eyeBack) / zoom + fx * side,
   };
   const horizontal = Math.cos(look) * o.lookDistance;
   return {

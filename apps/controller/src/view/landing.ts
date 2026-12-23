@@ -16,6 +16,8 @@ export interface Landing {
   /** Horizontal distance from the shooter (metres). */
   range: number;
   hits: LandingSnail[];
+  /** Horizontal distance from the impact to the nearest living enemy; null when none is left. */
+  nearest: number | null;
 }
 
 /** Works out the landing of one aim against the latest snapshot and the local terrain. */
@@ -48,5 +50,10 @@ export function computeLanding(
     friend: team.snails.some((s) => s.id === h.snailId),
   }));
   const range = Math.hypot(shot.impact.x - snail.position.x, shot.impact.z - snail.position.z);
-  return { impact: shot.impact, range, hits };
+  const { x, z } = shot.impact;
+  const gaps = snapshot.teams
+    .filter((t) => t !== team)
+    .flatMap((t) => t.snails.filter((s) => s.alive))
+    .map((s) => Math.hypot(s.position.x - x, s.position.z - z));
+  return { impact: shot.impact, range, hits, nearest: gaps.length ? Math.min(...gaps) : null };
 }

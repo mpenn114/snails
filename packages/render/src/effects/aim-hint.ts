@@ -116,7 +116,7 @@ function buildParts(seeThrough: boolean): Parts {
   const dotGeo = new THREE.PlaneGeometry(1, 1);
   const markGeo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
   const dotMat = createDotMaterial(PALETTE.uiInk, seeThrough);
-  const markMat = createMarkerMaterial(PALETTE.uiInk);
+  const markMat = createMarkerMaterial(PALETTE.uiPaper);
   const dots = new THREE.InstancedMesh(dotGeo, dotMat, MAX_DOTS);
   dots.frustumCulled = false;
   dots.renderOrder = 11;

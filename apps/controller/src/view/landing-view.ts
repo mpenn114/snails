@@ -40,25 +40,24 @@ export interface InsetScene {
   positions: ReadonlyMap<string, Point>;
 }
 
-/** Time between two live renders of the inset (ms). */
-const RENDER_EVERY_MS = 140;
-
-const CSS = `.ctl-land{position:absolute;z-index:5;top:calc(72px + env(safe-area-inset-top));right:calc(84px + env(safe-area-inset-right));width:168px;display:none;pointer-events:none;
+const CSS = `.ctl-land{position:absolute;z-index:5;top:calc(8px + env(safe-area-inset-top));left:calc(104px + env(safe-area-inset-left));width:168px;display:none;pointer-events:none;
   border-radius:14px;overflow:hidden;background:var(--snl-ink);border:2.5px solid var(--snl-paper);box-shadow:0 6px 18px rgba(0,0,0,.4);color:var(--snl-paper);font:800 var(--snl-text-xs) var(--snl-font)}
 .ctl-land.on{display:block}
-.ctl-land canvas{display:block;width:168px;height:112px}
-.ctl-land.flat canvas{display:none}
+.ctl-land canvas{display:block;width:168px;height:96px}
 .ctl-land ul{list-style:none;margin:0;padding:4px 8px}
 .ctl-land li{display:flex;justify-content:space-between;gap:8px;white-space:nowrap}
 .ctl-land li span{overflow:hidden;text-overflow:ellipsis}
 .ctl-land li b{color:#ffd23e}.ctl-land li.friend b{color:#ff6a4a}
-@media (orientation:portrait){.ctl-land{right:calc(84px + env(safe-area-inset-right));top:calc(140px + env(safe-area-inset-top))}}`;
+@media (orientation:portrait){.ctl-land{left:calc(12px + env(safe-area-inset-left));top:calc(236px + env(safe-area-inset-top))}}`;
 
 /** Text of the read-out: who is in the blast and for how much, or a miss. */
 export function landingLines(l: Landing): { text: string; value: string; friend: boolean }[] {
   const head = `${Math.round(l.range)} m`;
-  if (l.hits.length === 0) return [{ text: head, value: 'miss', friend: false }];
-  return l.hits.slice(0, 3).map((h) => ({ text: h.name, value: `-${h.damage}`, friend: h.friend }));
+  const lines = l.hits.length
+    ? l.hits.slice(0, 2).map((h) => ({ text: h.name, value: `-${h.damage}`, friend: h.friend }))
+    : [{ text: head, value: 'miss', friend: false }];
+  if (l.nearest === null) return lines;
+  return [...lines, { text: 'Nearest foe', value: `${Math.round(l.nearest)} m`, friend: false }];
 }
 
 /** The landing cam: a small live view of the predicted impact with the damage read-out. */
@@ -79,7 +78,7 @@ export class LandingView {
     style.textContent = CSS;
     this.canvas = doc.createElement('canvas');
     this.canvas.width = 336;
-    this.canvas.height = 224;
+    this.canvas.height = 192;
     this.list = doc.createElement('ul');
     this.root.append(style, this.canvas, this.list);
     parent.append(this.root);
@@ -110,18 +109,13 @@ export class LandingView {
     );
   }
 
-  /** Without a picture (weak phones) only the read-out shows. */
-  flat(on: boolean): void {
-    this.root.classList.toggle('flat', on);
-  }
-
   /**
    * Call once per frame before the main render: every so often draws the impact into a corner of
    * the game canvas and copies it out, to be painted over by the frame that follows.
    */
-  render(now: number, s: InsetScene): void {
+  render(now: number, every: number, s: InsetScene): void {
     const l = this.landing;
-    const ctx = l && now - this.drawnAt >= RENDER_EVERY_MS ? this.canvas.getContext('2d') : null;
+    const ctx = l && now - this.drawnAt >= every ? this.canvas.getContext('2d') : null;
     if (!l || !ctx) return;
     this.drawnAt = now;
     const { renderer: gl, camera } = s;

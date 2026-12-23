@@ -28,7 +28,9 @@ export const CONTROLS_CSS = `
 .ctl-power-pct{padding:1px 8px;border-radius:999px;background:var(--snl-ink);color:var(--snl-paper);font:900 var(--snl-text-s) var(--snl-font);font-variant-numeric:tabular-nums}
 .ctl-power:focus-visible{outline:3px solid var(--snl-foam);border-radius:12px}
 .ctl.aiming .ctl-nudge{display:grid}
-.ctl-nudge{position:absolute;left:calc(12px + env(safe-area-inset-left));bottom:calc(12px + var(--safe-b));grid-template:'. u .' 'l . r' '. d .'/repeat(3,48px);gap:2px}
+@media (orientation:portrait){body:has(.ctl.aiming) .spec-hp{display:none}}
+.ctl-nudge svg{width:20px;height:20px;pointer-events:none}
+.ctl-nudge{position:absolute;left:calc(12px + env(safe-area-inset-left));bottom:calc(12px + var(--safe-b));grid-template-areas:'. u .' 'l . r' '. d .';grid-template-columns:48px 48px 48px;gap:2px}
 .ctl-nudge button{width:48px;height:48px;border-radius:14px;border:2px solid rgba(var(--snl-paper-rgb),.5);background:rgba(var(--snl-ink-rgb),.7);color:var(--snl-paper);font:700 18px var(--snl-font);cursor:pointer}
 .ctl-nudge button:active{background:var(--snl-accent);color:var(--snl-ink)}
 .ctl-nudge [data-n=up]{grid-area:u}.ctl-nudge [data-n=down]{grid-area:d}.ctl-nudge [data-n=left]{grid-area:l}.ctl-nudge [data-n=right]{grid-area:r}

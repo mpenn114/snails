@@ -131,7 +131,7 @@ describe('camera maths', () => {
     expect(angleDiff(0, 1)).toBe(1);
   });
 
-  it('aimPose is an eye-level camera behind the snail looking along its facing', () => {
+  it('aimPose looks along the facing from behind, over the snail's right shoulder', () => {
     const o = DEFAULT_AIM_CAMERA;
     const a = aimPose({ x: 1, y: 2, z: 3 }, 0, 0);
     expect(a.yaw).toBeCloseTo(Math.PI);
@@ -139,7 +139,7 @@ describe('camera maths', () => {
     const cam = poseCamera(a);
     expect(cam.x).toBeCloseTo(1 - o.eyeBack);
     expect(cam.y).toBeCloseTo(2 + o.eyeHeight);
-    expect(cam.z).toBeCloseTo(3);
+    expect(cam.z).toBeCloseTo(3 + o.eyeSide);
     // The look-at point is ahead of the eye and a little below it.
     expect(a.target.x).toBeGreaterThan(1);
     expect(a.target.y).toBeLessThan(2 + o.eyeHeight);

@@ -3,16 +3,20 @@ import { iconSvg } from '@snails/render';
 import { NUDGE_STEP, turnAim, type AimDirection } from './aim-math';
 import { tryCapture } from '../platform/pointer';
 
+/** A chevron drawn inline (no font glyph to go missing), turned clockwise from "up". */
+const arrow = (deg: number): string =>
+  `<svg viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(${deg}deg)"><path d="M4 16l8-9 8 9" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
 /** Markup of the aiming extras: power slider, nudge arrows and the next-target button. */
 export const AIM_PANEL_HTML = `
   <div class="ctl-power" role="slider" tabindex="0" aria-label="Shot power" aria-orientation="vertical"
     aria-valuemin="0" aria-valuemax="100"><div class="ctl-power-track"><div class="ctl-power-fill"></div>
     <div class="ctl-power-knob"></div></div><output class="ctl-power-pct"></output></div>
   <div class="ctl-nudge">
-    <button type="button" data-n="up" aria-label="Aim a touch higher">&#9650;</button>
-    <button type="button" data-n="left" aria-label="Aim a touch left">&#9664;</button>
-    <button type="button" data-n="right" aria-label="Aim a touch right">&#9654;</button>
-    <button type="button" data-n="down" aria-label="Aim a touch lower">&#9660;</button>
+    <button type="button" data-n="up" aria-label="Aim a touch higher">${arrow(0)}</button>
+    <button type="button" data-n="left" aria-label="Aim a touch left">${arrow(270)}</button>
+    <button type="button" data-n="right" aria-label="Aim a touch right">${arrow(90)}</button>
+    <button type="button" data-n="down" aria-label="Aim a touch lower">${arrow(180)}</button>
   </div>
   <button type="button" class="ctl-next">${iconSvg('ui:aim')}<span>Next target</span></button>`;
 

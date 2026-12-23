@@ -17,7 +17,7 @@ export interface AimViewDeps {
   container: HTMLElement;
   /** The WebGL renderer, once there is one. */
   gl: () => InsetRenderer | null;
-  /** True on a struggling phone: no live inset, only the read-out. */
+  /** True on a struggling phone: the inset refreshes rarely. */
   weak: () => boolean;
   /** Share of the arc to show (the host's aim help). */
   reach: () => number;
@@ -26,6 +26,9 @@ export interface AimViewDeps {
 
 /** Arc samples at five sim steps each: enough for the longest lob. */
 const SAMPLES = 96;
+/** Time between two live renders of the landing cam, and on a struggling phone (ms). */
+const RENDER_EVERY_MS = 140;
+const WEAK_EVERY_MS = 600;
 
 /**
  * The 3D half of aiming on the phone: the arc with its landing target, the landing cam and the
@@ -99,7 +102,10 @@ export class AimView {
     const id = this.snapshot?.turn.activeSnailId ?? null;
     const snail = this.snapshot?.teams.flatMap((t) => t.snails).find((n) => n.id === id);
     const yaw = s.myTurn ? s.aim?.facing : undefined;
-    renderer.facing.set(id && yaw !== undefined ? { snailId: id, facing: yaw } : null);
+    const bare = s.myTurn && s.aimMode;
+    renderer.facing.set(
+      id && (bare || yaw !== undefined) ? { snailId: id, facing: yaw, bare } : null,
+    );
     const def = s.weaponId ? weapon(s.weaponId) : undefined;
     if (!s.myTurn || !s.aimMode || !id || !snail || !def) return this.hide();
     const aim = resolveAim(s.aim, snail.aim);
@@ -109,7 +115,6 @@ export class AimView {
     const grid = renderer.terrainReplica?.grid;
     const show = input && reach >= 1 && grid && this.snapshot;
     this.landing.set(show ? computeLanding(this.snapshot as GameSnapshot, grid, def, aim) : null);
-    this.landing.flat(this.deps.weak());
   }
 
   private drawInset(): void {
@@ -118,9 +123,9 @@ export class AimView {
     const g = gl();
     const snap = this.snapshot;
     const me = snap?.teams.flatMap((t) => t.snails).find((n) => n.id === snap.turn.activeSnailId);
-    if (!view || !g || !snap || !me || weak()) return;
+    if (!view || !g || !snap || !me) return;
     this.inset ??= view.camera.clone() as unknown as InsetCamera;
-    this.landing.render(now(), {
+    this.landing.render(now(), weak() ? WEAK_EVERY_MS : RENDER_EVERY_MS, {
       renderer: g,
       scene: view.scene,
       camera: this.inset,
