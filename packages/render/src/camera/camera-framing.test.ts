@@ -30,7 +30,7 @@ const body = (p: Vec3): Vec3[] => [shots.headOf(p, 0.35), shots.headOf(p, 0.9)];
  * The highest point of the steepest arc from `a` to `b` that stays in open air, or null when no
  * shot can fly between them (another chamber): a shell is never filmed inside rock.
  */
-function apex(a: Vec3, b: Vec3, ctx: shots.ShotContext): Vec3 | null {
+function apex(a: Vec3, b: Vec3, sdf: (x: number, y: number, z: number) => number): Vec3 | null {
   for (const rise of [5, 3.5, 2, 1, 0.5]) {
     const at = (k: number): Vec3 => ({
       x: a.x + (b.x - a.x) * k,
@@ -38,7 +38,7 @@ function apex(a: Vec3, b: Vec3, ctx: shots.ShotContext): Vec3 | null {
       z: a.z + (b.z - a.z) * k,
     });
     const clear = Array.from({ length: 41 }, (_, i) => at(i / 40)).every(
-      (p) => ctx.sdf(p.x, p.y, p.z) >= 0.15,
+      (p) => sdf(p.x, p.y, p.z) >= 0.15,
     );
     if (clear) return at(0.5);
   }
@@ -50,7 +50,7 @@ function kinds(a: Snail, b: Snail, ctx: shots.ShotContext) {
   const from = a.position;
   const to = b.position;
   const high = { x: (from.x + to.x) / 2, y: Math.max(from.y, to.y) + 5, z: (from.z + to.z) / 2 };
-  const flight = apex(from, to, ctx);
+  const flight = apex(from, to, ctx.sdf!);
   const mid = flight ?? high;
   const axis = { from, to };
   return {
@@ -77,7 +77,7 @@ describe('camera framing rules on every map style', () => {
         snails.forEach((a, i) => {
           const b = snails[(i + 3) % snails.length]!;
           for (const [kind, [pose, subjects]] of Object.entries(
-            kinds(a, b, ctx) as Record<string, readonly [CameraPose, Vec3[]]>,
+            kinds(a, b, ctx) as unknown as Record<string, readonly [CameraPose, Vec3[]]>,
           )) {
             const q: ViewQuery = { subjects, sdf, occluders: [], lens };
             const view = offsetPose(pose, pickOffset(pose, q, 1.4, null));

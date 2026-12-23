@@ -278,7 +278,6 @@ export class CameraRig {
     this.lastSnapshot = snapshot;
     if (snapshot && !this.bounds) this.bounds = boundsFromTerrain(snapshot.terrain, 20);
     const desired = this.desiredPose(dt, snapshot);
-    // Follow/eye poses are already limited (occlusion may legitimately go closer than the minimum).
     const close = this.currentMode === 'follow' || this.currentMode === 'eye';
     clampPose(desired, close ? { ...this.limits, ...PLACEMENT_LIMITS } : this.limits);
     if (this.watch.wantsCut) {
