@@ -6,10 +6,10 @@ export const DEFAULT_LOCAL_AIM = { angle: 0.4, power: 0.6 } as const;
 
 /** Where the aim of a snail comes from, best first: the local drag, the snapshot, the default. */
 export function resolveAim(
-  local: { angle: number; power: number } | null,
+  local: { angle: number; power: number; facing?: number } | null,
   snapshotAim: { angle: number; power: number } | undefined,
-): { angle: number; power: number } {
-  return local ?? snapshotAim ?? DEFAULT_LOCAL_AIM;
+): { angle: number; power: number; facing?: number } {
+  return local ?? (snapshotAim?.power ? snapshotAim : DEFAULT_LOCAL_AIM);
 }
 
 /**
@@ -20,7 +20,7 @@ export function resolveAim(
 export function aimHintInput(
   snailId: string,
   weapon: Pick<WeaponDefinition, 'launch' | 'motion' | 'melee' | 'category'> | undefined,
-  aim: { angle: number; power: number },
+  aim: { angle: number; power: number; facing?: number },
 ): AimHintInput | null {
   if (!weapon) return null;
   // A rope (one fixed speed) has no arc to preview; thrown utilities do.
@@ -33,5 +33,6 @@ export function aimHintInput(
     ...(weapon.melee ? { melee: weapon.melee } : {}),
     angle: aim.angle,
     power: aim.power,
+    ...(aim.facing === undefined ? {} : { facing: aim.facing }),
   };
 }

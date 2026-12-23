@@ -12,24 +12,31 @@ const FALLBACK_POWER = 0.5;
 export function trackServerAim(client: ControllerClient): {
   angle: () => number | null;
   power: () => number | null;
+  facing: () => number | null;
   dispose: () => void;
 } {
   let angle: number | null = null;
   let power: number | null = null;
+  let facing: number | null = null;
   const off = client.on('snapshot', (s) => {
     const sn = s.snails.find((n) => n[0] === s.turn[1]);
     const a = sn?.[10];
     const p = sn?.[11];
-    angle = typeof a === 'number' ? a / 1000 : null;
-    power = typeof p === 'number' ? p / 1000 : null;
+    // A snail that has never aimed is sent as zero power: that is no aim at all.
+    angle = typeof a === 'number' && p !== 0 ? a / 1000 : null;
+    const f = sn?.[7];
+    facing = typeof f === 'number' ? f / 1000 : null;
+    power = typeof p === 'number' && p !== 0 ? p / 1000 : null;
   });
-  return { angle: () => angle, power: () => power, dispose: off };
+  return { angle: () => angle, power: () => power, facing: () => facing, dispose: off };
 }
 
 /** Where the drag aim and the Fire button get their current angle and power from. */
 export interface AimSource {
   angle(): number;
   power(): number;
+  /** Yaw of the snail: as aimed locally, else as the server has it. */
+  facing(): number;
 }
 
 /** Current aim: the local drag/charge first, then the server's, then core's default. */
@@ -40,6 +47,7 @@ export function aimSource(
   return {
     angle: () => store?.state.aim?.angle ?? server.angle() ?? FALLBACK_ANGLE,
     power: () => store?.state.aim?.power ?? server.power() ?? FALLBACK_POWER,
+    facing: () => store?.state.aim?.facing ?? server.facing() ?? 0,
   };
 }
 
@@ -47,11 +55,13 @@ export function aimSource(
 function bindFireEvents(
   button: HTMLElement,
   charge: FireCharge,
+  lineUp: () => boolean,
 ): { cancel(): void; dispose(): void } {
   let pointer: number | null = null;
   const down = (e: PointerEvent): void => {
     if (pointer !== null) return;
     e.preventDefault();
+    if (lineUp()) return;
     pointer = e.pointerId;
     tryCapture(button, e.pointerId);
     charge.press();
@@ -65,7 +75,7 @@ function bindFireEvents(
   const keyDown = (e: KeyboardEvent): void => {
     if (e.key !== ' ' && e.key !== 'Enter') return;
     e.preventDefault();
-    if (!e.repeat) charge.press();
+    if (!e.repeat && !lineUp()) charge.press();
   };
   const keyUp = (e: KeyboardEvent): void => {
     if (e.key !== ' ' && e.key !== 'Enter') return;
@@ -111,12 +121,13 @@ export interface FireButtonOptions {
   store?: AimStore | undefined;
   /** Whether the selected weapon takes power. */
   needsCharge(): boolean;
+  /** Hold-to-charge instead of a set power (the "Classic charge" option). */
+  classic(): boolean;
 }
 
 /**
- * Wires Fire as press-and-hold: hold to charge the power gauge, release to shoot (see
- * `createFireCharge`). Keyboard: Space or Enter on the focused button works the same way.
- * Returns release/cancel handles and a disposer.
+ * Wires Fire. With a set power (the default) a tap shoots exactly the shot shown; with classic
+ * charge, holding fills the power gauge and releasing shoots. Keyboard: Space or Enter.
  */
 export function wireFireButton(o: FireButtonOptions): { cancel(): void; dispose(): void } {
   const fill = o.gauge.querySelector<HTMLElement>('.ctl-gauge-fill');
@@ -128,11 +139,24 @@ export function wireFireButton(o: FireButtonOptions): { cancel(): void; dispose(
     fill?.style.setProperty('--p', `${Math.round(power * 100)}%`);
     if (label) label.textContent = powerLabel(power);
   };
+  const charging = (): boolean => o.classic() && o.needsCharge();
   const charge = createFireCharge({
     now: () => performance.now(),
-    send: (m) => o.client.send(m),
-    needsCharge: o.needsCharge,
+    send: (m) => {
+      // A tap shoots what the arc shows: say so exactly, just before firing.
+      if (m.type === 'fire' && !o.classic() && o.needsCharge()) {
+        o.client.send({
+          type: 'aim',
+          angle: o.aim.angle(),
+          power: o.aim.power(),
+          facing: o.aim.facing(),
+        });
+      }
+      o.client.send(m);
+    },
+    needsCharge: charging,
     angle: o.aim.angle,
+    facing: () => o.store?.state.aim?.facing,
     onCharge: (angle, power) => {
       o.store?.setAimMode(true);
       o.store?.setAim(angle, power);
@@ -148,7 +172,14 @@ export function wireFireButton(o: FireButtonOptions): { cancel(): void; dispose(
       return () => clearInterval(h);
     },
   });
-  const events = bindFireEvents(o.button, charge);
+  // Never shoot blind: with a set power the first tap only brings up the aim.
+  const lineUp = (): boolean => {
+    const s = o.store?.state;
+    if (o.classic() || !o.needsCharge() || !s || s.aimMode) return false;
+    o.store?.setAimMode(true);
+    return o.store?.state.aimMode === true;
+  };
+  const events = bindFireEvents(o.button, charge, lineUp);
   return {
     cancel: events.cancel,
     dispose() {

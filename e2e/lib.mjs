@@ -61,15 +61,20 @@ export function watch(page, label, errors) {
 }
 
 /** Presses the Fire button for `ms` (it shoots on release; a plain click does nothing). */
-export async function holdFire(page, ms = 600) {
-  await page.evaluate(async (hold) => {
+export async function tapFire(page) {
+  await page.evaluate(() => {
     const button = [...document.querySelectorAll('.ctl-fire')].at(-1);
-    const send = (type) =>
-      button.dispatchEvent(new PointerEvent(type, { pointerId: 9, bubbles: true }));
-    send('pointerdown');
-    await new Promise((res) => setTimeout(res, hold));
-    send('pointerup');
-  }, ms);
+    const aiming = () => button.closest('.ctl').classList.contains('aiming');
+    const tap = () => {
+      for (const type of ['pointerdown', 'pointerup']) {
+        button.dispatchEvent(new PointerEvent(type, { pointerId: 9, bubbles: true }));
+      }
+    };
+    const was = aiming();
+    tap();
+    // With a powered weapon the first tap only brings up the aim; the second shoots it.
+    if (!was && aiming()) tap();
+  });
 }
 
 export async function until(label, fn, ms = 20000) {
