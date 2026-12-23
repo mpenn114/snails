@@ -1,6 +1,6 @@
 import type { TechnologyDefinition } from '@snails/core';
 
-/** Eye Stalk Optics (docs/technology-research.md): Aim preview shows the full arc with wind. */
+/** Eye Stalk Optics (docs/technology-research.md): Aiming shows the first stretch of the shot. */
 export const eyeStalkOptics: TechnologyDefinition = {
   id: 'eye-stalk-optics',
   name: 'Eye Stalk Optics',
@@ -9,7 +9,7 @@ export const eyeStalkOptics: TechnologyDefinition = {
   cost: 20,
   researchTurns: 1,
   prerequisites: [],
-  description: 'Aim preview shows the full arc with wind. Unlocks Dew Whirl.',
+  description: "Aiming shows the first stretch of your shot's path, with wind. Unlocks Dew Whirl.",
   effects: [
     { type: 'unlockWeapon', weaponId: 'base:dew-whirl' },
     {

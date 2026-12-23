@@ -370,9 +370,10 @@ export class SnailMesh {
     if (v.colour !== this.baseColour) this.setColour(v.colour);
     const slot = teamSlot(v.colour, v.teamIndex);
     this.setPattern(slot);
-    this.bodyGroup.visible = true;
+    // Hidden while its own player looks out of it.
+    this.bodyGroup.visible = v.bare !== true;
     this.contactShadow.rotation.y = v.facing;
-    this.contactShadow.visible = v.alive && v.grounded !== false;
+    this.contactShadow.visible = v.alive && v.grounded !== false && v.bare !== true;
     const tagged = v.alive && v.bare !== true;
     this.barGroup.visible = tagged;
     this.nameTag.visible = tagged && v.isActive;

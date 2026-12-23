@@ -6,6 +6,7 @@ import { wireAimButton } from './aim-button';
 import { createAimStore, type AimStore } from './aim-store';
 import { bindJoystick } from './gestures';
 import { bindAimPad } from './aim-pad';
+import { wireDragHint } from './drag-hint';
 import { AIM_PANEL_HTML, wireAimPanel } from './aim-panel';
 import { relayAim } from './aim-sender';
 import { loadPrefs } from '../ui/prefs-store';
@@ -177,6 +178,7 @@ function wireAiming(
   });
   const panel = wireAimPanel(root, {
     power: aim.power,
+    lastPower: () => store.state.lastPower,
     setPower: (p) => {
       store.setAimMode(true);
       store.setAim(aim.angle(), p, aim.facing());
@@ -312,6 +314,7 @@ function wireAimAndFire(
     isSteering,
   );
   const aiming = wireAiming(root, client, store, aim);
+  const offHint = wireDragHint(root, store, safeStorage() ?? null);
   const fire = wireFireButton({
     button: q(root, '.ctl-fire'),
     gauge: q(root, '.ctl-gauge'),
@@ -328,6 +331,7 @@ function wireAimAndFire(
     dispose: () => {
       fire.dispose();
       serverAim.dispose();
+      offHint();
     },
   };
 }

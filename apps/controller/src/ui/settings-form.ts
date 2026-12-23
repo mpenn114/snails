@@ -75,15 +75,6 @@ export const SETTING_FIELDS: readonly SettingField[] = [
   { kind: 'select', key: 'crates', label: 'Crates', options: CRATES },
   { kind: 'select', key: 'suddenDeathRound', label: 'Sudden death', options: SUDDEN_ROUND },
   { kind: 'select', key: 'suddenDeathType', label: 'Sudden death type', options: SUDDEN_TYPE },
-  {
-    kind: 'select',
-    key: 'aimHelp',
-    label: 'Aim help',
-    options: [
-      ['full', 'Full'],
-      ['short', 'Short'],
-    ],
-  },
   { kind: 'select', key: 'fallDamage', label: 'Fall damage', options: FALL },
   { kind: 'select', key: 'hazards', label: 'Barrels and mushrooms', options: HAZARDS },
   { kind: 'check', key: 'demo', label: 'Weapons demo map (all weapons, 99 each)' },
