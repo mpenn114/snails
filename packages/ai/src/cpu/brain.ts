@@ -25,6 +25,8 @@ import {
 
 /** Crawl allowed to get away from a planted charge. */
 const PLANT_RETREAT_TICKS = 260;
+/** Longer crawl of a CPU that minds where it ends its turn. */
+const WARY_RETREAT_TICKS = 100;
 /** Ticks between the aim command and the fire command (the aim "settles"). */
 const AIM_TO_FIRE_TICKS = 30;
 /** Pause between a hesitant CPU's aim changes, and how far off each one starts. */
@@ -311,9 +313,11 @@ export function planTurnFor(
   const walk = pos.moves.map((c) => ({ ...c, atTick: c.atTick + diff.hesitation }));
   const start = pos.ticks + diff.hesitation;
   const commands = [...walk, ...shotCommands(snail.id, pick, start, diff, rng)];
-  const temper = pick.plant ? { ...profile, retreatChance: 1 } : profile;
-  const ticks = pick.plant ? PLANT_RETREAT_TICKS : undefined;
-  const moves = planPostShotRetreat(match, teamId, commands, temper, rng, meter, ticks) ?? [];
+  const always = pick.plant === true || diff.wary;
+  const temper = always ? { ...profile, retreatChance: 1 } : profile;
+  const ticks = pick.plant ? PLANT_RETREAT_TICKS : diff.wary ? WARY_RETREAT_TICKS : undefined;
+  const moves =
+    planPostShotRetreat(match, teamId, commands, temper, rng, meter, ticks, diff.wary) ?? [];
   const retreat = retreatScript(moves, closingCommand(teamId, snail, profile, rng));
   return { commands, retreat, work: meter.used };
 }

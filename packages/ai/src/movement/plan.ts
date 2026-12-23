@@ -30,6 +30,8 @@ const SETTLE_TICKS = 30;
 /** Minimum metres above the water line an end position must keep. */
 const WATER_MARGIN = 1.5;
 const HEADINGS = 8;
+/** Metres of distance from enemies a wary CPU gives up to stand away from a drop. */
+const EXPOSED_PENALTY = 30;
 
 function activeSnail(match: MatchSetup, teamId: string): Snail | undefined {
   const { state } = match.sim;
@@ -162,9 +164,17 @@ export function planMovement(
  * @param match - Running match; never mutated.
  * @param teamId - Team to plan for.
  * @param ticks - Longest crawl length in ticks.
+ * @param exposed - Optional test for spots to avoid (beside water or a long drop).
  */
-export function planRetreat(match: MatchSetup, teamId: string, ticks: number): MovementPlan {
-  const minDist = (_s: Snail, p: Vec3, enemies: readonly Snail[]): number =>
-    enemies.length ? Math.min(...enemies.map((e) => distance(p, e.position))) : 0;
+export function planRetreat(
+  match: MatchSetup,
+  teamId: string,
+  ticks: number,
+  exposed?: (position: Vec3) => boolean,
+): MovementPlan {
+  const minDist = (_s: Snail, p: Vec3, enemies: readonly Snail[]): number => {
+    const gap = enemies.length ? Math.min(...enemies.map((e) => distance(p, e.position))) : 0;
+    return exposed?.(p) ? gap - EXPOSED_PENALTY : gap;
+  };
   return search(match, teamId, { candidates: 9, maxTicks: ticks }, minDist);
 }

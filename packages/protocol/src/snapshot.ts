@@ -43,13 +43,15 @@ export const WireArea = z.tuple([z.string(), z.string(), int, int, int, int, int
  * style 0 = strike, 1 = arrival.
  */
 export const WireScheduled = z.tuple([z.string(), z.string(), int, int, int, int, int, int, int]);
+/** Warning styles in wire index order. */
+const STYLES = ['strike', 'arrival', 'radish'] as const;
 /** Wire crate: `[id, defId, px,py,pz (mm), grounded (0 or 1)]`. */
 export const WireCrate = z.tuple([z.string(), z.string(), int, int, int, int]);
 
 /** Map object kinds in wire index order. */
 export const OBJECT_KINDS = ['barrel', 'mushroom', 'mine'] as const;
-/** Wire map object: `[id, kind, px,py,pz (mm), lit (0 or 1), armed (0 or 1)]`. */
-export const WireObject = z.tuple([z.string(), int, int, int, int, int, int]);
+/** Wire map object: `[id, kind, px,py,pz (mm), lit (0 or 1), armed (0 or 1), ms left]`. */
+export const WireObject = z.tuple([z.string(), int, int, int, int, int, int, int]);
 
 /** Research presets (mirrors core's `ResearchSetting`). */
 export const WireResearchSetting = z.enum(['off', 'on', 'fast']);
@@ -176,7 +178,7 @@ export interface ScheduledState {
   position: Vec3;
   radius: number;
   turnsLeft: number;
-  style: 'strike' | 'arrival';
+  style: (typeof STYLES)[number];
   /** Seconds to go for a same-turn effect. */
   secondsLeft?: number;
 }
@@ -199,6 +201,8 @@ export interface ObjectState {
   lit: boolean;
   /** Armed (mines start unarmed; barrels and mushrooms are always armed). */
   armed: boolean;
+  /** Seconds until it arms or detonates, when counting. */
+  seconds?: number;
 }
 
 /** Decoded snapshot (metres, seconds, radians). */
@@ -341,7 +345,7 @@ function encodeScheduled(e: ScheduledState): z.infer<typeof WireScheduled> {
     q(e.position.z),
     q(e.radius),
     e.turnsLeft,
-    e.style === 'arrival' ? 1 : 0,
+    STYLES.indexOf(e.style),
     q(e.secondsLeft ?? 0),
   ];
 }
@@ -354,7 +358,7 @@ function decodeScheduled(list: z.infer<typeof WireScheduled>[] | undefined): Sch
     position: dv(px, py, pz),
     radius: dq(radius),
     turnsLeft,
-    style: style === 1 ? ('arrival' as const) : ('strike' as const),
+    style: STYLES[style] ?? 'strike',
     ...(secs > 0 ? { secondsLeft: dq(secs) } : {}),
   }));
 }
@@ -372,18 +376,20 @@ function encodeObject(o: ObjectState): z.infer<typeof WireObject> {
     q(o.position.z),
     o.lit ? 1 : 0,
     o.armed ? 1 : 0,
+    q(o.seconds ?? 0),
   ];
 }
 
 function decodeObjects(list: Snapshot['objects']): { objects?: ObjectState[] } {
   if (!list) return {};
   return {
-    objects: list.map(([id, kind, px, py, pz, lit, armed]) => ({
+    objects: list.map(([id, kind, px, py, pz, lit, armed, ms]) => ({
       id,
       kind: OBJECT_KINDS[kind] ?? 'barrel',
       position: dv(px, py, pz),
       lit: lit === 1,
       armed: armed === 1,
+      ...(ms > 0 ? { seconds: dq(ms) } : {}),
     })),
   };
 }

@@ -128,7 +128,7 @@ export interface ScheduledEffect {
   /** Effects run at `position` (never another `schedule`). */
   effects: BasicEffect[];
   /** Warning marker radius in metres, and which warning it is (`arrival` = a snail lands). */
-  telegraph: { radius: number; style: 'strike' | 'arrival' };
+  telegraph: { radius: number; style: 'strike' | 'arrival' | 'radish' };
 }
 
 /** Kind of a physical object in the world. */
