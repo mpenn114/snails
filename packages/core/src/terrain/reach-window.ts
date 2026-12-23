@@ -52,8 +52,11 @@ function spread(
     let a = NO_NODE;
     let b = -1;
     for (let k = c + Math.max(from, -at) * stride; k <= last; k += stride) {
-      a = Math.min(a, inLo[k] as number);
-      b = Math.max(b, inHi[k] as number);
+      // Plain comparisons: this runs millions of times, also under test coverage.
+      const l = inLo[k] as number;
+      const h = inHi[k] as number;
+      if (l < a) a = l;
+      if (h > b) b = h;
     }
     lo[c] = a;
     hi[c] = b;
