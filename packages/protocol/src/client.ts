@@ -82,6 +82,12 @@ export const Aim = z.object({
   type: z.literal('aim'),
   angle: z.number().min(-Math.PI).max(Math.PI),
   power: z.number().min(0).max(1),
+  /** World yaw the snail turns to (radians, as `Snail.facing`); omitted keeps its facing. */
+  facing: z
+    .number()
+    .min(-2 * Math.PI)
+    .max(2 * Math.PI)
+    .optional(),
   seq: IntentSeq,
 });
 /** Steering input for the active player's guided projectile, -1 (left) .. 1 (right). */
