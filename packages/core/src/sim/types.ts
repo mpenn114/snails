@@ -47,6 +47,11 @@ export interface FireCommand {
   type: 'fire';
   snailId: string;
   weaponId: string;
+  /**
+   * Set for human players, who aim down their snail's eyes: the shot leaves from the eyes, and
+   * one that rock blocks at point blank is ignored.
+   */
+  sighted?: boolean;
 }
 
 /** End the given team's turn. */

@@ -9,7 +9,14 @@ export const seedPodMine = {
   name: 'Seed Pod Mine',
   category: 'thrown',
   description: 'A grumpy seed pod. It waits. It beeps. It goes off.',
-  launch: { minSpeed: 3, maxSpeed: 14, gravityScale: 1, windScale: 0.4, projectileRadius: 0.2 },
+  launch: {
+    minSpeed: 3,
+    maxSpeed: 14,
+    gravityScale: 1,
+    windScale: 0.4,
+    projectileRadius: 0.2,
+    fromBody: true,
+  },
   fuseSeconds: 0,
   effects: [
     {
