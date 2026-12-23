@@ -1,6 +1,7 @@
 import { livingSnails, findSnail } from '../../entities/snail.js';
-import { distance, normalize, sub } from '../../math/vec3.js';
+import { distance, sub } from '../../math/vec3.js';
 import { addObject, OBJECT_RADIUS } from '../../objects/object-rules.js';
+import { GRAVITY } from '../../physics/ballistics.js';
 import type { Snail, Vec3 } from '../../state/types.js';
 import { findGround } from '../../terrain/collision.js';
 import { fillSolid, type FillShape } from '../../terrain/fill.js';
@@ -10,8 +11,8 @@ import type { EffectSource } from './handlers.js';
 
 /** Clearance kept around living snails and crates when a wall grows. */
 const KEEP_OUT = 1.1;
-/** Upward bias of a pull, so yanked snails leave the ground. */
-const PULL_LIFT = 0.45;
+/** Air time (s) of a pulled snail: one hop that comes down at the point it is pulled to. */
+const PULL_AIR_TIME = 0.7;
 
 /** Handler of the `fill` effect: grows a wall across the line from the firer. */
 export function fillHandler(
@@ -45,10 +46,10 @@ export function pullHandler(ctx: EffectContext, e: EffectOf<'pull'>, at: Vec3): 
   for (const snail of livingSnails(ctx.state)) {
     const d = distance(snail.position, at);
     if (d > e.radius || d < 0.3) continue;
-    const dir = normalize(sub(at, snail.position));
-    const up = normalize({ x: dir.x, y: dir.y + PULL_LIFT, z: dir.z });
-    const speed = Math.min(e.strength, 3 + d * 1.8);
-    snail.velocity = { x: up.x * speed, y: up.y * speed, z: up.z * speed };
+    const to = sub(at, snail.position);
+    const flat = Math.min(1 / PULL_AIR_TIME, e.strength / (Math.hypot(to.x, to.z) || 1));
+    const rise = Math.max(0, to.y / PULL_AIR_TIME);
+    snail.velocity = { x: to.x * flat, y: rise + (GRAVITY * PULL_AIR_TIME) / 2, z: to.z * flat };
     if (snail.grounded !== false) {
       snail.grounded = false;
       snail.airborneFromY = snail.position.y;

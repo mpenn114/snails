@@ -107,6 +107,24 @@ describe('expansion weapons', () => {
     expect(Math.abs(enemy(m).position.x - near.x)).toBeLessThan(before);
   });
 
+  it.each([2.5, 4, 5.5])('Dew Whirl gathers a snail %s m away in the eye, then blasts it', (d) => {
+    const m = match();
+    const at = spot(m);
+    const eye = { x: at.x - d, y: at.y - 0.4, z: at.z };
+    step(m, 30);
+    let closest = Infinity;
+    const events = detonate(m, 'dew-whirl', eye);
+    for (let i = 0; i < 60; i++) {
+      closest = Math.min(
+        closest,
+        Math.hypot(enemy(m).position.x - eye.x, enemy(m).position.z - eye.z),
+      );
+      events.push(...step(m, 1));
+    }
+    expect(closest).toBeLessThan(1.5);
+    expect(events.some((e) => e.type === 'snailDamaged' && e.snailId === enemy(m).id)).toBe(true);
+  });
+
   it('Pepper Sneeze shoves hard without carving', () => {
     const m = match();
     step(m, 30);

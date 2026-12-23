@@ -1,8 +1,8 @@
 import type { WeaponDefinition } from '@snails/core';
 
 /**
- * Dew Whirl: a miniature weather event. Snails within 5 m of the landing point are sucked
- * towards it (into ledges, water, mines and barrels), and those already at the eye take a pop.
+ * Dew Whirl: a miniature weather event. Snails within 6 m of the landing point hop
+ * into its eye (or off ledges and onto mines on the way), and a second later it throws them up.
  */
 export const dewWhirl = {
   id: 'base:dew-whirl',
