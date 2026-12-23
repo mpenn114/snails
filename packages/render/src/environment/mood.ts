@@ -136,7 +136,7 @@ export const MOODS: Readonly<Record<MoodName, Mood>> = {
 /** Per-mood lift for phones: no bloom, small screen, often outdoors in daylight. */
 const PHONE_LIFT: Partial<Record<MoodName, { light: number; shadow: number; water: number }>> = {
   golden: { light: 1.4, shadow: 0.55, water: 0x2f6c9c },
-  dusk: { light: 1.85, shadow: 0.35, water: 0x3565b0 },
+  dusk: { light: 1.6, shadow: 0.35, water: 0x3565b0 },
 };
 
 /** The mood as lit on the phone tier: dim times of day are brightened so they stay readable. */

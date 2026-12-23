@@ -1,5 +1,6 @@
 import {
   MatchRenderer,
+  showLoadingScreen,
   teamHatLookup,
   WireSnapshotMapper,
   createCappedScheduler,
@@ -183,6 +184,7 @@ export class PhoneView {
       // Building the view applies the tier's own resolution; put the phone's back.
       this.scalePixelRatio(this.governor.settings.pixelRatioScale);
       this.startOverlay(r, msg.teams);
+      if (this.container && r.prewarmed) showLoadingScreen(this.container, r.prewarmed);
     } else if (msg.type === 'snapshot' && this.mapper) {
       const decoded = decodeSnapshot(msg);
       const snap = this.mapper.map(decoded);
@@ -315,6 +317,8 @@ export class PhoneView {
       waterLevel: env.waterLevel,
       onRenderer: (r) => {
         this.glRenderer = r;
+        // Asking for compile logs makes each program's first use wait on the driver.
+        r.debug.checkShaderErrors = !import.meta.env.PROD;
         if (perfProbeRequested(window.location.search)) {
           probe = createPerfProbe(r as RendererInfoLike, window as { __perf?: PerfSample });
         }
