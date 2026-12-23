@@ -5,16 +5,21 @@ import {
   type SimEvent,
   type TerrainStyle,
 } from '@snails/core';
-import { PERSONALITIES, type Difficulty } from '../cpu/types.js';
+import { DIFFICULTIES, PERSONALITIES, type Difficulty } from '../cpu/types.js';
 import { runAiMatch } from './run-match.js';
 import type { AiTeamSpec } from './types.js';
 
-/** Difficulty mixes the benchmark cycles through (the levels people actually play against). */
-const MIXES: readonly (readonly [Difficulty, Difficulty])[] = [
-  ['regular', 'regular'],
+/** A seat's skill: a CPU level, or the casual human that match length is tuned against. */
+type Skill = Difficulty | 'casual';
+
+/** Line-ups the benchmark cycles through; every other match is between two casual humans. */
+const MIXES: readonly (readonly [Skill, Skill])[] = [
+  ['casual', 'casual'],
   ['rookie', 'regular'],
-  ['veteran', 'veteran'],
+  ['casual', 'casual'],
   ['regular', 'veteran'],
+  ['casual', 'casual'],
+  ['veteran', 'mastermind'],
 ];
 const ROUND_CAP = 40;
 
@@ -30,34 +35,61 @@ export interface BenchRow {
   turns: number;
   /** Damage dealt to other teams, by weapon id (drownings count the health lost). */
   damage: Record<string, number>;
+  /** Whether both seats were casual humans. */
+  casual: boolean;
+  /** Per skill: turns with a shot that hurt an enemy, and turns with a shot. */
+  hits: Record<string, [number, number]>;
 }
 
 /** The line-up of match `index`: difficulty mixes and temperaments rotate and swap seats. */
 export function benchTeams(index: number, count: number): AiTeamSpec[] {
   const mix = MIXES[index % MIXES.length]!;
   const swap = Math.floor(index / MIXES.length) % 2;
-  return Array.from({ length: count }, (_, seat) => ({
-    difficulty: mix[(seat + swap) % 2]!,
-    personality: PERSONALITIES[(index + seat) % PERSONALITIES.length]!,
-  }));
+  return Array.from({ length: count }, (_, seat) => {
+    const skill = mix[(seat + swap) % 2]!;
+    return {
+      difficulty: skill === 'casual' ? 'regular' : skill,
+      personality: PERSONALITIES[(index + seat) % PERSONALITIES.length]!,
+      ...(skill === 'casual' ? { casual: true } : {}),
+    };
+  });
 }
 
-/** Credits enemy damage to the weapon whose blast or strike came last in the same turn. */
-function damageMeter(out: Record<string, number>): (e: SimEvent, m: MatchSetup) => void {
+/** What one match's events add up to. */
+interface Tally {
+  damage: Record<string, number>;
+  hits: Record<string, [number, number]>;
+}
+
+/**
+ * Follows a match's events: enemy damage is credited to the weapon whose blast or strike came
+ * last in the same turn, and each turn with a shot counts as a hit or a miss for its player.
+ */
+function meter(out: Tally, seats: readonly AiTeamSpec[]): (e: SimEvent, m: MatchSetup) => void {
   let weapon = '';
   let turn = -1;
+  let hitTurn = -1;
+  let skill = '';
   const health = new Map<string, number>();
   return (e, m) => {
-    const now = m.sim.state.turn.turnNumber;
-    if (e.type === 'explosion' || e.type === 'meleeStruck') [weapon, turn] = [e.weaponId, now];
+    const { teams, turn: now } = m.sim.state;
+    if (e.type === 'projectileFired' || e.type === 'meleeStruck') {
+      if (turn === now.turnNumber) return;
+      [turn, weapon] = [now.turnNumber, e.weaponId];
+      const seat = seats[teams.findIndex((t) => t.id === now.activeTeamId)];
+      skill = seat?.casual ? 'casual' : (seat?.difficulty ?? '');
+      (out.hits[skill] ??= [0, 0])[1] += 1;
+    }
+    if (e.type === 'explosion') weapon = e.weaponId;
     if (e.type !== 'snailDamaged' && e.type !== 'snailDrowned') return;
-    const team = m.sim.state.teams.find((t) => t.snails.some((s) => s.id === e.snailId));
+    const team = teams.find((t) => t.snails.some((s) => s.id === e.snailId));
     const left = health.get(e.snailId) ?? 100;
     const amount = e.type === 'snailDamaged' ? e.amount : left;
     health.set(e.snailId, e.type === 'snailDamaged' ? e.remaining : 0);
-    if (turn === now && team && team.id !== m.sim.state.turn.activeTeamId) {
-      out[weapon] = (out[weapon] ?? 0) + amount;
-    }
+    if (turn !== now.turnNumber || !team || team.id === now.activeTeamId) return;
+    out.damage[weapon] = (out.damage[weapon] ?? 0) + amount;
+    if (hitTurn !== turn) out.hits[skill]![0] += 1;
+    hitTurn = turn;
   };
 }
 
@@ -68,16 +100,17 @@ export function runBenchMatch(
   index: number,
   teams = 2,
 ): BenchRow {
-  const damage: Record<string, number> = {};
+  const tally: Tally = { damage: {}, hits: {} };
+  const seats = benchTeams(index, teams);
   const seed = 2000 + index * 5 + TERRAIN_STYLES.indexOf(style);
   const record = runAiMatch({
     registries,
     seed,
     style,
-    teams: benchTeams(index, teams),
+    teams: seats,
     snailsPerTeam: 3,
     turnCap: ROUND_CAP * teams,
-    onEvent: damageMeter(damage),
+    onEvent: meter(tally, seats),
   });
   return {
     style,
@@ -86,7 +119,8 @@ export function runBenchMatch(
     winner: record.winner,
     idle: record.idleTurns,
     turns: record.turns,
-    damage,
+    casual: seats.every((t) => t.casual === true),
+    ...tally,
   };
 }
 
@@ -114,14 +148,31 @@ function styleLine(label: string, rows: readonly BenchRow[]): string {
   ].join(' ');
 }
 
+const HEADER = 'style        n  median  p90  first-mover  stalemate  idle';
+
+function styleTable(rows: readonly BenchRow[]): string[] {
+  const lines = TERRAIN_STYLES.flatMap((style) => {
+    const mine = rows.filter((r) => r.style === style);
+    return mine.length > 0 ? [styleLine(style, mine)] : [];
+  });
+  return [...lines, styleLine('all', rows)];
+}
+
 /** Table of rounds, first mover, stalemates and idle turns per style, then weapon shares. */
 export function formatBench(rows: readonly BenchRow[]): string {
-  const lines = ['style        n  median  p90  first-mover  stalemate  idle'];
-  for (const style of TERRAIN_STYLES) {
-    const mine = rows.filter((r) => r.style === style);
-    if (mine.length > 0) lines.push(styleLine(style, mine));
+  const lines = [
+    'casual humans (length target)',
+    HEADER,
+    ...styleTable(rows.filter((r) => r.casual)),
+  ];
+  lines.push('', 'all line-ups', HEADER, ...styleTable(rows), '', 'hit rate per turn with a shot');
+  for (const skill of ['casual', ...DIFFICULTIES]) {
+    const [hit, shots] = rows.reduce(
+      (n, r) => [n[0]! + (r.hits[skill]?.[0] ?? 0), n[1]! + (r.hits[skill]?.[1] ?? 0)],
+      [0, 0],
+    );
+    if (shots) lines.push(`  ${skill.padEnd(18)} ${percent(hit!, shots!)} of ${shots}`);
   }
-  lines.push(styleLine('all', rows));
   const total: Record<string, number> = {};
   for (const r of rows) {
     for (const [id, d] of Object.entries(r.damage)) total[id] = (total[id] ?? 0) + d;

@@ -77,7 +77,7 @@ describe('MatchSettings model', () => {
       wind: 'normal',
       crates: 'normal',
       crateMax: 2,
-      suddenDeathRound: 20,
+      suddenDeathRound: 9,
       fallDamage: 'on',
       friendlyFire: true,
       lazyStart: false,

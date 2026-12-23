@@ -62,7 +62,7 @@ export const MatchSettingsSchema = z.object({
   /** Most crates on the map at once. */
   crateMax: z.number().int().min(0).max(8).default(2),
   /** Round at which sudden death starts; null turns it off. */
-  suddenDeathRound: z.number().int().min(1).max(99).nullable().default(20),
+  suddenDeathRound: z.number().int().min(1).max(99).nullable().default(9),
   /** What sudden death does. */
   suddenDeathType: z.enum(SUDDEN_DEATH_TYPES).default('both'),
   /** Metres the water rises per round once sudden death is on (water and both). */

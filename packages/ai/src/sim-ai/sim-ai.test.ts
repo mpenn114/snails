@@ -1,3 +1,4 @@
+import { cpuMs } from '../../../core/src/terrain/cpu-clock.testkit.js';
 import { loadContentPacks, TERRAIN_STYLES } from '@snails/core';
 import { basePack } from '@snails/content-base';
 import { describe, expect, it } from 'vitest';
@@ -28,7 +29,9 @@ describe('thinkTimeStats', () => {
 
 describe('AI match runner', () => {
   it('keeps Mastermind planTurn within its think budget', () => {
+    const before = cpuMs();
     const records = runAiMatches({ ...opts, matches: 3, startSeed: 1 });
+    const spent = cpuMs() - before;
     const mastermind = records.flatMap((r) => r.teams.filter((t) => t.difficulty === 'mastermind'));
     const work = mastermind.flatMap((t) => t.planWork);
     const stats = thinkTimeStats(mastermind.flatMap((t) => t.planTimesMs));
@@ -38,12 +41,12 @@ describe('AI match runner', () => {
     // one in-flight solve, hence the small slack.
     const budget = DIFFICULTY_PROFILES.mastermind.thinkBudget;
     expect(Math.max(...work)).toBeLessThanOrEqual(budget + 60);
-    // Wall-clock p99 is logged (about 120 ms standalone) and only guarded by a generous cap that
-    // still catches runaway planning (e.g. a lost budget) under parallel test load.
+    // Wall-clock times are only logged: they stretch when the suite shares the machine. CPU time
+    // does not, so its average per planned turn guards against runaway planning.
     console.info(
       `Mastermind planTurn p50 ${stats.p50.toFixed(0)} ms, p99 ${stats.p99.toFixed(0)} ms`,
     );
-    expect(stats.p99).toBeLessThan(1000);
+    expect(spent / records.reduce((n, r) => n + r.turns, 0)).toBeLessThan(1000);
     expect(summarize(records).matches).toBe(3);
   }, 30_000);
 

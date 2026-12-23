@@ -15,6 +15,8 @@ import type { Difficulty, Personality } from '../cpu/types.js';
 export interface AiTeamSpec {
   difficulty: Difficulty;
   personality: Personality;
+  /** Aim like a casual human (see `CASUAL_PROFILE`). */
+  casual?: boolean;
 }
 
 /** Options of one headless AI match. */
