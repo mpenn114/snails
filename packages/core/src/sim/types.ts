@@ -17,6 +17,8 @@ export interface MoveCommand {
   direction: -1 | 0 | 1;
   /** Standing turn input -1..1 (see `MoveIntent.turn`); omitted means no turning. */
   turn?: number;
+  /** Share of full crawl speed (0..1) for analogue sticks; omitted means full speed. */
+  magnitude?: number;
   jump?: boolean;
   /** A high backwards hop; takes precedence over `jump`. */
   backflip?: boolean;

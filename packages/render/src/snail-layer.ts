@@ -12,7 +12,7 @@ import { reactionsForEvent, scareStrength } from './snail/snail-expression.js';
 import { FlowerAssets, createFlower } from './snail/death-flower.js';
 import { ShellDebris, crossingFragmentCount, hitFragmentCount } from './snail/shell-debris.js';
 import { crackStateFor } from './snail/crack-damage.js';
-import { groundNormalAt } from './snail/terrain-tilt.js';
+import { footPosition, groundNormalAt } from './snail/terrain-tilt.js';
 import { snailViewsFromSnapshot, type SnailView } from './snail-view.js';
 import { surfaceSampler, type SurfaceSampler } from './snail/seating.js';
 import type { HatId } from './snail/hats/index.js';
@@ -80,6 +80,7 @@ export class SnailLayer {
   private waterLevel: number | null = null;
   private terrain: SdfGrid | null = null;
   private readonly ratios = new Map<string, number>();
+  private readonly offsets = new Map<string, SnailView['position']>();
   private readonly maxHealths = new Map<string, number>();
 
   /** Creates an empty layer. */
@@ -220,13 +221,15 @@ export class SnailLayer {
       mesh.calm = this.calm;
       mesh.threats = this.threats;
       mesh.surface = this.surface;
-      mesh.apply(v);
       const g = this.terrain;
-      mesh.groundNormal =
+      const normal =
         g && v.alive && v.grounded !== false
           ? groundNormalAt((p) => g.normal(p), v.position)
           : null;
-      mesh.animate(dt, v);
+      mesh.groundNormal = normal;
+      const shown = { ...v, position: this.seated(v, normal, dt) };
+      mesh.apply(shown);
+      mesh.animate(dt, shown);
       this.updateDebris(v, mesh, dt);
       this.faceCamera(mesh);
       mesh.billboard = () => this.renderBillboard(mesh);
@@ -236,6 +239,7 @@ export class SnailLayer {
       mesh.dispose();
       this.meshes.delete(id);
       this.ratios.delete(id);
+      this.offsets.delete(id);
       this.maxHealths.delete(id);
       this.debris.forget(id);
     }
@@ -243,6 +247,26 @@ export class SnailLayer {
     this.syncFlowers(views);
     this.declutterDirty = true;
     this.declutter();
+  }
+
+  /** Eases a snail's drawn position onto the spot where its ball touches the slope. */
+  private seated(
+    v: SnailView,
+    normal: { x: number; y: number; z: number } | null,
+    dt: number,
+  ): SnailView['position'] {
+    const want = normal ? footPosition(v.position, normal) : v.position;
+    const last = this.offsets.get(v.id) ?? { x: 0, y: 0, z: 0 };
+    const k = dt > 0 ? 1 - Math.exp(-12 * dt) : 1;
+    for (const axis of ['x', 'y', 'z'] as const) {
+      last[axis] += (want[axis] - v.position[axis] - last[axis]) * k;
+    }
+    this.offsets.set(v.id, last);
+    return {
+      x: v.position.x + last.x,
+      y: v.position.y + last.y,
+      z: v.position.z + last.z,
+    };
   }
 
   /**

@@ -31,6 +31,7 @@ export function planPostShotRetreat(
   profile: PersonalityProfile,
   rng: Rng,
   meter?: ThinkMeter,
+  crawlTicks = RETREAT_TICKS,
 ): PlannedCommand[] | undefined {
   if (rng.next() >= profile.retreatChance) return undefined;
   if (meter?.expired()) return undefined;
@@ -48,6 +49,6 @@ export function planPostShotRetreat(
   const { state } = fork.sim;
   if (state.turn.phase !== 'retreat' || state.turn.activeTeamId !== teamId) return undefined;
   if (!livingSnails(state).some((s) => s.id === state.turn.activeSnailId)) return undefined;
-  const plan = planRetreat(fork, teamId, RETREAT_TICKS);
+  const plan = planRetreat(fork, teamId, crawlTicks);
   return plan.commands.length > 0 ? plan.commands : undefined;
 }

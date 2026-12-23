@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
-/** Largest tilt of a snail away from upright, in radians (50 degrees). */
-export const MAX_TILT = (50 * Math.PI) / 180;
+/** Largest tilt of a snail away from upright, in radians (snails cling to 75 degree slopes). */
+export const MAX_TILT = (75 * Math.PI) / 180;
 /** Exponential damping rate (1/s) of the tilt; about 0.15 s to settle. */
 export const TILT_RATE = 9;
 /** Radius (m) of the ring of extra samples around the foot. */
@@ -71,4 +71,20 @@ export function dampTilt(
 ): THREE.Quaternion {
   if (dt <= 0) return current;
   return current.slerp(target, 1 - Math.exp(-rate * dt));
+}
+
+/** The collision sphere radius the simulation rests snails with, in metres. */
+const REST_RADIUS = 0.5;
+
+/**
+ * Where to draw a resting snail: the simulation keeps a ball of `REST_RADIUS` against the ground,
+ * so on a slope the ball touches to one side of the point straight below its centre. Moving the
+ * drawn snail there keeps its foot on the surface instead of hovering. No change on flat ground.
+ */
+export function footPosition(centre: TiltVec, normal: TiltVec): TiltVec {
+  return {
+    x: centre.x - normal.x * REST_RADIUS,
+    y: centre.y + (1 - normal.y) * REST_RADIUS,
+    z: centre.z - normal.z * REST_RADIUS,
+  };
 }
