@@ -7,7 +7,7 @@ import {
   wobblyPath,
   type Tunnel,
 } from './features.js';
-import { SEA_DEPTH, caveCarve as caveCarveImport } from './island.js';
+import { SEA_DEPTH } from './island.js';
 import { extraFeatures, smoothstep as smoothImport } from './shared.js';
 import type { StyleConfig, StyleField, TerrainStyleImpl } from './types.js';
 
@@ -15,13 +15,18 @@ import type { StyleConfig, StyleField, TerrainStyleImpl } from './types.js';
 // used once or more per cell.
 const MATERIAL_ROCK = MATERIAL_ROCKImport;
 const tunnelCarve = tunnelCarveImport;
-const caveCarve = caveCarveImport;
 const smooth = smoothImport;
 
 /** Metres kept free below the grid ceiling. */
 const CEILING_MARGIN = 4;
-/** Height of one terrace step (m). */
-const TERRACE = 3.2;
+/** Height of one terrace level (m). */
+const TERRACE = 3.8;
+/** Height of the coastal plain above the water (m): the lowest terrace. */
+const PLAIN = 1.6;
+/** Share of each level's footprint that is bank; the rest is flat shelf. */
+const BANK = 0.4;
+/** Ramps (gentle ways up) around each level of a peak. */
+const RAMPS = 3;
 /** Tunnel radius (m). */
 const TUNNEL_RADIUS = 1.9;
 
@@ -30,8 +35,10 @@ interface Peak {
   z: number;
   /** Footprint radius (cells). */
   r: number;
-  /** Height above the foothills (m). */
+  /** Height above the coastal plain (m). */
   h: number;
+  /** Bearing of the first ramp (radians). */
+  ramp: number;
 }
 
 /** Two peaks (a big and a smaller one) in cell units, leaving a saddle between them. */
@@ -40,20 +47,22 @@ function makePeaks(c: StyleConfig, rng: Rng): Peak[] {
   const cz = (c.nz - 1) / 2;
   const half = Math.min(c.nx, c.nz) / 2;
   const a = rng.range(0, Math.PI * 2);
-  const h1 = rng.range(12.5, 13.5);
-  const d = half * rng.range(0.42, 0.52);
+  const h1 = rng.range(12, 12.8);
+  const d = half * rng.range(0.42, 0.5);
   const peaks: Peak[] = [
     {
       x: cx - Math.cos(a) * d * 0.45,
       z: cz - Math.sin(a) * d * 0.45,
-      r: half * 0.5,
+      r: half * 0.85,
       h: h1,
+      ramp: rng.range(0, Math.PI * 2),
     },
     {
       x: cx + Math.cos(a) * d,
       z: cz + Math.sin(a) * d,
-      r: half * 0.4,
-      h: h1 * rng.range(0.7, 0.8),
+      r: half * 0.6,
+      h: h1 * rng.range(0.68, 0.74),
+      ramp: rng.range(0, Math.PI * 2),
     },
   ];
   // Bigger maps get more, lower peaks on a ring around the centre.
@@ -63,19 +72,26 @@ function makePeaks(c: StyleConfig, rng: Rng): Peak[] {
     peaks.push({
       x: cx + Math.cos(b) * dist,
       z: cz + Math.sin(b) * dist,
-      r: half * rng.range(0.26, 0.34),
+      r: half * rng.range(0.32, 0.4),
       h: h1 * rng.range(0.55, 0.7),
+      ramp: rng.range(0, Math.PI * 2),
     });
   }
   return peaks;
 }
 
-/** Soft staircase of the elevation e (m above water): flat shelves joined by steep risers. */
-function terrace(e: number): number {
-  const f = e / TERRACE;
+/**
+ * Broad shelves joined by banks a snail can climb (about 65 degrees), except on the ramps around
+ * `bearing`, where the slope stays as gentle as the hill underneath. `e` is metres above water.
+ */
+function terrace(e: number, bearing: number): number {
+  const f = (e - PLAIN) / TERRACE;
+  if (f <= 0) return e;
   const i = Math.floor(f);
-  const stepped = (i + smooth(0.5, 0.92, f - i)) * TERRACE;
-  return e + (stepped - e) * 0.6 * smooth(2.5, 6, e);
+  const stepped = PLAIN + (i + smooth(1 - BANK, 1, f - i)) * TERRACE;
+  // Each level turns its ramps by a third of a turn, so the way up winds round the hill.
+  const ramp = smooth(0.2, 0.7, Math.cos(RAMPS * bearing + i * 2.1));
+  return stepped + (e - stepped) * ramp;
 }
 
 /** Surface height (m) before the column cache. */
@@ -84,28 +100,24 @@ function rawHeight(c: StyleConfig, noise: ValueNoise, peaks: Peak[], x: number, 
   const half = Math.min(c.nx, c.nz) / 2;
   const warp = 0.09 * noise.fbm2(x * hf * 0.9 + 40, z * hf * 0.9 - 7, 2);
   const d = Math.hypot((x - (c.nx - 1) / 2) / half, (z - (c.nz - 1) / 2) / half);
-  const land = c.islandFalloff ? smooth(0.9, 0.72, d + warp) : 1;
+  // Bays and headlands, but always a ring of sea at the map edge.
+  const coast = 0.3 * noise.fbm2(x * hf * 1.6 - 31, z * hf * 1.6 + 17, 2);
+  const land = c.islandFalloff ? Math.min(smooth(0.88, 0.72, d + coast), smooth(0.97, 0.9, d)) : 1;
   const sea = c.waterLevel - SEA_DEPTH;
-  const hills = noise.fbm2(x * hf * 1.3, z * hf * 1.3, 3);
-  const ground = c.waterLevel + 1.8 + 1.3 * hills;
-  const rr = 1 - Math.abs(noise.fbm2(x * hf * 2.6 + 5, z * hf * 2.6 + 11, 3));
-  const ridge = rr * rr;
   let mt = 0;
+  let bearing = 0;
   for (const p of peaks) {
-    const q = Math.max(0, 1 - Math.hypot(x - p.x, z - p.z) / p.r + 0.12 * warp);
-    mt = Math.max(mt, p.h * Math.pow(q, 1.1) * (0.5 + 0.7 * ridge));
+    const q = 1 - Math.hypot(x - p.x, z - p.z) / p.r + 1.2 * warp;
+    const h = p.h * Math.min(1, Math.max(0, q * 1.15));
+    if (h > mt) {
+      mt = h;
+      bearing = Math.atan2(z - p.z, x - p.x) - p.ramp;
+    }
   }
+  const lumps = 0.7 * noise.fbm2(x * hf * 1.9 + 70, z * hf * 1.9, 2);
+  const e = Math.max(0.8, PLAIN + mt + lumps);
   const cap = c.ny * c.cellSize - CEILING_MARGIN;
-  const top = Math.min(
-    cap,
-    c.waterLevel +
-      terrace(
-        Math.max(
-          0,
-          ground - c.waterLevel + mt + 1.1 * noise.fbm2(x * hf * 1.9 + 70, z * hf * 1.9, 2),
-        ),
-      ),
-  );
+  const top = Math.min(cap, c.waterLevel + terrace(e, bearing));
   return sea + land * (top - sea);
 }
 
@@ -121,7 +133,7 @@ function heightCache(c: StyleConfig, noise: ValueNoise, peaks: Peak[]): Float32A
 /** Bores a tunnel straight through a peak along `angle`, opening on the surface at both ends. */
 function boreTunnel(c: StyleConfig, H: Float32Array, p: Peak, angle: number, rng: Rng): Tunnel {
   const cs = c.cellSize;
-  const floor = c.waterLevel + rng.range(2.6, 4.4);
+  const floor = c.waterLevel + rng.range(1.9, 2.4);
   const ground = (x: number, z: number): number => {
     const ix = Math.min(c.nx - 1, Math.max(0, Math.round(x)));
     const iz = Math.min(c.nz - 1, Math.max(0, Math.round(z)));
@@ -162,7 +174,7 @@ function makeMaterial(c: StyleConfig, H: Float32Array): StyleField['material'] {
       const gx = (at(x + 1, z) - at(x - 1, z)) / (2 * c.cellSize);
       const gz = (at(x, z + 1) - at(x, z - 1)) / (2 * c.cellSize);
       const steep = smooth(0.55, 1.1, Math.hypot(gx, gz));
-      const high = smooth(c.waterLevel + 9, c.waterLevel + 12, at(x, z));
+      const high = smooth(c.waterLevel + 9.5, c.waterLevel + 12, at(x, z));
       rocky[z * c.nx + x] = Math.max(steep, high) > 0.5 ? 1 : 0;
     }
   }
@@ -173,24 +185,19 @@ function makeMaterial(c: StyleConfig, H: Float32Array): StyleField['material'] {
 }
 
 /**
- * A big mountainous island: two ridged, terraced peaks (about 17 to 20 m) with a saddle between
- * them, steep rocky cliffs, flat shelves, foothills and a narrow shore. Tunnels are bored through
- * the peaks' flanks with both mouths on dry ground, plus a few noise caves.
+ * A big terraced island: two tall hills with a low pass between them. Each rises in broad shelves
+ * joined by climbable banks, with gentle ramps winding up, so every level can be reached and seen.
+ * One tunnel runs through the tallest hill.
  */
 export const highlandsStyle: TerrainStyleImpl = {
   prepare(c, noise, rng): StyleField {
     const peaks = makePeaks(c, rng);
     const H = heightCache(c, noise, peaks);
-    const a0 = rng.range(0, Math.PI * 2);
-    const tunnels = peaks.map((p, i) => boreTunnel(c, H, p, a0 + i * 1.9, rng));
+    const tunnel = boreTunnel(c, H, peaks[0] as Peak, rng.range(0, Math.PI * 2), rng);
     const cs = c.cellSize;
     return {
       surface: (x, z) => H[z * c.nx + x] as number,
-      carve: (x, y, z, h) => {
-        let v = caveCarve(c, noise, x, y, z, h);
-        for (const t of tunnels) v = Math.max(v, tunnelCarve(t, x * cs, y * cs, z * cs));
-        return v;
-      },
+      carve: (x, y, z) => tunnelCarve(tunnel, x * cs, y * cs, z * cs),
       material: makeMaterial(c, H),
       openAbove: () => -Infinity,
     };

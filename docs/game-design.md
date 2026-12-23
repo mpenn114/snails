@@ -128,10 +128,11 @@ Procedural maps pick a terrain style (`packages/core/src/terrain/styles/`). Reus
   more islands (Archipelago), more peaks (Highlands), more chambers (Caverns), more tributary
   gorges (Canyon). The sea ring at the edges stays. Generation takes about 0.2 to 0.7 s per
   style at Huge.
-- **Highlands:** a big mountainous island with two ridged, terraced peaks (about 17 to 20 m) and a
-  saddle between them, steep rocky cliffs, flat shelves where snails can stand, foothills and a
-  narrow shore. One tunnel is bored through each peak, both mouths on dry ground so snails can
-  crawl through, plus a few noise caves. Cliffs and peaks are rock; gentle shelves keep soil.
+- **Highlands:** a big terraced island: two tall hills (about 17 m and 13 m) with a low pass
+  between them. Each rises in broad shelves joined by banks a snail can climb, with gentle ramps
+  winding up, so every level can be reached. One tunnel (or gully, where the roof is thin) runs
+  through the tallest hill. Spawns prefer open sky and 6 m of clear ground behind the snail
+  (`terrain/spawn-view.ts`).
 - **Archipelago:** Four or five islands (one large, the rest small) in open water, separated by
   channels roughly 3 to 8 m wide that can be crossed with weapons or ropes. Shores vary: wide sandy
   beaches with a gentle slope into the water, and rocky headlands with cliffs (rock material).
