@@ -246,7 +246,7 @@ async function playMap(browser, base, map, errors) {
   for (const [key, value] of Object.entries({
     mapStyle: map,
     mapSize: 'medium',
-    snails: '8',
+    snails: '6',
     startingHealth: '150',
     turn: '120',
     wind: 'low',
@@ -258,6 +258,8 @@ async function playMap(browser, base, map, errors) {
   await host.click('.lobby .start');
   await tvContext.close();
   const first = await onTurn(phones);
+  const st = first.frames.findLast((m) => m.type === 'matchStarted').settings;
+  step(`settings turn=${st.turnTimeSeconds} snails=${st.snailsPerTeam} hp=${st.startingHealth}`);
   await first.page.click('.ctl-aimbtn');
   await first.page.waitForTimeout(1500);
   await shot(first.page, `${map}-aim-landscape`);
