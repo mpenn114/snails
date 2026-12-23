@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import type { CameraPose, Point3 } from './camera-pose.js';
 import { judgeCamera, judgeView, type ViewQuery, type ViewReport } from './viewpoint.js';
 
@@ -72,4 +73,9 @@ export class ViewWatch {
     this.badFor = 0;
     this.since = 0;
   }
+}
+
+/** A standalone lens for headless camera checks, for packages that do not depend on three. */
+export function createCheckCamera(): THREE.PerspectiveCamera {
+  return new THREE.PerspectiveCamera(55, 16 / 9);
 }

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import * as THREE from 'three';
 import {
   FIXED_DT,
   chooseAim,
@@ -11,10 +10,7 @@ import {
   type Simulation,
   type WeaponDefinition,
 } from '@snails/core';
-import { planProps } from '../props/prop-plan.js';
-import { CameraRig } from './camera-rig.js';
-import { Director } from './director.js';
-
+import { CameraRig, Director, createCheckCamera, planProps } from '@snails/render';
 const PEBBLE: WeaponDefinition = {
   id: 'test:pebble',
   name: 'Pebble',
@@ -87,7 +83,7 @@ function watchMatch(mapStyle: NonNullable<MatchSettingsInput['mapStyle']>, corre
     r: 0.6 * p.scale,
   }));
   const director = new Director();
-  const camera = new THREE.PerspectiveCamera(55, 16 / 9);
+  const camera = createCheckCamera();
   const rig = new CameraRig(camera, {
     director,
     occluders: () => props,
@@ -99,7 +95,7 @@ function watchMatch(mapStyle: NonNullable<MatchSettingsInput['mapStyle']>, corre
   let frames = 0;
   let bad = 0;
   let cuts = 0;
-  const last = new THREE.Vector3();
+  const last = camera.position.clone();
   for (let tick = 0; tick < 60 * 200 && sim.state.match.status === 'playing'; tick++) {
     play();
     const events = sim.step(FIXED_DT);
