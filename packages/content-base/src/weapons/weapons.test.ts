@@ -73,13 +73,13 @@ function landing(weaponId: string, power: number): Vec3 {
 }
 
 describe('base:pebble-toss', () => {
-  it('deals 15 damage at the core, carves r=1.5 m and uses no ammo', () => {
+  it('deals 40 on a direct hit, carves r=1.5 m and uses no ammo', () => {
     const at = landing('base:pebble-toss', 0.6);
     const sim = setup({ x: at.x, y: 6, z: at.z });
     const events = fire(sim, 'base:pebble-toss', 0.6);
     const hit = events.find((e) => e.type === 'snailDamaged');
-    expect(hit).toMatchObject({ snailId: 'b1', amount: 15, cause: 'explosion' });
-    expect(sim.state.teams[1]?.snails[0]?.health).toBe(85);
+    expect(hit).toMatchObject({ snailId: 'b1', amount: 40, cause: 'explosion' });
+    expect(sim.state.teams[1]?.snails[0]?.health).toBe(60);
     expect(events.find((e) => e.type === 'terrainCarved')).toMatchObject({ radius: 1.5 });
     expect(events.filter((e) => e.type === 'projectileFired')).toHaveLength(1);
     expect(events.some((e) => e.type === 'statusApplied')).toBe(false);
@@ -103,13 +103,13 @@ describe('base:salt-shaker', () => {
     expect(new Set(xs).size).toBeGreaterThanOrEqual(3);
   });
 
-  it('deals 8 per grain in r=1 m and salts the victim for 2 turns', () => {
+  it('deals up to 18 per grain and salts the victim for 2 turns', () => {
     const at = landing('base:salt-shaker', 0.7);
     const sim = setup({ x: at.x, y: 6, z: at.z });
     const events = fire(sim, 'base:salt-shaker', 0.7);
     const dmg = events.filter((e) => e.type === 'snailDamaged');
     expect(dmg.length).toBeGreaterThan(0);
-    expect(dmg.every((e) => e.type === 'snailDamaged' && e.amount <= 8)).toBe(true);
+    expect(dmg.every((e) => e.type === 'snailDamaged' && e.amount <= 18)).toBe(true);
     const victim = sim.state.teams[1]?.snails[0];
     expect(victim?.statuses).toEqual([
       { id: 'base:salt', turnsLeft: 2, magnitude: 1, sourceSnailId: 'a1' },

@@ -60,13 +60,20 @@ function seats(s: SetupState): number {
   return s.humans.length + s.cpus.length;
 }
 
-const nextHat = (hat: string | null): string | null => {
-  const at = HAT_CHOICES.findIndex((c) => c.id === hat);
-  return HAT_CHOICES[(at + 1) % HAT_CHOICES.length]?.id ?? null;
+/** The next hat in the cycle that this computer has earned. */
+const nextHat = (hat: string | null, open: (id: string) => boolean): string | null => {
+  const choices = HAT_CHOICES.filter((c) => c.id === null || open(c.id));
+  const at = choices.findIndex((c) => c.id === hat);
+  return choices[(at + 1) % choices.length]?.id ?? null;
 };
 
 /** Applies one action; impossible ones leave the state as it was. */
-export function reduceSetup(s: SetupState, a: SetupAction, random: () => number): SetupState {
+export function reduceSetup(
+  s: SetupState,
+  a: SetupAction,
+  random: () => number,
+  hatOpen: (id: string) => boolean = () => true,
+): SetupState {
   switch (a.act) {
     case 'addHuman':
       return s.humans.length >= MAX_HUMANS || seats(s) >= MAX_SEATS
@@ -77,7 +84,10 @@ export function reduceSetup(s: SetupState, a: SetupAction, random: () => number)
         ? s
         : { ...s, humans: s.humans.slice(0, -1), hats: s.hats.slice(0, -1) };
     case 'hat':
-      return { ...s, hats: s.hats.map((h, i) => (i === Number(a.value) ? nextHat(h) : h)) };
+      return {
+        ...s,
+        hats: s.hats.map((h, i) => (i === Number(a.value) ? nextHat(h, hatOpen) : h)),
+      };
     case 'reroll':
       return {
         ...s,

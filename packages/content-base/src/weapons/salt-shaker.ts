@@ -15,7 +15,7 @@ export const saltShaker = {
   pattern: { count: 5, spread: 0.3, spreadByPower: true },
   effects: [
     { type: 'carve', radius: 0.8, power: 8 },
-    { type: 'damage', radius: 1, maxDamage: 8, knockback: 2, falloff: 'linear' },
+    { type: 'damage', radius: 1.5, maxDamage: 18, knockback: 5, falloff: 'linear' },
     { type: 'status', statusId: 'base:salt', radius: 1, turns: 2 },
   ],
   ammo: 'infinite',

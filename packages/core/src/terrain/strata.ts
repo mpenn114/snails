@@ -1,5 +1,17 @@
 import type { ValueNoise } from './noise.js';
-import { MATERIAL_CLAY, MATERIAL_ROCK, MATERIAL_SAND, MATERIAL_SOIL } from './materials.js';
+import {
+  MATERIAL_CLAY as MATERIAL_CLAYImport,
+  MATERIAL_ROCK as MATERIAL_ROCKImport,
+  MATERIAL_SAND as MATERIAL_SANDImport,
+  MATERIAL_SOIL as MATERIAL_SOILImport,
+} from './materials.js';
+
+// Bound locally: test transforms turn every use of an import into a getter call, and these are
+// used once or more per cell.
+const MATERIAL_CLAY = MATERIAL_CLAYImport;
+const MATERIAL_ROCK = MATERIAL_ROCKImport;
+const MATERIAL_SAND = MATERIAL_SANDImport;
+const MATERIAL_SOIL = MATERIAL_SOILImport;
 
 /** Inputs for {@link materialForCell}. */
 export interface StrataParams {

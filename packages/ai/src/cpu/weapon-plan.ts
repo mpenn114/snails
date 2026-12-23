@@ -127,7 +127,7 @@ function evaluateAim(
 }
 
 /** Melee candidates: strikes at enemies within reach plus most of the blast radius. */
-function meleeCandidates(
+export function meleeCandidates(
   match: MatchSetup,
   shooter: Snail,
   opts: WeaponPlanOptions,

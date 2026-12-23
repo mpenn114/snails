@@ -1,6 +1,7 @@
 import type { ContentRegistries } from '../content/registries.js';
 import { Rng } from '../rng.js';
-import { playTrialAction, runTrialSolution, startTrialRun } from './run.js';
+import { drownDay, reachDay, verified } from './daily-kinds.js';
+import { playTrialAction, startTrialRun } from './run.js';
 import { TrialSchema, type TrialAction, type TrialDefinition, type TrialInput } from './schema.js';
 
 /** A generated daily challenge and the shots that clear it with three stars. */
@@ -13,6 +14,9 @@ const ATTEMPTS = 40;
 const LENGTH = 40;
 const PLAYER_X = 7;
 const MID_Z = 7;
+
+const KINDS = ['destroy', 'oneShot', 'drown', 'reach'] as const;
+type Kind = (typeof KINDS)[number];
 
 const TITLES = ['Morning Dew', 'Lettuce Alone', 'Slow News Day', 'Shell Shock', 'Garden Party'];
 const WEAPONS = [
@@ -96,29 +100,49 @@ function landing(
   return hit;
 }
 
-/** Moves the target to where the shot lands and checks that the shot then clears the trial. */
-function solvable(d: Draft, registries: ContentRegistries): DailyTrial | null {
+/** Moves the targets to where the shot lands and checks that the shot then clears the trial. */
+function solvable(d: Draft, registries: ContentRegistries, kind: Kind): DailyTrial | null {
   const hit = landing(d, registries);
   if (!hit || hit.x < PLAYER_X + 9 || hit.x > LENGTH - 4 || hit.y < 5) return null;
   const x = +hit.x.toFixed(2);
-  const z = +hit.z.toFixed(2);
-  const trial = TrialSchema.parse({ ...d.input, targets: [{ x, z, health: 8 }] });
-  const run = runTrialSolution(trial, registries, [d.action]);
-  return run.result.stars === 3 ? { trial, solution: [d.action] } : null;
+  const spread = kind === 'oneShot' ? [-0.7, 0.7] : [0];
+  const targets = spread.map((dz) => ({ x, z: +(hit.z + dz).toFixed(2), health: 8 }));
+  const extra =
+    kind === 'oneShot'
+      ? { objective: { type: 'oneShot' as const }, brief: 'Two birds, one stone. Two snails, too.' }
+      : {};
+  return verified({ ...d.input, ...extra, targets }, [d.action], registries);
+}
+
+function attempt(
+  date: string,
+  rng: Rng,
+  registries: ContentRegistries,
+  kind: Kind,
+): DailyTrial | null {
+  const d = draft(date, rng);
+  if (kind === 'drown') return drownDay({ input: d.input, rng, registries });
+  if (kind === 'reach') return reachDay({ input: d.input, rng, registries });
+  return solvable(d, registries, kind);
 }
 
 /**
- * The challenge of a day (`YYYY-MM-DD`): a random arena, weapon and wind, with the target placed
- * where a known shot lands, so it is always clearable with three stars. Deterministic: the same
+ * The challenge of a day (`YYYY-MM-DD`): hit a target, hit two at once, sneeze a snail into the
+ * sea or reach a ledge, on a random arena. It is built around a known solution, so it is always
+ * clearable with three stars. Deterministic: the same
  * date and content give the same trial. Takes a few dozen milliseconds.
  * @throws Error for a malformed date, or if no attempt produced a solvable arena.
  */
 export function dailyTrial(date: string, registries: ContentRegistries): DailyTrial {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`dailyTrial: bad date '${date}'`);
   const rng = new Rng(seedOf(date));
-  for (let i = 0; i < ATTEMPTS; i++) {
-    const found = solvable(draft(date, rng), registries);
-    if (found) return found;
+  const wanted = pick(rng, KINDS);
+  // A day whose kind cannot be built falls back to a plain target.
+  for (const kind of [wanted, 'destroy' as const]) {
+    for (let i = 0; i < ATTEMPTS; i++) {
+      const found = attempt(date, rng, registries, kind);
+      if (found) return found;
+    }
   }
   throw new Error(`dailyTrial: no solvable challenge for ${date}`);
 }

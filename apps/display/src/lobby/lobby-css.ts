@@ -48,7 +48,7 @@ export const DISPLAY_MENU_CSS = `
 .lobby .teams.crowded .team-head{font-size:1.15vw;white-space:normal;line-height:1.1}
 .lobby .teams.crowded .team-name{white-space:normal;overflow-wrap:anywhere}
 .lobby .teams.crowded .who{font-size:.8vw}
-.lobby .teams.crowded .state{position:absolute;right:.5vw;top:-.6vw}
+.lobby .teams.crowded .state{position:absolute;right:.35vw;bottom:.25vw;font-size:.62vw;padding:.1vw .45vw}
 .lobby .hello{position:absolute;left:-1vw;top:-1.6vh;font-size:1.15vw;font-weight:900;padding:.3vw 1vw;border-radius:1vw;background:#fff6e4;color:#2b2438;box-shadow:0 .3vw .8vw rgba(0,0,0,.4);animation:lobby-hello 4s ease both}
 @keyframes lobby-hello{0%{opacity:0;transform:scale(.3)}10%,75%{opacity:1;transform:scale(1) rotate(-4deg)}100%{opacity:0;transform:scale(.9)}}
 .lobby .team.ghost{justify-content:center;min-height:6.5vw;border-style:dashed;border-color:rgba(var(--snl-paper-rgb),.3);background:rgba(28,18,48,.45);box-shadow:none;font-size:1.3vw;font-weight:800;opacity:.75}
