@@ -44,7 +44,8 @@ export function puff(b: Burst, spec: PuffSpec): void {
 
 /** The rolling fireball: a hot heart and lobes punching outwards. */
 export function fireball(b: Burst, colour: number, amount = 1): void {
-  const R = b.radius;
+  // Big weapons billow beyond their crater so they feel mighty.
+  const R = b.radius * (b.radius >= 4 ? 1.3 : 1);
   const n = count(b, (5 + R * 2) * amount);
   for (let i = 0; i < n; i++) {
     const a = b.random() * Math.PI * 2;

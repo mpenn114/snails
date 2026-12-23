@@ -76,7 +76,7 @@ const slime: Recipe = (b, p, g) => {
   smokeColumn(b, { colour: p.tint, end: main, amount: 0.6, linger: 0.75 });
   throwDebris(b, { kind: 'blob', colours: goo, amount: 14 + b.radius * 6, size: 0.17, life: 1.6 });
   sparkShower(b, { colours: goo, amount: 0.9, gain: 1.2, width: 2.2, speed: 0.7, gravity: 16 });
-  splats(b, goo, 7 + b.radius, 2.4);
+  splats(b, goo, 12 + b.radius * 1.5, 3.8);
   soilClods(b, g, 0.3);
 };
 

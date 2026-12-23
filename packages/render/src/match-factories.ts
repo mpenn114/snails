@@ -6,7 +6,10 @@ import { gridGroundSampler, groundColoursFor } from './effects/ground-sampler.js
 import { ProjectileLayer } from './effects/projectile-layer.js';
 import { SplashEffects } from './effects/splash-effects.js';
 import { StrandEffects } from './effects/strand-effects.js';
-import { createWindParticles, type WindParticles } from './environment/wind-particles.js';
+import { AmbientLife } from './environment/ambient-life.js';
+import { createWindParticles } from './environment/wind-particles.js';
+import { SlimeTrail } from './effects/slime-trail.js';
+import type { FrameUpdater } from './render-loop.js';
 import type { ModelLoader } from './props/model-loader.js';
 import { PropLayer } from './props/prop-layer.js';
 import type { TierProfile } from './quality.js';
@@ -56,14 +59,43 @@ export function makeExplosions(
   });
 }
 
-/** Wind motes drifting over the map. */
-export function makeWind(grid: SdfGrid, particleScale: number, random: Random): WindParticles {
+/** Everything that merely decorates the world: wind motes, wildlife and slime trails. */
+export interface Scenery {
+  object: THREE.Object3D;
+  updater: FrameUpdater;
+  dispose(): void;
+}
+
+/** The scenery for a match; `still` follows reduced motion. */
+export function makeScenery(
+  grid: SdfGrid,
+  waterLevel: number,
+  quality: number,
+  still: boolean,
+  random: Random,
+): Scenery {
   const ws = grid.worldSize();
-  return createWindParticles({
-    bounds: { min: new THREE.Vector3(0, 0, 0), max: new THREE.Vector3(ws.x, ws.y, ws.z) },
-    count: Math.round(WIND_PARTICLE_BASE_COUNT * particleScale),
-    ...seeded(random),
-  });
+  const bounds = { min: new THREE.Vector3(0, 0, 0), max: new THREE.Vector3(ws.x, ws.y, ws.z) };
+  const count = Math.round(WIND_PARTICLE_BASE_COUNT * quality);
+  const wind = createWindParticles({ bounds, count, ...seeded(random) });
+  const life = new AmbientLife({ bounds, waterLevel, quality, still, ...seeded(random) });
+  const trail = new SlimeTrail(gridGroundSampler(grid));
+  const object = new THREE.Group();
+  object.add(wind.object, life.group, trail.mesh);
+  return {
+    object,
+    updater: (dt, state) => {
+      wind.updater(dt, state);
+      life.update(dt);
+      trail.update(dt, state);
+    },
+    dispose: () => {
+      wind.dispose();
+      life.dispose();
+      trail.dispose();
+      object.removeFromParent();
+    },
+  };
 }
 
 /** Water splashes, also teaching the water surface about the terrain. */
