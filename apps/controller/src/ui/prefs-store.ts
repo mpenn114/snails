@@ -9,6 +9,8 @@ export interface Prefs {
   tutorialSeen: boolean;
   /** The Aim button has been used once (stops its attention pulse). */
   aimButtonUsed: boolean;
+  /** Hold Fire to charge instead of setting the power on the slider. */
+  classicCharge: boolean;
 }
 
 /** Storage subset the helper needs; writers are optional so read-only stubs still type-check. */
@@ -24,6 +26,7 @@ export const DEFAULT_PREFS: Readonly<Prefs> = {
   reducedMotion: false,
   tutorialSeen: false,
   aimButtonUsed: false,
+  classicCharge: false,
 };
 
 /** Versioned storage key; bump the suffix when the shape changes incompatibly. */
@@ -53,6 +56,7 @@ export function parsePrefs(raw: string | null | undefined): Prefs {
     out.reducedMotion = o.reducedMotion === true;
     out.tutorialSeen = o.tutorialSeen === true;
     out.aimButtonUsed = o.aimButtonUsed === true;
+    out.classicCharge = o.classicCharge === true;
   } catch {
     // Corrupt JSON: defaults.
   }

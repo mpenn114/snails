@@ -5,7 +5,7 @@ import {
   devices,
   fail,
   has,
-  holdFire,
+  tapFire,
   startServer,
   step,
   teamOf,
@@ -132,7 +132,7 @@ try {
     fail('display shows the lobby after the drop');
   await active.page.locator('.ctl.mine:visible').last().waitFor({ timeout: 10000 });
   const fireMark = dFrames.length;
-  await holdFire(active.page, 600);
+  await tapFire(active.page);
   await until(
     'projectileFired after reconnect',
     () =>
