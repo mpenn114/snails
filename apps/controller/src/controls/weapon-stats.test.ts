@@ -18,7 +18,7 @@ describe('weaponStats', () => {
     expect(weaponStats(byId('base:acid-rain'))).toMatchObject({ damage: 3, perTurn: true });
     expect(weaponStats(byId('base:salt-lamp'))).toMatchObject({ damage: 4, perTurn: true });
     expect(weaponStats(byId('base:lettuce-wall'))).toMatchObject({ damage: 0, radius: 0 });
-    expect(weaponStats(byId('base:dew-whirl'))).toMatchObject({ radius: 5 });
+    expect(weaponStats(byId('base:dew-whirl'))).toMatchObject({ radius: 6 });
   });
 
   it('has a description for every base weapon', () => {

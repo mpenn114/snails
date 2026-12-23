@@ -55,7 +55,13 @@ function settle(ctx: SimContext, o: MapObject): boolean {
 
 /** Trips an armed mine if a snail is in reach (not during the turn intro). */
 function proximity(ctx: SimContext, o: MapObject): void {
-  if (o.kind !== 'mine' || (o.armIn ?? 0) > 0 || ctx.state.turn.phase === 'intro') return;
+  if (
+    o.kind !== 'mine' ||
+    (o.armIn ?? 0) > 0 ||
+    o.armSeconds !== undefined ||
+    ctx.state.turn.phase === 'intro'
+  )
+    return;
   const reach = (o.triggerRadius ?? 1.5) + SNAIL_RADIUS;
   if (!livingSnails(ctx.state).some((s) => distance(s.position, o.position) <= reach)) return;
   o.fuse = MINE_FUSE;
@@ -103,6 +109,10 @@ function step(ctx: SimContext, content: MatchContent): void {
   followStuck(ctx);
   for (const o of [...(ctx.state.objects ?? [])]) {
     if (!ctx.state.objects?.includes(o) || !settle(ctx, o)) continue;
+    if (o.armSeconds !== undefined) {
+      o.armSeconds -= ctx.dt;
+      if (o.armSeconds <= 0) delete o.armSeconds;
+    }
     if (o.kind === 'mushroom') {
       for (const s of livingSnails(ctx.state)) bounce(ctx, o, s);
     } else if (o.fuse === undefined) {

@@ -14,7 +14,8 @@ export const saltLamp = {
   effects: [
     {
       type: 'schedule',
-      turns: 1,
+      turns: 0,
+      seconds: 2,
       line: { count: 4, length: 10 },
       telegraph: { radius: 1.5, style: 'strike' },
       effects: [{ type: 'spawn', spawn: { what: 'area', areaId: 'base:salt-patch' } }],

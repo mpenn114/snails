@@ -19,6 +19,7 @@ export function wireScheduled(list: GameState['scheduled']): ScheduledState[] {
     radius: e.telegraph.radius,
     turnsLeft: e.turnsLeft,
     style: e.telegraph.style,
+    ...(e.secondsLeft !== undefined ? { secondsLeft: e.secondsLeft } : {}),
   }));
 }
 

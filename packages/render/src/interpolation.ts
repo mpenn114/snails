@@ -92,7 +92,7 @@ export interface InterpolatedView extends RenderState {
 export interface SnapshotBufferOptions {
   /** Clock in milliseconds. */
   now: () => number;
-  /** Interpolation delay in ticks (default 2). */
+  /** Interpolation delay in ticks (default 4: one 20 Hz snapshot plus a tick of jitter). */
   delayTicks?: number;
   /** How far behind the render clock is, in ms (hit-stop and slow motion). */
   lagMs?: () => number;
@@ -119,7 +119,7 @@ export class SnapshotBuffer implements RenderStateSource {
   constructor(options: SnapshotBufferOptions) {
     this.lagMs = options.lagMs ?? (() => 0);
     this.now = options.now;
-    this.delayTicks = options.delayTicks ?? 2;
+    this.delayTicks = options.delayTicks ?? 4;
     this.capacity = Math.max(2, options.capacity ?? 48);
     this.tickMs = options.tickMs ?? FIXED_DT * 1000;
     this.snapGapTicks = options.snapGapTicks ?? 30;

@@ -161,9 +161,15 @@ export function requestEndTurn(state: GameState, emit: Emit = () => undefined): 
   setPhase(state, phase === 'action' && state.turn.fired ? 'retreat' : 'settle', emit);
 }
 
+/** True while a same-turn delayed effect (flare strike, lit radish) is still to go off. */
+function delayedPending(state: GameState): boolean {
+  return (state.scheduled ?? []).some((s) => s.secondsLeft !== undefined);
+}
+
 function allAtRest(state: GameState, eps: number): boolean {
   return (
     !objectsBusy(state) &&
+    !delayedPending(state) &&
     state.teams.every((t) =>
       t.snails.every((s) => {
         const v = s.velocity;
@@ -255,7 +261,8 @@ export function advanceTurn(
       if (t.phaseTime >= config.resolveDelay) setPhase(state, 'retreat', emit);
       break;
     case 'retreat':
-      if (t.phaseTime >= config.retreatDuration + (retreatBonus ?? 0))
+      // A lit fuse keeps the retreat open, so there is time to get clear.
+      if (t.phaseTime >= config.retreatDuration + (retreatBonus ?? 0) && !delayedPending(state))
         setPhase(state, 'settle', emit);
       break;
     case 'settle':
