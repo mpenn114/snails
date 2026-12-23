@@ -53,9 +53,14 @@ function blocked(p: Point3, dir: Point3, around: EyeSurroundings): boolean {
     probes.push({ ...p, z: p.z + 0.3 }, { ...p, z: p.z - 0.3 });
     if (probes.some(solid)) return true;
   }
-  return (around.others ?? []).some(
-    (o) => Math.hypot(o.x - p.x, o.z - p.z) < 1 && p.y - o.y < 1.7 && p.y > o.y - 0.5,
-  );
+  // Another snail at the eyes or just in front of them fills the screen.
+  const flat = Math.hypot(dir.x, dir.z) || 1;
+  const [fx, fz] = [dir.x / flat, dir.z / flat];
+  return (around.others ?? []).some((o) => {
+    const ahead = (o.x - p.x) * fx + (o.z - p.z) * fz;
+    const aside = Math.abs((o.z - p.z) * fx - (o.x - p.x) * fz);
+    return ahead > -1 && ahead < 2.5 && aside < 1 && p.y - o.y < 1.7 && p.y > o.y - 0.5;
+  });
 }
 
 /** Where the eyes are: at stalk height, lifted as far as needed to see out. */

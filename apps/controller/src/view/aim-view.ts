@@ -28,6 +28,7 @@ export interface AimViewDeps {
 
 /** Arc samples at five sim steps each: enough for the longest lob. */
 const SAMPLES = 96;
+const EYE_SKIP = 3.5;
 /** Time between two live renders of the landing cam, and on a struggling phone (ms). */
 const RENDER_EVERY_MS = 140;
 const WEAK_EVERY_MS = 600;
@@ -52,6 +53,8 @@ export class AimView {
     this.hint = createAimHint({
       samples: SAMPLES,
       seeThrough: true,
+      // Seen from the snail's eyes, the nearest dots would be huge.
+      skip: EYE_SKIP,
       isSolid: (p) => renderer.terrainReplica?.grid.isSolid(p) ?? false,
     });
     this.landing = new LandingView(deps.container);

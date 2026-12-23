@@ -47,6 +47,8 @@ export interface AimHintOptions {
    * the shell and the slope in front of the camera.
    */
   seeThrough?: boolean;
+  /** Metres of the path next to the snail left undrawn (default 0.9). */
+  skip?: number;
 }
 
 /** A point in metres. */
@@ -213,7 +215,7 @@ export function createAimHint(opts: AimHintOptions = {}): AimHint {
         MotionSchema.safeParse(aim.motion).data,
       );
       const phase = (time * MARCH_SPEED) % spacing;
-      const layout = arcLayout(pts, aim.maxLength, spacing, phase, buf, opts.isSolid);
+      const layout = arcLayout(pts, aim.maxLength, spacing, phase, buf, opts);
       show(layout, colour);
       parts.group.visible = layout.count > 0;
     },
@@ -262,10 +264,10 @@ function arcLayout(
   spacing: number,
   phase: number,
   buf: Float32Array,
-  isSolid: AimHintOptions['isSolid'],
+  { isSolid, skip = SKIP }: AimHintOptions,
 ): DotLayout {
   const shown = maxLength === undefined ? pts : firstMetres(pts, maxLength);
-  const layout = layoutDots(shown, spacing, phase, SKIP, MAX_DOTS, buf, isSolid);
+  const layout = layoutDots(shown, spacing, phase, skip, MAX_DOTS, buf, isSolid);
   if (maxLength !== undefined) layout.impact = null;
   return layout;
 }

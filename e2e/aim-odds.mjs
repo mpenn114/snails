@@ -32,10 +32,18 @@ function duel(match, me, target) {
   const d = Math.hypot(dx, dz);
   const bearing = Math.atan2(-dz, dx);
   const snails = match.state.teams.flatMap((t) => t.snails);
-  const angle = 0.65 + gauss() * HUMAN.pitch;
+  // Seeing a bank in the way from the snail's eyes, a person aims higher.
+  const clear = (a) => {
+    const aim = { angle: a, power: clamp(feel(d, a)) };
+    const from = { snailId: me.id, position: me.position, facing: bearing, aim };
+    const at = predictShot(scene, { ...from, weapon: pebbleToss }).impact;
+    return !at || Math.hypot(at.x - me.position.x, at.z - me.position.z) > Math.min(6, 0.6 * d);
+  };
+  const lift = [0.65, 0.9, 1.15].find(clear) ?? 1.15;
+  const angle = lift + gauss() * HUMAN.pitch;
   // Height seen: aim the power a little long uphill, short downhill.
   const climb = target.position.y - me.position.y;
-  let power = feel(Math.max(2, d + climb), 0.65) * (1 + gauss() * HUMAN.judge);
+  let power = feel(Math.max(2, d + climb), lift) * (1 + gauss() * HUMAN.judge);
   let turn = 0;
   for (let shot = 1; shot <= 3; shot++) {
     const aim = { angle, power: clamp(power + gauss() * HUMAN.slider) };
