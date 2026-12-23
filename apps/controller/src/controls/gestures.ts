@@ -1,5 +1,5 @@
 import type { ControllerClient } from '../net/client';
-import { DEFAULT_SCREEN_FACING, dragToAim, stickToMove } from './aim-mapping';
+import { DEFAULT_SCREEN_FACING, stickToMove } from './aim-mapping';
 import type { ScreenFacing } from './aim-mapping';
 import { clampKnob, onChange } from './joystick';
 import type { MoveDirection } from './joystick';
@@ -10,9 +10,8 @@ import { tryCapture } from '../platform/pointer';
 /** Joystick travel radius (px) and deadzone along the snail's screen facing. */
 const STICK_RADIUS = 60;
 const STICK_DEADZONE = 18;
-/** Aim sends at ~20 Hz. */
+/** Steering sends at ~20 Hz. */
 const AIM_INTERVAL_MS = 50;
-const AIM_MAX_DRAG = 140;
 
 /** Handle to a set of gestures. */
 export interface Gestures {
@@ -148,61 +147,6 @@ export function bindJoystick(
     dispose() {
       off();
       steer.cancel();
-    },
-  };
-}
-
-/**
- * Wires the aim zone: the drag vector from touch-down sets the aim direction only (a throttled
- * `aim` intent). Power is not part of the drag: it keeps its current value (`power()`) and is set
- * by holding Fire.
- */
-export function bindAim(
-  zone: HTMLElement,
-  marker: HTMLElement,
-  client: ControllerClient,
-  facing: () => ScreenFacing,
-  onAiming?: (aiming: boolean) => void,
-  onAim?: (aim: { angle: number; power: number }) => void,
-  power: () => number = () => 0.5,
-): Gestures {
-  const throttle = createThrottle<{ angle: number; power: number }>(
-    (a) => client.send({ type: 'aim', ...a }),
-    AIM_INTERVAL_MS,
-    {
-      now: () => performance.now(),
-      setTimeout: (fn, ms) => setTimeout(fn, ms),
-      clearTimeout: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
-    },
-  );
-  const off = trackPointer(zone, {
-    down(x, y) {
-      const r = zone.getBoundingClientRect();
-      marker.style.cssText = `display:block;left:${x - r.left}px;top:${y - r.top}px`;
-      onAiming?.(true);
-    },
-    move(dx, dy) {
-      const d = dragToAim(dx, dy, facing(), AIM_MAX_DRAG);
-      if (d) {
-        const a = { angle: d.angle, power: power() };
-        onAim?.(a);
-        throttle.push(a);
-      }
-    },
-    up() {
-      marker.style.display = 'none';
-      onAiming?.(false);
-    },
-  });
-  const release = (): void => {
-    marker.style.display = 'none';
-    onAiming?.(false);
-  };
-  return {
-    release,
-    dispose() {
-      off();
-      throttle.cancel();
     },
   };
 }

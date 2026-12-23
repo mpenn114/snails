@@ -33,6 +33,7 @@ import type { CrateLayer } from './effects/crate-layer.js';
 import type { ProjectileLayer } from './effects/projectile-layer.js';
 import { makeItemLayers } from './effects/item-layers.js';
 import { SnapshotBuffer } from './interpolation.js';
+import { FacingOverride } from './facing-override.js';
 import { createGltfModelLoader, type ModelLoader } from './props/model-loader.js';
 import type { PropLayer } from './props/prop-layer.js';
 import type { QualityTier } from './quality.js';
@@ -140,6 +141,8 @@ export class MatchRenderer {
   private size: { w: number; h: number } | null = null;
   private tier: QualityTier | null = null;
   private readonly buffer: SnapshotBuffer;
+  /** Turns a snail on screen at once while the local player aims it. */
+  readonly facing = new FacingOverride();
   private readonly extras: ExtraLayer[] = [];
   private ownedLoader: ModelLoader | null = null;
   private readonly research = new ResearchVisuals();
@@ -299,7 +302,7 @@ export class MatchRenderer {
       tier: view.tier,
       shadows: view.quality.shadows,
       research: this.research,
-      selectViews: (s: RenderState) => snailViewsFromSnapshot(s.snapshot),
+      selectViews: (s: RenderState) => this.facing.apply(snailViewsFromSnapshot(s.snapshot)),
       ...(this.deps.labelFactory ? { labelFactory: this.deps.labelFactory } : {}),
     });
     layer.setTerrain(grid);
@@ -359,10 +362,7 @@ export class MatchRenderer {
     this.research.setLookup(lookup);
   }
 
-  /**
-   * Feeds the snapshot's public per-team research entries (shimmer flag, researched ids). Safe to
-   * call on every snapshot; absolute, so a late joiner shows the right shells without replay.
-   */
+  /** Feeds the public per-team research entries; absolute, so safe on every snapshot. */
   setResearchTeams(teams: readonly TeamResearchInput[] | undefined): void {
     this.research.setTeams(teams);
   }

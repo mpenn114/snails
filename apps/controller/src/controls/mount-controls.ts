@@ -3,8 +3,13 @@ import { CONTROLS_CSS } from './controls.css';
 import { DEFAULT_SCREEN_FACING } from './aim-mapping';
 import type { ScreenFacing } from './aim-mapping';
 import { wireAimButton } from './aim-button';
-import type { AimStore } from './aim-store';
-import { bindAim, bindJoystick } from './gestures';
+import { createAimStore, type AimStore } from './aim-store';
+import { bindJoystick } from './gestures';
+import { bindAimPad } from './aim-pad';
+import { AIM_PANEL_HTML, wireAimPanel } from './aim-panel';
+import { relayAim } from './aim-sender';
+import { loadPrefs } from '../ui/prefs-store';
+import { safeStorage } from '../platform/ios';
 import type { Gestures } from './gestures';
 import { trackInventory } from './inventory-tracker';
 import { trackSteering } from './steering';
@@ -38,8 +43,6 @@ export interface ControlsOptions {
   weapons: readonly WeaponLike[];
   /** On-screen facing of the active snail (default: side view, facing right). */
   screenFacing?: () => ScreenFacing;
-  /** Called with true when an aim drag starts and false when it ends or is released. */
-  onAimingChange?: (aiming: boolean) => void;
   /** Display name of a technology id (weapon info shows what unlocks a weapon). */
   techName?: (id: string) => string;
   /** Shared aim state: the Aim button, aim drags and weapon picks write it for the 3D aim view. */
@@ -48,7 +51,7 @@ export interface ControlsOptions {
 
 const OWN_HTML = `
   <div class="ctl-stick" aria-label="Move joystick">${iconSvg('ui:move')}<div class="ctl-knob"></div></div>
-  <div class="ctl-aim"><div class="ctl-aimvis"></div></div>
+  <div class="ctl-aim" aria-label="Drag to aim"></div>
   <button type="button" class="ctl-btn ctl-jump">${iconSvg('ui:jump')}<span>Jump</span><small aria-hidden="true">${iconSvg('ui:backflip')}hold</small></button>
   <button type="button" class="ctl-btn ctl-flip" aria-label="Backflip">${iconSvg('ui:backflip')}</button>
   <button type="button" class="ctl-btn ctl-wbtn" aria-haspopup="dialog"><span class="ctl-wicon"></span><span class="ctl-badge"></span></button>
@@ -58,6 +61,7 @@ const OWN_HTML = `
     <span class="ctl-gauge-hint">Hold Fire to charge, release to shoot</span></div>
   <button type="button" class="ctl-btn ctl-fire" aria-label="Fire: hold to charge power, release to shoot">${iconSvg('ui:fire')}<span class="ctl-fire-label">Fire</span></button>
   <button type="button" class="ctl-btn ctl-shell" aria-label="Hide in shell: ends your turn, protected until your next one">${iconSvg('ui:retreat')}<span>Hide in shell</span><b class="ctl-shell-time"></b></button>
+  ${AIM_PANEL_HTML}
   ${SHEET_HTML}`;
 
 function q<T extends HTMLElement>(root: HTMLElement, sel: string): T {
@@ -154,37 +158,49 @@ function wireButtons(
   };
 }
 
-/** Binds the joystick (move, or steer while a guided missile flies) and the aim zone. */
-function bindGestures(
+/** The free screen as aim surface, the power slider, nudges and next target, and the relay. */
+function wireAiming(
   root: HTMLElement,
   client: ControllerClient,
-  opts: ControlsOptions,
-  facing: () => ScreenFacing,
-  isSteering: () => boolean,
-  power: () => number,
-): Gestures[] {
-  const stick = bindJoystick(
-    q(root, '.ctl-stick'),
-    q(root, '.ctl-knob'),
-    client,
-    facing,
-    isSteering,
-  );
-  const store = opts.aimStore;
-  const aim = bindAim(
-    q(root, '.ctl-aim'),
-    q(root, '.ctl-aimvis'),
-    client,
-    facing,
-    (aiming) => {
-      // Starting an aim drag opens the aim view; it stays after release until the Aim button.
-      if (aiming) store?.setAimMode(true);
-      opts.onAimingChange?.(aiming);
+  store: AimStore,
+  aim: ReturnType<typeof aimSource>,
+): { release(): void; dispose(): void } {
+  const direction = (): { angle: number; facing: number } | null =>
+    store.state.myTurn ? { angle: aim.angle(), facing: aim.facing() } : null;
+  const turn = (d: { angle: number; facing: number }): void =>
+    store.setAim(d.angle, aim.power(), d.facing);
+  const pad = bindAimPad(q(root, '.ctl-aim'), {
+    read: direction,
+    write: turn,
+    zoom: (f) => store.zoomBy(f),
+    start: () => store.setAimMode(true),
+  });
+  const panel = wireAimPanel(root, {
+    power: aim.power,
+    setPower: (p) => {
+      store.setAimMode(true);
+      store.setAim(aim.angle(), p, aim.facing());
     },
-    (a) => store?.setAim(a.angle, a.power),
-    power,
-  );
-  return [stick, aim];
+    direction,
+    setDirection: turn,
+    nextTarget: () => store.nextTarget(),
+  });
+  const show = (): void => {
+    root.classList.toggle('aiming', store.state.aimMode);
+    panel.paint();
+  };
+  const off = store.subscribe(show);
+  const offRelay = relayAim(client, store);
+  show();
+  return {
+    release: () => pad.release(),
+    dispose() {
+      off();
+      offRelay();
+      pad.dispose();
+      panel.dispose();
+    },
+  };
 }
 
 /**
@@ -276,7 +292,7 @@ function createPicker(
   return { rebuild, selected: () => selected };
 }
 
-/** Binds the joystick and aim drag plus the press-and-hold Fire button with its power gauge. */
+/** Binds the joystick, the aiming surface and the Fire button. */
 function wireAimAndFire(
   root: HTMLElement,
   client: ControllerClient,
@@ -286,18 +302,28 @@ function wireAimAndFire(
   needsPower: () => boolean,
 ): { gestures: Gestures[]; fire: { cancel(): void }; dispose(): void } {
   const serverAim = trackServerAim(client);
-  const aim = aimSource(opts.aimStore, serverAim);
-  const gestures = bindGestures(root, client, opts, facing, isSteering, aim.power);
+  const store = opts.aimStore ?? createAimStore();
+  const aim = aimSource(store, serverAim);
+  const stick = bindJoystick(
+    q(root, '.ctl-stick'),
+    q(root, '.ctl-knob'),
+    client,
+    facing,
+    isSteering,
+  );
+  const aiming = wireAiming(root, client, store, aim);
   const fire = wireFireButton({
     button: q(root, '.ctl-fire'),
     gauge: q(root, '.ctl-gauge'),
     client,
     aim,
-    store: opts.aimStore,
+    store,
     needsCharge: needsPower,
+    classic: () => loadPrefs(safeStorage() ?? undefined).classicCharge,
   });
+  const pad: Gestures = { release: aiming.release, dispose: aiming.dispose };
   return {
-    gestures,
+    gestures: [stick, pad],
     fire,
     dispose: () => {
       fire.dispose();

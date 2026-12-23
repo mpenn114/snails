@@ -169,8 +169,8 @@ describe('camera maths', () => {
 
   it('aimPose clamps extreme elevations to what the rig can show', () => {
     const steep = { ...DEFAULT_AIM_CAMERA, lookGain: 1 };
-    const up = aimPose({ x: 0, y: 0, z: 0 }, 0, Math.PI / 2, steep);
-    const down = aimPose({ x: 0, y: 0, z: 0 }, 0, -Math.PI / 2, steep);
+    const up = aimPose({ x: 0, y: 0, z: 0 }, 0, Math.PI / 2, 1, steep);
+    const down = aimPose({ x: 0, y: 0, z: 0 }, 0, -Math.PI / 2, 1, steep);
     expect(up.pitch).toBeCloseTo(AIM_MIN_PITCH);
     expect(down.pitch).toBeCloseTo(-DEFAULT_AIM_CAMERA.minLook);
   });
@@ -261,7 +261,8 @@ describe('CameraController', () => {
 
   it('aim mode sets the rig free pose to the active snail point of view each frame', () => {
     const rig = fakeRig();
-    const c = new CameraController(rig);
+    let clock = 0;
+    const c = new CameraController(rig, () => clock);
     const snap = {
       projectiles: [],
       turn: { activeSnailId: 'a' },
@@ -273,9 +274,12 @@ describe('CameraController', () => {
     c.update();
     expect(rig.poses).toHaveLength(0); // follow mode: the rig tracks by itself
     c.setAimLatched(true);
-    c.setLocalAim(0.8);
+    c.setLocalAim({ angle: 0.8 });
+    clock += 1000; // past the ease into the aim view
     c.update();
     expect(rig.mode).toBe('free');
+    clock += 1000;
+    c.update();
     expect(rig.poses.at(-1)).toEqual(aimPose({ x: 1, y: 2, z: 3 }, 0.5, 0.8));
     c.setAimLatched(false);
     c.update();

@@ -22,6 +22,10 @@ export interface AimHintInput {
   angle: number;
   /** Power 0..1. */
   power: number;
+  /** Local yaw overriding the snapshot's (radians), so turning shows at once. */
+  facing?: number;
+  /** Share (0..1] of the arc to draw; below 1 there is no landing marker. */
+  reach?: number;
 }
 
 /** Tuning of the hint trajectory. */
@@ -187,13 +191,13 @@ export function createAimHint(opts: AimHintOptions = {}): AimHint {
       }
       const colour = resolveTeamColour(team.colour, state.snapshot.teams.indexOf(team));
       if (aim.melee) {
-        show(strikeLayout(snail, aim.melee.reach), colour);
+        show(strikeLayout(aimed(snail, aim), aim.melee.reach), colour);
         parts.group.visible = true;
         return;
       }
       const pts = predictTrajectory(
         snail.position,
-        snail.facing,
+        aimed(snail, aim).facing,
         aim,
         launch,
         state.snapshot.wind,
@@ -202,7 +206,7 @@ export function createAimHint(opts: AimHintOptions = {}): AimHint {
         MotionSchema.safeParse(aim.motion).data,
       );
       const phase = (time * MARCH_SPEED) % spacing;
-      const layout = layoutDots(pts, spacing, phase, SKIP, MAX_DOTS, buf, opts.isSolid);
+      const layout = arcLayout(pts, aim.reach ?? 1, spacing, phase, buf, opts.isSolid);
       show(layout, colour);
       parts.group.visible = layout.count > 0;
     },
@@ -219,6 +223,29 @@ export function createAimHint(opts: AimHintOptions = {}): AimHint {
       parts.group.removeFromParent();
     },
   };
+}
+
+/** The snail's place and yaw, the latter as aimed locally when the player is turning it. */
+function aimed(
+  snail: { position: DotPoint; facing: number },
+  aim: AimHintInput,
+): { position: DotPoint; facing: number } {
+  return { position: snail.position, facing: aim.facing ?? snail.facing };
+}
+
+/** Dots along the first `reach` share of the path; a shortened arc has no landing marker. */
+function arcLayout(
+  pts: readonly DotPoint[],
+  reach: number,
+  spacing: number,
+  phase: number,
+  buf: Float32Array,
+  isSolid: AimHintOptions['isSolid'],
+): DotLayout {
+  const shown = reach < 1 ? pts.slice(0, Math.max(2, Math.round(pts.length * reach))) : pts;
+  const layout = layoutDots(shown, spacing, phase, SKIP, MAX_DOTS, buf, isSolid);
+  if (reach < 1) layout.impact = null;
+  return layout;
 }
 
 /** Marker-only layout for a melee strike `reach` metres ahead of the snail (no dots). */

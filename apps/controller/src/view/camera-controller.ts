@@ -2,7 +2,17 @@ import type { GameSnapshot } from '@snails/core';
 import type { CameraMode, CameraPose, FreeCameraInput } from '@snails/render';
 import { CameraModeMachine } from './camera-modes';
 import type { ViewCameraMode } from './camera-modes';
-import { aimPose, applyFreeInput, inputToward } from './camera-math';
+import { aimPose, applyFreeInput, blendPose, inputToward } from './camera-math';
+
+/** What the player has aimed locally. */
+export interface LocalAim {
+  angle?: number | undefined;
+  facing?: number | undefined;
+  zoom?: number | undefined;
+}
+
+/** Time to ease from the previous view into the aim view (ms). */
+const EASE_MS = 350;
 
 /** The slice of `CameraRig` this controller drives. */
 export interface RigLike {
@@ -26,10 +36,16 @@ export class CameraController {
   private applied: ViewCameraMode | null = null;
   private snapshot: GameSnapshot | null = null;
   private readonly previews = new Map<string, number>();
-  private localAim: number | null = null;
+  private localAim: LocalAim | null = null;
+  private framing = 1;
+  /** Easing into the aim view: the pose left behind and when (ms). */
+  private easing: { from: CameraPose; at: number } | null = null;
   private readonly listeners = new Set<(mode: ViewCameraMode) => void>();
 
-  constructor(private readonly rig: RigLike) {}
+  constructor(
+    private readonly rig: RigLike,
+    private readonly now: () => number = () => performance.now(),
+  ) {}
 
   /** Current mode. */
   get mode(): ViewCameraMode {
@@ -58,9 +74,14 @@ export class CameraController {
     this.emitAfter(() => this.machine.setAimLatched(latched));
   }
 
-  /** Local aim elevation (radians) overriding relayed previews; null to use the snapshot/preview. */
-  setLocalAim(angle: number | null): void {
-    this.localAim = angle;
+  /** Local aim overriding relayed previews; null to use the snapshot/preview. */
+  setLocalAim(aim: LocalAim | null): void {
+    this.localAim = aim;
+  }
+
+  /** Zoom applied on top of the player's own, for the shape of the screen. */
+  setFraming(zoom: number): void {
+    this.framing = zoom;
   }
 
   /** Remembers the latest relayed aim of a snail. */
@@ -100,8 +121,12 @@ export class CameraController {
     if (this.machine.mode !== 'aim' || !this.mirror) return;
     const target = this.aimTarget();
     if (!target) return;
-    this.rig.setFreePose(target);
-    this.mirror = target;
+    const e = this.easing;
+    const t = e ? (this.now() - e.at) / EASE_MS : 1;
+    if (t >= 1) this.easing = null;
+    const pose = e && t < 1 ? blendPose(e.from, target, t * t * (3 - 2 * t)) : target;
+    this.rig.setFreePose(pose);
+    this.mirror = pose;
   }
 
   private aimTarget(): CameraPose | null {
@@ -111,8 +136,10 @@ export class CameraController {
     for (const team of snap.teams) {
       const s = team.snails.find((x) => x.id === id);
       if (!s) continue;
-      const angle = this.localAim ?? this.previews.get(s.id) ?? s.aim?.angle ?? 0;
-      return aimPose(s.position, s.facing, angle);
+      const local = this.localAim;
+      const angle = local?.angle ?? this.previews.get(s.id) ?? s.aim?.angle ?? 0;
+      const zoom = (local?.zoom ?? 1) * this.framing;
+      return aimPose(s.position, local?.facing ?? s.facing, angle, zoom);
     }
     return null;
   }
@@ -126,6 +153,7 @@ export class CameraController {
   private sync(): void {
     const mode = this.machine.mode;
     if (mode === this.applied) return;
+    this.easing = mode === 'aim' ? { from: this.rig.pose(), at: this.now() } : null;
     this.applied = mode;
     if (mode === 'follow' || mode === 'eye') {
       this.rig.setTarget(null);

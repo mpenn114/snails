@@ -13,6 +13,7 @@ import { technologies, weapons } from '@snails/content-base';
 import type { AimStore } from '../controls/aim-store';
 import { bindAimMode } from './aim-binding';
 import { AimView } from './aim-view';
+import type { InsetRenderer } from './landing-view';
 import { AIM_MIN_PITCH } from './camera-math';
 import type { MatchStarted } from './wire-types';
 import { BatterySaverState, watchBattery } from './battery-saver';
@@ -30,6 +31,11 @@ import { capPixelRatio, isIos } from '../platform/ios';
 import type { PlatformNavigator } from '../platform/ios';
 import { TERRAIN_TEXTURES } from '../terrain-textures';
 import { hideCrowdingSnail } from './snail-clearance';
+
+/** Share of the arc shown when the host chose short aim help. */
+const SHORT_AIM_REACH = 0.35;
+/** Aim camera zoom on a portrait screen (below 1: further back). */
+const PORTRAIT_ZOOM = 0.75;
 
 /**
  * Phone follow camera: three-quarter view (about 40 degrees to the side, a little higher) so the
@@ -76,6 +82,7 @@ export class PhoneView {
   private aiming = false;
   private aimStore: AimStore | null = null;
   private aimView: AimView | null = null;
+  private aimHelp: 'full' | 'short' = 'full';
   private stopAim: (() => void) | null = null;
   private canvas: HTMLCanvasElement | null = null;
   private container: HTMLElement | null = null;
@@ -158,6 +165,7 @@ export class PhoneView {
     const r = this.renderer;
     if (!r) return;
     if (msg.type === 'matchStarted') {
+      this.aimHelp = msg.settings.aimHelp ?? 'full';
       // A reconnect re-sends matchStarted for the same match: keep the built scene (rebuilding
       // the terrain freezes the phone for seconds); the terrainHistory that follows brings it
       // up to date (re-applying carves is idempotent and in-order replay converges).
@@ -230,6 +238,7 @@ export class PhoneView {
       now: () => this.deps.now(),
     });
     if (this.aiming) overlay.camera.setAiming(true);
+    overlay.camera.setFraming(window.innerHeight > window.innerWidth ? PORTRAIT_ZOOM : 1);
     r.view.addUpdater(() => {
       overlay.update();
       const layer = r.snailLayer;
@@ -250,6 +259,11 @@ export class PhoneView {
       renderer: r,
       store,
       weapon: (id) => weapons.find((w) => w.id === id),
+      container: this.container as HTMLElement,
+      gl: () => this.glRenderer as unknown as InsetRenderer | null,
+      weak: () => this.saver.active || this.governor.settings.fpsCap > 0,
+      reach: () => (this.aimHelp === 'short' ? SHORT_AIM_REACH : 1),
+      now: () => this.deps.now(),
     });
     const unbind = bindAimMode(overlay.camera, store);
     this.aimView = view;
@@ -336,6 +350,8 @@ export class PhoneView {
 
   private resize(): void {
     const c = this.container;
+    // A tall screen sees little to the sides: stand further back there.
+    this.overlay?.camera.setFraming(window.innerHeight > window.innerWidth ? PORTRAIT_ZOOM : 1);
     this.renderer?.resize(
       c?.clientWidth || window.innerWidth,
       c?.clientHeight || window.innerHeight,
