@@ -12,7 +12,7 @@ export const frostLettuce = {
   launch: { minSpeed: 3, maxSpeed: 17, gravityScale: 1, windScale: 0.6, projectileRadius: 0.2 },
   fuseSeconds: 0,
   effects: [
-    { type: 'damage', radius: 3, maxDamage: 8, knockback: 3, falloff: 'linear' },
+    { type: 'damage', radius: 3, maxDamage: 30, knockback: 7, falloff: 'linear' },
     { type: 'status', statusId: 'base:chill', radius: 3, turns: 2 },
   ],
   ammo: 2,

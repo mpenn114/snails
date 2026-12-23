@@ -52,9 +52,11 @@ than loosening the par.
 
 ## Daily challenge
 
-`dailyTrial('YYYY-MM-DD', registries)` returns `{ trial, solution }`. It draws an arena, weapon
-and wind from the date, fires a random shot, puts the target where that shot lands and verifies
-it, so every day is clearable with three stars. It costs a few simulations (tens of
+`dailyTrial('YYYY-MM-DD', registries)` returns `{ trial, solution }`. The date picks one of four
+kinds: `destroy` (hit a target), `oneShot` (hit two at once), `drown` (crawl up and sneeze a
+snail into the sea) or `reach` (crawl and hop to a ledge). The arena comes from the date too, the
+trial is built around a known solution and verified by playing it, so every day is clearable with
+three stars. It costs a few simulations (tens of
 milliseconds). The server should call it with its own UTC date; the same content version gives
 the same challenge, so store the content version alongside leaderboard scores.
 

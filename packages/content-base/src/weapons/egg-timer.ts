@@ -19,11 +19,11 @@ export const eggTimer = {
       telegraph: { radius: 3, style: 'strike' },
       effects: [
         { type: 'carve', radius: 2, power: 20 },
-        { type: 'damage', radius: 3, maxDamage: 40, knockback: 10, falloff: 'linear' },
+        { type: 'damage', radius: 4, maxDamage: 75, knockback: 14, falloff: 'linear' },
       ],
     },
   ],
-  aiHint: { radius: 2.5, maxDamage: 25, knockback: 0 },
+  aiHint: { radius: 2.5, maxDamage: 60, knockback: 10 },
   ammo: 1,
   requiresTech: 'egg-hunt',
 } satisfies WeaponDefinition;

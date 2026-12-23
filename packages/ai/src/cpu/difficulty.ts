@@ -16,6 +16,10 @@ export interface DifficultyProfile {
   movementChance: number;
   /** Chance (0..1) of taking the second-best shot for variety. */
   epsilon: number;
+  /** Visible second thoughts: aim changes shown before the shot is settled on. */
+  dithers: number;
+  /** Ticks the CPU sits and thinks before doing anything. */
+  hesitation: number;
   /** Two-turn lookahead: weigh the best enemy reply to each of the top shots. */
   lookahead: boolean;
 }
@@ -32,6 +36,8 @@ export const DIFFICULTY_PROFILES: Readonly<Record<Difficulty, DifficultyProfile>
     movementCandidates: 6,
     movementChance: 0.15,
     epsilon: 0.2,
+    dithers: 2,
+    hesitation: 50,
     lookahead: false,
   },
   regular: {
@@ -42,6 +48,8 @@ export const DIFFICULTY_PROFILES: Readonly<Record<Difficulty, DifficultyProfile>
     movementCandidates: 12,
     movementChance: 0.6,
     epsilon: 0.1,
+    dithers: 0,
+    hesitation: 20,
     lookahead: false,
   },
   veteran: {
@@ -52,6 +60,8 @@ export const DIFFICULTY_PROFILES: Readonly<Record<Difficulty, DifficultyProfile>
     movementCandidates: 12,
     movementChance: 1,
     epsilon: 0.05,
+    dithers: 0,
+    hesitation: 0,
     lookahead: false,
   },
   mastermind: {
@@ -62,6 +72,8 @@ export const DIFFICULTY_PROFILES: Readonly<Record<Difficulty, DifficultyProfile>
     movementCandidates: 14,
     movementChance: 1,
     epsilon: 0.02,
+    dithers: 0,
+    hesitation: 0,
     lookahead: true,
   },
 };

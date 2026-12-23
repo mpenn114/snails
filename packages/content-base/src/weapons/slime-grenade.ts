@@ -15,7 +15,7 @@ export const slimeGrenade = {
   fuseSeconds: 3,
   effects: [
     { type: 'carve', radius: 1.5, power: 10 },
-    { type: 'damage', radius: 3, maxDamage: 25, knockback: 5, falloff: 'linear' },
+    { type: 'damage', radius: 3.5, maxDamage: 48, knockback: 9, falloff: 'linear' },
     { type: 'status', statusId: 'base:goo', radius: 3, turns: 2 },
     { type: 'spawn', spawn: { what: 'area', areaId: 'base:goo-splat' } },
   ],

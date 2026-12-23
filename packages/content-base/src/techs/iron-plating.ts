@@ -9,10 +9,10 @@ export const ironPlating = {
   cost: 35,
   researchTurns: 2,
   prerequisites: ['calcified-shell'],
-  description: 'Iron shell: -20% blast damage, +10 max health.',
+  description: 'Iron shell: -10% blast damage, +5 max health.',
   effects: [
-    { type: 'modifyStat', stat: 'blastDamageTaken', op: 'mul', value: 0.8 },
-    { type: 'modifyStat', stat: 'maxHealth', op: 'add', value: 10 },
+    { type: 'modifyStat', stat: 'blastDamageTaken', op: 'mul', value: 0.9 },
+    { type: 'modifyStat', stat: 'maxHealth', op: 'add', value: 5 },
   ],
   visual: { shellMaterial: 'iron', attachments: ['plating-light'] },
 } satisfies TechnologyDefinition;

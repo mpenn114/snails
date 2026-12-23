@@ -11,17 +11,20 @@ export interface Hint {
   body: string;
 }
 
+/** The part of the weapon hint that only makes sense with research on. */
+export const RESEARCH_TIP = ' <kbd>Tab</kbd> opens research.';
+
 /** The hints in the order a first turn needs them. */
 export const HINTS: readonly Hint[] = [
   {
     id: 'aim',
     title: 'Take aim',
-    body: '<kbd>Drag</kbd> the view, or use <kbd>W</kbd><kbd>S</kbd> / arrows. The dots show the arc.',
+    body: 'Move the <kbd>mouse</kbd> (or arrows / right stick). The dots show the whole arc.',
   },
   {
     id: 'fire',
     title: 'Charge and let go',
-    body: 'Hold <kbd>click</kbd>, <kbd>F</kbd> or <kbd>RT</kbd>; release to fire. Longer means further.',
+    body: '<kbd>Wheel</kbd> or triggers set power, <kbd>click</kbd> fires. Or hold <kbd>F</kbd>.',
   },
   {
     id: 'move',
@@ -31,15 +34,23 @@ export const HINTS: readonly Hint[] = [
   {
     id: 'weapon',
     title: 'Try another weapon',
-    body: '<kbd>1</kbd>&ndash;<kbd>9</kbd>, the wheel or the bumpers. <kbd>Tab</kbd> opens research.',
+    body:
+      '<kbd>1</kbd>&ndash;<kbd>9</kbd>, <kbd>Q</kbd><kbd>E</kbd> or the bumpers.' + RESEARCH_TIP,
   },
 ];
 
 /** Which deed an input action counts as, if any. */
 export function deedOf(a: Action): Deed | null {
   if (a === 'aimUp' || a === 'aimDown') return 'aim';
-  if (a === 'fire') return 'fire';
-  if (a === 'forward' || a === 'back' || a === 'turnLeft' || a === 'turnRight' || a === 'jump')
+  if (a === 'fire' || a === 'shoot') return 'fire';
+  if (
+    a === 'forward' ||
+    a === 'back' ||
+    a === 'turnLeft' ||
+    a === 'turnRight' ||
+    a === 'jump' ||
+    a === 'backflip'
+  )
     return 'move';
   if (a === 'weaponNext' || a === 'weaponPrev' || a.startsWith('slot')) return 'weapon';
   return null;

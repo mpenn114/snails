@@ -93,7 +93,7 @@ describe('base:pebble-roller', () => {
     const expired = events.find((e) => e.type === 'projectileExpired');
     expect(expired).toMatchObject({ reason: 'fuse' });
     const boom = events.find((e) => e.type === 'explosion');
-    expect(boom).toMatchObject({ radius: 2.5, weaponId: pebbleRoller.id });
+    expect(boom).toMatchObject({ radius: 3, weaponId: pebbleRoller.id });
     const at = (boom as { position: Vec3 }).position;
     // It kept travelling downhill long after first touching the slope.
     expect(at.x - (firstContactX ?? 0)).toBeGreaterThan(5);
@@ -121,14 +121,14 @@ describe('base:pebble-roller', () => {
     expect(peaks[2] as number).toBeLessThan(peaks[1] as number);
   });
 
-  it('deals 30 damage at the core of its blast when it touches a snail', () => {
+  it('deals 45 damage at the core of its blast when it touches a snail', () => {
     const flat: Fill = (_x, y) => y - 10;
     const sim = makeSim(flat, { a1: { x: 6, y: 10.5, z: 20 }, b1: { x: 9, y: 10.5, z: 20 } });
     const events = fire(sim, pebbleRoller.id, 0, 0.3);
     const dmg = events.find((e) => e.type === 'snailDamaged' && e.snailId === 'b1');
     expect(dmg).toMatchObject({ snailId: 'b1', cause: 'explosion' });
     expect((dmg as { amount: number }).amount).toBeGreaterThan(15);
-    expect((dmg as { amount: number }).amount).toBeLessThanOrEqual(30);
+    expect((dmg as { amount: number }).amount).toBeLessThanOrEqual(45);
     expect(events.some((e) => e.type === 'projectileHit')).toBe(true);
   });
 });
@@ -180,12 +180,12 @@ describe('base:shell-drill', () => {
     expect(events.find((e) => e.type === 'projectileExpired')).toMatchObject({ reason: 'fuse' });
   });
 
-  it('stops at a snail in the tunnel and deals exactly 10', () => {
+  it('stops at a snail in the tunnel and deals exactly 25', () => {
     const sim = makeSim(pocket, { a1: origin, b1: { x: 15.5, y: 20, z: 20 } });
     const events = fire(sim, shellDrill.id, 0, 1);
     expect(events.find((e) => e.type === 'snailDamaged')).toMatchObject({
       snailId: 'b1',
-      amount: 10,
+      amount: 25,
     });
     const hit = events.find((e) => e.type === 'projectileHit');
     expect(hit).toMatchObject({ snailId: 'b1' });

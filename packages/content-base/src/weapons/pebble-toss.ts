@@ -10,7 +10,7 @@ export const pebbleToss = {
   fuseSeconds: 0,
   effects: [
     { type: 'carve', radius: 1.5, power: 15 },
-    { type: 'damage', radius: 1.5, maxDamage: 15, knockback: 4, falloff: 'linear' },
+    { type: 'damage', radius: 2.5, maxDamage: 40, knockback: 9, falloff: 'linear' },
   ],
   ammo: 'infinite',
 } satisfies WeaponDefinition;

@@ -73,6 +73,8 @@ export type WireTeamResearch = z.infer<typeof WireTeamResearch>;
 export const WireTeamEntry = z.object({
   id: z.string(),
   researching: z.boolean().optional(),
+  /** Nothing researching or queued although something is affordable (public). */
+  idle: z.boolean().optional(),
   /** Completed tech ids (public; absent = none). */
   researched: z.array(z.string()).optional(),
   research: WireTeamResearch.optional(),
