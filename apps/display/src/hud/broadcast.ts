@@ -25,6 +25,8 @@ export function createBroadcast(
       const camera = renderer.view?.camera;
       if (!camera) return;
       camera.updateMatrixWorld();
+      // Solo play keeps a weapon bar along the bottom; compose the picture above it.
+      renderer.setBottomInset(document.body.classList.contains('local-play') ? 0.14 : 0);
       const m = camera.matrixWorld.elements;
       const forward = { x: -(m[8] ?? 0), z: -(m[10] ?? 1) };
       const probe = camera.position.clone();
@@ -32,7 +34,8 @@ export function createBroadcast(
         dt,
         (p) => {
           probe.set(p.x, p.y, p.z).project(camera);
-          if (probe.z > 1) return null;
+          // Behind the camera or off screen: no label stuck to the edge.
+          if (probe.z > 1 || Math.abs(probe.x) > 0.95 || Math.abs(probe.y) > 0.9) return null;
           return {
             x: ((probe.x + 1) / 2) * window.innerWidth,
             y: ((1 - probe.y) / 2) * window.innerHeight,

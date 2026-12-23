@@ -8,6 +8,8 @@ import { clamp } from './damping.js';
 /** What the shot builders need to know about the frame. */
 export interface ShotContext {
   lens: Lens;
+  /** Sea level in metres. */
+  water: number;
   currentYaw: number;
   sdf?: SdfSampler | undefined;
 }
@@ -61,11 +63,11 @@ export function facePose(s: Snail, distance = 3.4, turn = 0.5, pitch = 0.08): Ca
 /** Over-the-shell view: behind and slightly to the side, looking ahead of the snail. */
 export function shoulderPose(s: Snail, offset: number): CameraPose {
   const ahead = {
-    x: s.position.x + Math.cos(s.facing) * 2.2,
-    y: s.position.y + 1.3,
-    z: s.position.z - Math.sin(s.facing) * 2.2,
+    x: s.position.x + Math.cos(s.facing) * 1.3,
+    y: s.position.y + 0.9,
+    z: s.position.z - Math.sin(s.facing) * 1.3,
   };
-  return { target: ahead, yaw: yawBehindFacing(s.facing) + offset, pitch: 0.27, distance: 6.5 };
+  return { target: ahead, yaw: yawBehindFacing(s.facing) + offset, pitch: 0.3, distance: 5.6 };
 }
 
 /** The higher overview that a turn intro swoops down from. */
@@ -74,7 +76,7 @@ export function highPose(s: Snail): CameraPose {
     target: headOf(s.position, 2),
     yaw: -s.facing + 1.4,
     pitch: 0.46,
-    distance: 26,
+    distance: 11,
   };
 }
 
@@ -106,41 +108,83 @@ export function pickSide(from: Point3, to: Point3, ctx: ShotContext): number {
   );
 }
 
-/** Frames the shooter, the predicted arc's apex and the likely landing zone. */
-export function aimPose(
-  shooter: Point3,
-  path: readonly Point3[],
-  side: number,
-  ctx: ShotContext,
-): CameraPose {
+/** A landing spot this near can be asked for in the aiming picture as well as the shooter. */
+export const AIM_NEAR = 16;
+
+/**
+ * The aiming shot: always close behind the shooter, looking along the shot, so the snail is
+ * large in the lower part of the frame and the ground it is aimed at lies ahead.
+ */
+export function aimPose(shooter: Point3, path: readonly Point3[], side: number): CameraPose {
   const landing = path[path.length - 1] ?? shooter;
-  const apex = path.reduce((a, p) => (p.y > a.y ? p : a), landing);
-  const points = [headOf(shooter, 1.6), headOf(shooter, -0.4), headOf(landing, 0.3), apex];
-  return axisPose(points, shooter, landing, side, ctx, { pitch: 0.24, min: 11, max: 58 });
+  const dx = landing.x - shooter.x;
+  const dz = landing.z - shooter.z;
+  const far = Math.hypot(dx, dz);
+  const ahead = Math.min(far * 0.35, 4);
+  const k = far > 0.01 ? ahead / far : 0;
+  return {
+    target: { x: shooter.x + dx * k, y: shooter.y + 1.3, z: shooter.z + dz * k },
+    yaw: Math.atan2(-dz, -dx) + side * 0.3,
+    pitch: 0.32,
+    distance: clamp(6.5 + far * 0.12, 7, 11),
+  };
 }
 
-/** Keeps the projectile and its nearest target framed, pulling out for long flights. */
+/** Where a shell in flight is likely to come down (gravity only; wind is ignored). */
+export function predictLanding(
+  from: Point3,
+  velocity: Point3,
+  water: number,
+  sdf?: SdfSampler,
+): Point3 {
+  const p = { ...from };
+  let vy = velocity.y;
+  for (let i = 0; i < 60; i++) {
+    vy -= 9.81 * 0.1;
+    p.x += velocity.x * 0.1;
+    p.y += vy * 0.1;
+    p.z += velocity.z * 0.1;
+    if (p.y <= water) return { ...p, y: water };
+    if (vy < 0 && sdf && sdf(p.x, p.y, p.z) < 0) break;
+  }
+  return p;
+}
+
+/** Furthest the chase pulls back, in metres. */
+const CHASE_MAX = 30;
+
+/**
+ * Keeps the shell, where it will land and the nearest target framed. A steep lob may not pull the
+ * camera away: the view is weighted to the ground, so land stays in the lower middle.
+ */
 export function chasePose(
   shot: Point3,
-  ahead: Point3,
+  landing: Point3,
   target: Point3 | null,
   axis: { from: Point3; to: Point3 },
   side: number,
   ctx: ShotContext,
 ): CameraPose {
-  const points = [shot, ahead];
-  if (target) {
-    const d = Math.hypot(target.x - shot.x, target.z - shot.z);
-    // A far target is only partly included, so the shell stays readable early in a long flight.
-    const k = clamp(28 / Math.max(d, 1), 0, 1);
-    points.push(
-      headOf(
-        { x: shot.x + (target.x - shot.x) * k, y: target.y, z: shot.z + (target.z - shot.z) * k },
-        0.4,
-      ),
-    );
+  // A target far from the landing spot is a miss in the making and not worth zooming out for.
+  const near = target && Math.hypot(target.x - landing.x, target.z - landing.z) < 14;
+  const ground = near ? headOf(target, 0) : landing;
+  const points = [shot, headOf(landing, 0.4), headOf(ground, 0.4)];
+  // A shell bound for the sea keeps the shooter's shore in frame: open water alone is dull.
+  const wet = !near && landing.y <= ctx.water + 0.1;
+  if (wet) points.push(headOf(axis.from, 0.4));
+  const pose = axisPose(points, axis.from, axis.to, side, ctx, {
+    pitch: wet ? 0.18 : 0.24,
+    min: 10,
+    max: CHASE_MAX,
+  });
+  // At the limit the shell may brush the top of the frame, but the ground must not leave it.
+  const tall = 2 * Math.tan((ctx.lens.fov * Math.PI) / 360) * pose.distance;
+  pose.target.y = Math.min(pose.target.y, (wet ? axis.from.y : ground.y) + tall * 0.18);
+  if (pose.distance >= CHASE_MAX) {
+    pose.target.x = ground.x + (shot.x - ground.x) * 0.4;
+    pose.target.z = ground.z + (shot.z - ground.z) * 0.4;
   }
-  return axisPose(points, axis.from, axis.to, side, ctx, { pitch: 0.2, min: 10, max: 48 });
+  return pose;
 }
 
 /** Holds on a blast with the snails it hurt, so the damage numbers can be read. */
@@ -158,7 +202,9 @@ export function impactPose(
     { x: blast.x + r, y: blast.y, z: blast.z },
     ...victims.map((v) => headOf(v, 1.8)),
   ];
-  return fitPoints(points, { yaw, pitch: 0.3, lens: ctx.lens, minDistance: 11, maxDistance: 34 });
+  // A splash is watched low over the water, with the shore behind it.
+  const pitch = blast.y <= ctx.water + 0.5 ? 0.14 : 0.3;
+  return fitPoints(points, { yaw, pitch, lens: ctx.lens, minDistance: 8, maxDistance: 26 });
 }
 
 /** A wide shot of everything alive, turning slowly. */
@@ -201,7 +247,5 @@ export function victoryPose(
     maxDistance: 11,
     margin: 0.55,
   });
-  // Looking above the group drops the snails into the lower third, clear of the title.
-  pose.target.y += pose.distance * 0.24;
   return pose;
 }

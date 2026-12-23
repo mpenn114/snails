@@ -84,7 +84,13 @@ export function mountBanner(root: HTMLElement): {
     shown = b;
     el.innerHTML = b ? bannerHtml(b) : '';
   };
-  setInterval(() => render(queue.advance(100)), 100);
+  let last = performance.now();
+  // Real elapsed time, so slow frames do not stretch a banner across several turns.
+  setInterval(() => {
+    const now = performance.now();
+    render(queue.advance(now - last));
+    last = now;
+  }, 100);
   return {
     show: (b) => {
       queue.push(b);
