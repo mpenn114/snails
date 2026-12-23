@@ -27,6 +27,8 @@ export interface ViewQuery {
   bounds?: WorldBounds;
   /** Furthest the distance may be stretched to find a view (unlimited when omitted). */
   maxScale?: number;
+  /** A hero shot: rock standing behind the subject counts against it, and it never moves in. */
+  open?: boolean;
 }
 
 /** An adjustment to a shot's authored pose. */
@@ -150,6 +152,34 @@ export function wallShare(eye: Point3, pose: CameraPose, q: ViewQuery): number {
   return Math.max(wall / total, (wall + tower) / total - TOWER_ALLOWANCE);
 }
 
+/** Largest share of a hero shot's upper half that may be rock rising above the subject. */
+const MAX_CLIFF = 0.15;
+
+/** Share of the upper half of the picture that is terrain standing above the subject, at any range. */
+export function cliffShare(eye: Point3, pose: CameraPose, q: ViewQuery): number {
+  const { f, r, u } = basis(pose);
+  const tanV = Math.tan((q.lens.fov * Math.PI) / 360);
+  const tanH = tanV * q.lens.aspect;
+  let cliff = 0;
+  let total = 0;
+  for (const sy of [0.8, 0.55, 0.3, 0.05]) {
+    for (const sx of [-0.8, -0.48, -0.16, 0.16, 0.48, 0.8]) {
+      const dx = f.x + r.x * sx * tanH + u.x * sy * tanV;
+      const dy = f.y + u.y * sy * tanV;
+      const dz = f.z + r.z * sx * tanH + u.z * sy * tanV;
+      const l = Math.hypot(dx, dy, dz);
+      total++;
+      for (let t = 1; t <= 50; t += 1.4) {
+        const y = eye.y + (dy * t) / l;
+        if (q.sdf(eye.x + (dx * t) / l, y, eye.z + (dz * t) / l) >= 0) continue;
+        if (y > pose.target.y + 1.5) cliff++;
+        break;
+      }
+    }
+  }
+  return cliff / total;
+}
+
 /** Whether a point falls inside the picture of a pose. */
 function framed(eye: Point3, pose: CameraPose, p: Point3, lens: Lens): boolean {
   const { f, r, u } = basis(pose);
@@ -226,8 +256,9 @@ function judgeFrom(eye: Point3, pose: CameraPose, q: ViewQuery): ViewReport {
   const mean = shares.length ? shares.reduce((a, b) => a + b, 0) / shares.length : 1;
   const wall = wallShare(eye, pose, { ...q, occluders: near });
   const prop = propInFace(eye, f, near);
-  const valid = visible >= 0.5 && wall <= MAX_WALL && !prop;
-  const score = (valid ? 20 : 0) + visible * 3 + mean * 3 - wall * 8 - (prop ? 3 : 0);
+  const cliff = q.open ? cliffShare(eye, pose, q) : 0;
+  const valid = visible >= 0.5 && wall <= MAX_WALL && cliff <= MAX_CLIFF && !prop;
+  const score = (valid ? 20 : 0) + visible * 3 + mean * 3 - (wall + cliff) * 8 - (prop ? 3 : 0);
   return { valid, visible, wall, score };
 }
 
@@ -276,7 +307,8 @@ export function pickOffset(
   if (report.valid && (current !== null || best === NO_OFFSET) && best.scale <= 1.35) return best;
   for (const wide of [false, true]) {
     for (const c of candidates(turn, wide)) {
-      const o = { ...c, scale: Math.min(c.scale, q.maxScale ?? c.scale) };
+      const scale = Math.max(q.open ? 1 : 0, Math.min(c.scale, q.maxScale ?? c.scale));
+      const o = { ...c, scale };
       // A candidate cannot score above this, so most need no rays at all.
       if (26 - penalty(o) <= bestScore) continue;
       const next = judgeView(offsetPose(pose, o), q);

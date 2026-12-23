@@ -235,9 +235,11 @@ export class Director {
           kind === 'victory' ||
           kind === 'impact' ||
           kind === 'drown' ||
+          // Back from a close-up: easing across the map would show the snail as a dot.
+          (kind === 'follow' && (prev === 'reaction' || prev === 'impact' || prev === 'drown')) ||
           (still && kind !== 'follow')));
     const subjects = this.subjects(kind, s);
-    const headroom = kind === 'victory' ? 0.17 : 0;
+    const headroom = kind === 'victory' ? 0.14 : 0;
     const turn = TURN[kind] ?? 0;
     return { kind, pose, cut, smooth: SMOOTH[kind], subjects, turn, headroom };
   }
@@ -254,7 +256,7 @@ export class Director {
     const yaw = sideYaw(r.origin, r.impact, -this.side, 1.15);
     const pose = fitPoints(points, {
       yaw,
-      pitch: 0.16,
+      pitch: 0.3,
       lens: ctx.lens,
       minDistance: 9,
       maxDistance: 30,
@@ -321,6 +323,8 @@ export class Director {
     const water = s.terrain?.waterLevel ?? 0;
     const end = shots.predictLanding(p.position, p.velocity, water, this.sdf);
     const wet = end.y <= water + 0.1 && this.axis;
+    // Climbing, the shell is the story; its landing joins the picture once it is past the top.
+    if (p.velocity.y >= 0) return [{ ...p.position }];
     return [{ ...p.position }, this.surface(wet ? this.axis!.from : end, 0.5)];
   }
 
@@ -412,7 +416,8 @@ export class Director {
     }
     const axis = this.axis ?? { from: p.position, to: ahead };
     const landing = shots.predictLanding(p.position, p.velocity, ctx.water, ctx.sdf);
-    return shots.chasePose(p.position, landing, target, axis, this.side, ctx);
+    const falling = p.velocity.y < 0;
+    return shots.chasePose(p.position, landing, target, axis, this.side, ctx, falling);
   }
 
   private heldPose(h: Held, s: GameSnapshot, ctx: ShotContext): CameraPose {
@@ -443,8 +448,12 @@ export class Director {
         return this.introPose(h, snail ?? null, s, ctx);
       case 'sudden':
         return shots.widePose(s, this.lastYaw + h.t * 0.03, ctx, 0.22);
-      default:
-        return shots.widePose(s, this.clock * 0.08, ctx, 0.38);
+      default: {
+        const wide = shots.widePose(s, this.clock * 0.08, ctx, 0.38);
+        const next = shots.findSnail(s, this.activeId)?.snail.position;
+        // The establishing shot pushes in, so the turn's snail is never just a speck.
+        return next && !this.still ? shots.pushIn(wide, next, h.t / h.dur) : wide;
+      }
     }
   }
 
