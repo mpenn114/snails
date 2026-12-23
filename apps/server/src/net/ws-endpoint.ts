@@ -48,6 +48,11 @@ export function createRoomHandler(
       const member = room?.members.get(ctx.sessionToken);
       if (room && member) room.handleSocial(member, msg);
     },
+    onLoaded(ctx) {
+      const room = rooms.getRoom(ctx.roomCode);
+      const member = room?.members.get(ctx.sessionToken);
+      if (room && member) room.handleLoaded(member);
+    },
     onPing() {},
   };
 }

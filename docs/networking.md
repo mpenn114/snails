@@ -13,6 +13,8 @@ The server enumerates `os.networkInterfaces()` and picks the best IPv4 address:
 
 Server binds `0.0.0.0` on a configurable port (default `8080`, env `SNAILS_PORT`).
 
+**Load hold.** The TV and each phone send `loaded` once a match is on screen. The server holds the first turn (no sim steps, no `turnStart`) until every connected TV and the active player's phone have, for at most 8 s (`LOAD_HOLD_MS`). A client that disconnects is not waited for. Phones also keep the "your turn" banner, sound and vibration until their loading screen has gone.
+
 ## Join flow and QR code
 
 ```mermaid

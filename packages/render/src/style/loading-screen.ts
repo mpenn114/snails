@@ -22,9 +22,9 @@ export const LOADING_LIMIT_MS = 15_000;
 const FADE_MS = 400;
 
 const CSS = `${LOGO_CSS}
-.snl-load{position:absolute;inset:0;z-index:15;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;box-sizing:border-box;pointer-events:none;
+.snl-load{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;box-sizing:border-box;touch-action:none;
   background:linear-gradient(165deg,#3a2f52,#2b2438 45%,#1e3a30);color:#fff6e4;font-family:var(--snl-font,system-ui);text-align:center;transition:opacity .35s}
-.snl-load.done{opacity:0}
+.snl-load.done{opacity:0;pointer-events:none}
 .snl-load .snl-logo{width:min(420px,76vw)}
 .snl-load-bar{width:min(420px,70vw);height:14px;border-radius:9px;background:#1b1230;overflow:hidden;border:2px solid #fff6e4}
 .snl-load-bar i{display:block;height:100%;background:#ff8a3d;transform-origin:left;transform:scaleX(0);transition:transform .4s ease-out}
