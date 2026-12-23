@@ -3,9 +3,9 @@ export const TEAM_COLOUR_PALETTE: readonly string[] = [
   '#e5283f',
   '#1a46c8',
   '#ffd21f',
-  '#b07cff',
-  '#ff6fb8',
-  '#12d0e6',
-  '#ff7a14',
+  '#7a1458',
   '#f6f4fa',
+  '#b07cff',
+  '#ff7a14',
+  '#12d0e6',
 ];

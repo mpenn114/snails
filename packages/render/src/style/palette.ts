@@ -96,16 +96,19 @@ export const TERRAIN_THEMES: Readonly<
   },
 };
 
-/** The 8 team shell colours, index = team slot. Saturated, separated for colour-blind play. */
+/**
+ * The 8 team shell colours, index = team slot. No two look alike (red and pink never meet), also
+ * for colour-blind players; the first six, the usual game, are the furthest apart.
+ */
 export const TEAM_COLORS: readonly number[] = [
   0xe5283f, // 0 cherry red
   0x1a46c8, // 1 cobalt blue
   0xffd21f, // 2 sunflower yellow
-  0xb07cff, // 3 violet
-  0xff6fb8, // 4 bubblegum pink
-  0x12d0e6, // 5 cyan
+  0x7a1458, // 3 deep plum
+  0xf6f4fa, // 4 pearl white
+  0xb07cff, // 5 lilac
   0xff7a14, // 6 tangerine
-  0xf6f4fa, // 7 pearl white
+  0x12d0e6, // 7 cyan
 ];
 
 /** Team colour names, same order as {@link TEAM_COLORS}. */
@@ -113,11 +116,11 @@ export const TEAM_COLOR_NAMES: readonly string[] = [
   'cherry',
   'cobalt',
   'sunflower',
-  'violet',
-  'bubblegum',
-  'cyan',
-  'tangerine',
+  'plum',
   'pearl',
+  'lilac',
+  'tangerine',
+  'cyan',
 ];
 
 /** Sun and sky light parameters. Angles in degrees, intensities in three.js units. */

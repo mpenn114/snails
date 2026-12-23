@@ -64,51 +64,61 @@ vec3 tierApply(vec3 col, vec2 su) {
 }
 `;
 
+/** How one tier changes a shell's surface without moving it off its team colour. */
+export interface TierSurface {
+  /** Colour of the tier's detail (chalk, bone, steel, glint), 0xRRGGBB. */
+  overlay: number;
+  /** Share of the surface the detail covers; the rest keeps the team colour at full strength. */
+  cover: number;
+  /** Depth of the light-and-dark relief, as a fraction of brightness either way. */
+  shade: number;
+  /** Detail bands along the spiral. */
+  bands: number;
+}
+
+/** Chalky rim, calcified ridges, iron hoops and crystal facets, in tier order. */
+export const TIER_SURFACES: readonly TierSurface[] = [
+  { overlay: 0xf1ead8, cover: 0.06, shade: 0.05, bands: 12 },
+  { overlay: 0xefe4c2, cover: 0.06, shade: 0.05, bands: 20 },
+  { overlay: 0xc8d0dc, cover: 0.05, shade: 0.05, bands: 8 },
+  { overlay: 0xffffff, cover: 0.05, shade: 0.08, bands: 11 },
+];
+
+const float = (n: number): string => n.toFixed(3);
+const vec = (hex: number): string =>
+  `vec3(${[16, 8, 0].map((shift) => float(((hex >> shift) & 255) / 255)).join(', ')})`;
+
+/** One tier's GLSL: relief shades the colour already there, detail covers only `cover` of it. */
+function tierBody(t: TierSurface, id: number, cheap: boolean): string {
+  const relief =
+    id === 3 && !cheap
+      ? 'h21(floor(vec2(s * 12.0, a * 6.0))) * 2.0 - 1.0'
+      : `sin(s * ${float(t.bands * 6.2832)})`;
+  // Iron is painted in linear space, so convert the overlay the same way.
+  return `col *= 1.0 + ${float(t.shade)} * (${relief});
+    float f = fract(s * ${float(t.bands)});
+    float k = 1.0 - smoothstep(${float(t.cover - 0.02)}, ${float(t.cover + 0.02)}, f);
+    col = mix(col, pow(${vec(t.overlay)}, vec3(2.2)), k);
+    ${id === 3 ? 'glow = vec3(0.12) * k;' : ''}
+    return col;`;
+}
+
 /** GLSL for the per-tier surface detail; needs `vnoise`/`h21` from the crack shader. */
 export function tierDecl(cheap: boolean): string {
-  const crystal = cheap
-    ? 'glow = vec3(0.1, 0.35, 0.4) * 0.35;'
-    : `vec2 cell = floor(vec2(s * 12.0, a * 6.0));
-  float f = h21(cell);
-  col *= 0.88 + 0.24 * f;
-  glow = vec3(0.25, 0.72, 0.78) * (0.25 + 0.45 * f);`;
+  const cases = TIER_SURFACES.map(
+    (t, i) => `if (t < ${float(i + 0.5)}) {\n    ${tierBody(t, i, cheap)}\n  }`,
+  ).join('\n  ');
   return /* glsl */ `
 uniform float uTierFrom;
 uniform float uTierTo;
 uniform float uTierProg;
 vec3 tierGlow = vec3(0.0);
-float tierRing(vec2 c, float r) { return 1.0 - smoothstep(r - 0.06, r + 0.06, length(c)); }
-// One tier's tint + procedural detail. Tint is partial and detail is light shading, so the team
-// pattern (already mixed in) stays readable.
 vec3 tierSurface(float t, vec3 col, vec2 su, out vec3 glow) {
   glow = vec3(0.0);
   float s = su.x;
   float a = su.y;
   if (t < -0.5) return col;
-  if (t < 0.5) {
-    col = mix(col, vec3(0.945, 0.918, 0.847), 0.3);
-    col *= 1.0 - 0.09 * smoothstep(0.1, 0.0, abs(fract(s * 34.0) - 0.5) - 0.4);
-    float thin = smoothstep(0.55, 1.0, abs(fract(a) - 0.5) * 2.0);
-    return mix(col, vec3(0.97, 0.95, 0.9), 0.35 * thin);
-  }
-  if (t < 1.5) {
-    col = mix(col, vec3(0.89, 0.83, 0.66), 0.4);
-    float rid = sin(s * 150.0) * 0.5 + 0.5;
-    col *= 0.9 + 0.14 * rid;
-    float pearl = vnoise(vec2(s * 6.0, a * 5.0));
-    col += vec3(0.07, 0.05, 0.08) * pearl + 0.06 * smoothstep(0.7, 1.0, rid);
-    return col;
-  }
-  if (t < 2.5) {
-    col = mix(col, vec3(0.42, 0.44, 0.48), 0.5) * 0.85;
-    vec2 c = vec2(fract(s * 16.0) - 0.5, fract(a * 6.0) - 0.5);
-    float stud = tierRing(c, 0.2);
-    col = mix(col, vec3(0.65, 0.68, 0.74), stud * 0.7);
-    col *= 1.0 - 0.35 * (tierRing(c, 0.3) - stud);
-    return col;
-  }
-  col = mix(col, vec3(0.62, 0.9, 0.93), 0.3);
-  ${crystal}
+  ${cases}
   return col;
 }
 ${TIER_SWEEP}
