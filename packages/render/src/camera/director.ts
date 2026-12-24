@@ -493,7 +493,7 @@ export class Director {
       return f ? [f.snail] : [];
     });
     if (winners.length === 0) return shots.widePose(s, this.clock * 0.1, ctx, 0.3);
-    const swing = this.still ? 0 : Math.sin(this.clock * 0.25) * 0.35;
+    const swing = this.still ? 0 : Math.sin(this.clock * 0.25) * 0.2;
     return shots.victoryPose(winners, swing, ctx);
   }
 }

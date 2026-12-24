@@ -95,9 +95,15 @@ function combat(d: DemoDeps, { s, model }: Scene): void {
 
 function victory(d: DemoDeps, { s, model }: Scene, awards: boolean): void {
   demoWounds(s);
+  // `?winner=n` picks the winning team, to check its colour in the victory shot.
+  const won = s.teams[Number(new URLSearchParams(location.search).get('winner') ?? 0)]!;
+  const mate = won.snails[1];
+  if (mate) Object.assign(mate, { alive: false, health: 0 });
+  d.renderer.pushSnapshot(s);
   d.broadcast.update(model());
   d.broadcast.events(demoHistory(s));
-  d.broadcast.update(model({ winner: { name: s.teams[0]!.name, colour: s.teams[0]!.colour } }));
+  d.broadcast.update(model({ winner: { name: won.name, colour: won.colour } }));
+  d.renderer.celebrate(won.snails.filter((n) => n.alive).map((n) => n.id));
   if (awards) d.broadcast.skip();
 }
 

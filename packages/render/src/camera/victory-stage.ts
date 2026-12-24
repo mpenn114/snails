@@ -1,0 +1,47 @@
+import type { PropLayer } from '../props/prop-layer.js';
+import type { SnailLayer } from '../snail-layer.js';
+import type { CameraRig } from './camera-rig.js';
+
+/** Scenery and empty shells this close to the winner, or to its sight line, are cleared (m). */
+const CLEAR = 2.5;
+/** Seconds the victory shot settles before the stage is cleared around it. */
+const SETTLE = 0.8;
+
+interface Spot {
+  x: number;
+  z: number;
+}
+
+/** True within {@link CLEAR} of the line from the camera through the winner and on behind it. */
+export function onStage(p: Spot, eye: Spot, hero: Spot): boolean {
+  const dx = hero.x - eye.x;
+  const dz = hero.z - eye.z;
+  const t = ((p.x - eye.x) * dx + (p.z - eye.z) * dz) / Math.max(dx * dx + dz * dz, 1e-6);
+  const s = Math.min(1.8, Math.max(0.3, t));
+  return Math.hypot(p.x - eye.x - dx * s, p.z - eye.z - dz * s) < CLEAR;
+}
+
+/** Dresses the victory shot: no name tags, and nothing in front of or right behind the winner. */
+export class VictoryStage {
+  private t = 0;
+
+  /** `winners` are the living winners' ids, hero first. */
+  constructor(private readonly winners: readonly string[]) {}
+
+  /** Per frame; does nothing unless the victory shot is on screen. */
+  update(dt: number, rig: CameraRig, snails: SnailLayer | null, props: PropLayer | null): void {
+    for (const id of this.winners) {
+      const mesh = snails?.get(id);
+      if (mesh) mesh.unlabelled = true;
+    }
+    const hero = snails?.get(this.winners[0] ?? '');
+    if (rig.shotName !== 'victory' || !hero) return;
+    this.t += dt;
+    if (this.t < SETTLE) return;
+    const eye = rig.camera.position;
+    const at = hero.group.position;
+    const inShot = (p: Spot): boolean => onStage(p, eye, at);
+    props?.clear(inShot);
+    snails?.clearShells(inShot, this.winners);
+  }
+}

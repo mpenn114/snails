@@ -131,6 +131,11 @@ export class GardenLayer {
     }
   }
 
+  /** Removes every piece the test picks out. */
+  clear(inside: (spot: { x: number; z: number }) => boolean): void {
+    for (const b of this.batches) b.clear(inside);
+  }
+
   /** Checks every piece at once (tests and tools). */
   pruneNow(): void {
     for (const b of this.batches) b.check(this.opts.grid, Infinity);

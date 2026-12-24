@@ -282,7 +282,8 @@ export function victoryPose(
   );
   const points = near.flatMap((w) => [headOf(w.position, 1.4), headOf(w.position, 0)]);
   const pose = fitPoints(points, {
-    yaw: -hero.facing + 0.35 + swing,
+    // Three quarters on: from dead ahead the head hides the shell, and with it the team.
+    yaw: -hero.facing + 0.9 + swing,
     pitch: 0.1,
     lens: ctx.lens,
     minDistance: 7.5,

@@ -207,11 +207,21 @@ export class PropLayer {
     if (batch.mesh.instanceColor) batch.mesh.instanceColor.needsUpdate = true;
   }
 
+  /** Removes every prop and piece of scenery the test picks out (the victory shot). */
+  clear(inside: (spot: { x: number; z: number }) => boolean): void {
+    this.garden?.clear(inside);
+    this.drop((p) => !inside(p));
+  }
+
   /** Drops props whose ground was carved or collapsed away. */
   private prune(): void {
+    this.drop((p) => hasGround(this.opts.grid, p));
+  }
+
+  private drop(stays: (p: PropPlacement) => boolean): void {
     for (const [i, row] of this.batches) {
       for (const b of row) {
-        const keep = b.alive.filter((p) => hasGround(this.opts.grid, p));
+        const keep = b.alive.filter(stays);
         if (keep.length === b.alive.length) continue;
         b.alive = keep;
         this.write(b, this.kinds[i] as PropKind);

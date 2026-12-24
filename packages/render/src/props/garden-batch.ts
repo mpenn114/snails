@@ -72,6 +72,15 @@ export class GardenBatch {
     return new THREE.Matrix4().compose(at, q, new THREE.Vector3().setScalar(s.scale));
   }
 
+  /** Removes, at once, every piece the test picks out. */
+  clear(inside: (spot: { x: number; z: number }) => boolean): void {
+    this.spots.forEach((s, i) => {
+      if (!this.alive[i] || !inside(s)) return;
+      this.alive[i] = false;
+      this.write(i, ZERO);
+    });
+  }
+
   /** Removes pieces (a rolling slice) whose ground has been carved or collapsed. */
   check(grid: SdfGrid, slice = CHECK_SLICE): void {
     const n = Math.min(slice, this.spots.length);

@@ -200,6 +200,15 @@ export class SnailLayer {
     return this.meshes.get(id);
   }
 
+  /** Hides fallen snails' shells the test picks out, so none passes for a winner's. */
+  clearShells(inside: (at: { x: number; z: number }) => boolean, keep: readonly string[]): void {
+    for (const [id, mesh] of this.meshes) {
+      if (!keep.includes(id) && !mesh.alive && inside(mesh.group.position)) {
+        mesh.group.visible = false;
+      }
+    }
+  }
+
   /**
    * Creates, updates and removes meshes so they match `views`; `dt` (seconds, default 0) advances
    * the body animation and expressions.
