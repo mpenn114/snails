@@ -2,7 +2,7 @@ import type { GameSnapshot } from '@snails/core';
 import type { MatchRenderer } from '@snails/render';
 
 /**
- * Exposes `window.__snailsCamera()` for visual checks: the active shot, the active snail's
+ * Exposes `window.__snailsShot()` for visual checks: the active shot, the active snail's
  * height as a share of the frame, whether rock hides it, and the eye position.
  */
 export function mountCameraProbe(renderer: MatchRenderer, latest: () => GameSnapshot | null): void {
@@ -35,5 +35,5 @@ export function mountCameraProbe(renderer: MatchRenderer, latest: () => GameSnap
       eye: cam.position.toArray().map((v) => Math.round(v * 10) / 10),
     };
   };
-  (window as unknown as { __snailsCamera: unknown }).__snailsCamera = read;
+  (window as unknown as { __snailsShot: unknown }).__snailsShot = read;
 }

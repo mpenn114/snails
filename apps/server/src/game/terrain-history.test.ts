@@ -66,7 +66,13 @@ describe('terrain history catch-up', () => {
     advance(6000);
     const turn = tvOut.find((m) => m.type === 'turnStart');
     const commander = turn?.type === 'turnStart' && turn.teamId === 'red' ? ann : bob;
-    runner.intent(commander, { type: 'aim', angle: 0.3, power: 0.3 });
+    // The server refuses a player's shot into the ground at their own feet.
+    runner.intent(commander, { type: 'aim', angle: -1.2, power: 0.5 });
+    runner.intent(commander, { type: 'fire' });
+    advance(500);
+    expect(tvOut.some((m) => JSON.stringify(m).includes('projectileFired'))).toBe(false);
+    // Lobbed: a flat shot from this spawn meets rising ground at point blank and is refused.
+    runner.intent(commander, { type: 'aim', angle: 1.1, power: 0.3 });
     runner.intent(commander, { type: 'fire' });
     for (let i = 0; i < 40 && liveTerrain().length === 0; i++) advance(500);
     expect(liveTerrain().length).toBeGreaterThan(0);

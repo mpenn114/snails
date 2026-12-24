@@ -23,3 +23,9 @@ export function setGhost(root: THREE.Object3D, on: boolean): void {
     }
   });
 }
+
+/** Gives `mesh` a new solid material; a see-through mesh shows it once it is solid again. */
+export function setSolidMaterial(mesh: THREE.Mesh, material: THREE.Material): void {
+  if (mesh.userData.solid) mesh.userData.solid = material;
+  else mesh.material = material;
+}

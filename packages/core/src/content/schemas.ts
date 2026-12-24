@@ -38,6 +38,11 @@ export const WeaponLaunchSchema = z
     windScale: nonNeg,
     /** Projectile collision radius. */
     projectileRadius: pos,
+    /**
+     * Leaves from the body instead of the eyes and is never refused as blocked: for weapons
+     * made to dig, drop at your feet or stick to a wall.
+     */
+    fromBody: z.boolean().optional(),
   })
   .strict()
   .refine((l) => l.maxSpeed >= l.minSpeed, { message: 'maxSpeed must be >= minSpeed' });

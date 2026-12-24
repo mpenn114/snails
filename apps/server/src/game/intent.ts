@@ -109,7 +109,7 @@ export function intentToCommand(
     case 'steer':
       return { type: 'steer', snailId: snail.id, input: clamp(intent.input, -1, 1) };
     case 'fire':
-      return { type: 'fire', snailId: snail.id, weaponId: control.weaponId };
+      return { type: 'fire', snailId: snail.id, weaponId: control.weaponId, sighted: true };
     case 'endTurn':
       return { type: 'endTurn', teamId };
     case 'selectWeapon':
