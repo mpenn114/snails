@@ -204,6 +204,12 @@ function spawnPoints(
   return points;
 }
 
+/** Gives every team an empty research state (Research Race needs one even with research off). */
+function openResearch(state: MatchSetup['sim']['state'], settings: MatchSettings): void {
+  state.research = settings.research === 'off' ? 'on' : settings.research;
+  for (const team of state.teams) team.research = emptyTeamResearch();
+}
+
 /**
  * Builds a ready-to-run match: generates terrain from the `terrain` RNG stream, places snails
  * on spawn points (facing the enemy centroid), registers handlers and systems in order
@@ -228,10 +234,7 @@ export function createMatch(options: MatchOptions): MatchSetup {
   const loadout = { ...demoLoadout(options.weapons, settings), ...options.loadout };
   for (const team of state.teams) team.inventory = initialInventory(options.weapons, loadout);
   const race = settings.mode === 'researchRace';
-  if (settings.research !== 'off' || race) {
-    state.research = settings.research === 'off' ? 'on' : settings.research;
-    for (const team of state.teams) team.research = emptyTeamResearch();
-  }
+  if (settings.research !== 'off' || race) openResearch(state, settings);
   if (settings.demo) for (const team of state.teams) team.researched = gatedTechs(options.weapons);
   const content = buildMatchContent(options);
   if (race)

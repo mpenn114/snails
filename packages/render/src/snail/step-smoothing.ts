@@ -11,6 +11,7 @@ const CATCH_UP = 1;
 /** A move further than this (m) in one frame is a teleport and is shown as one. */
 const TELEPORT = 1;
 
+/** Remembers how far each snail is drawn behind its simulated place. */
 export class StepSmoother {
   private readonly last = new Map<string, { at: TiltVec; lag: TiltVec }>();
 
