@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { EventBatch, Snapshot } from '@snails/protocol';
-import { filterMessage, researchFields } from './privacy.js';
+import type { EventBatch, Inventory, ServerMessage, Snapshot } from '@snails/protocol';
+import { filterMessage, researchFields, seesRivals } from './privacy.js';
 
 const research = (calcium: number): NonNullable<Snapshot['teams']>[number]['research'] => ({
   calcium,
@@ -131,5 +131,37 @@ describe('intel techs', () => {
     expect(researchFields({ research: 'on', teams: [team] }, techs).teams?.[0]?.flags).toEqual([
       'seeAll',
     ]);
+  });
+});
+
+describe('Scouting Mist', () => {
+  const inventory = {
+    type: 'inventory',
+    teams: ['a', 'b', 'c'].map((teamId) => ({ teamId, stock: { salt: 2 }, locked: {} })),
+  } as const satisfies ServerMessage;
+  const heard = (mine: string[], screen: boolean, scout: boolean): string[] =>
+    (filterMessage(inventory, mine, screen, scout) as Inventory).teams.map((t) => t.teamId);
+  const mist: Snapshot = {
+    ...snap,
+    teams: [
+      { id: 'a', flags: ['seeOpponentResearch'], research: research(5) },
+      { id: 'b', research: research(9) },
+    ],
+  };
+
+  it("sends rivals' weapon stock only to the scouting team (and the TV)", () => {
+    expect(seesRivals(mist, ['a'])).toBe(true);
+    expect(seesRivals(mist, ['b'])).toBe(false);
+    expect(heard(['a'], false, seesRivals(mist, ['a']))).toEqual(['a', 'b', 'c']);
+    expect(heard(['b'], false, seesRivals(mist, ['b']))).toEqual(['b']);
+    expect(heard([], false, false)).toEqual([]);
+    expect(heard([], true, false)).toEqual(['a', 'b', 'c']);
+  });
+
+  it("reveals rivals' research queue only to the scouting team", () => {
+    const queueOf = (mine: string[], id: string): unknown =>
+      teamsOf(filterMessage(mist, mine))?.find((t) => t.id === id)?.research?.queue;
+    expect(queueOf(['a'], 'b')).toEqual(['x']);
+    expect(queueOf(['b'], 'a')).toBeUndefined();
   });
 });

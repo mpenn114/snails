@@ -1,4 +1,4 @@
-import { MatchSettings } from '@snails/protocol';
+import { MatchSettings, lobbyPace } from '@snails/protocol';
 import type { ClientMessage, ControlMode, MatchSettingsInput } from '@snails/protocol';
 import { NAME_MAX } from '@snails/protocol';
 import { logoSvg, teamGlyphForColour } from '@snails/render';
@@ -24,6 +24,7 @@ import {
   startBlocker,
   takenColours,
 } from './lobby-logic';
+import { HOW_TO_CSS, HOW_TO_HTML } from './how-to-play';
 
 /** Thin DOM lobby for a phone controller. */
 export interface LobbyView {
@@ -34,6 +35,7 @@ export interface LobbyView {
 
 const SKELETON = `<div class="lobby-top"><div class="brand">${logoSvg()}</div>
     <div class="roompill"><span class="room"></span><a class="tv" target="_blank" rel="noopener">Open TV view</a></div></div>
+  <details class="m-card howto-card" open><summary>How to play</summary>${HOW_TO_HTML}</details>
   <section class="m-card mine"><h2>Your team</h2>
     <div class="team-line"><span class="m-dot slot">?</span>
       <input class="teamname" maxlength="${NAME_MAX}" aria-label="Team name" autocomplete="off" />
@@ -58,7 +60,7 @@ const SKELETON = `<div class="lobby-top"><div class="brand">${logoSvg()}</div>
       <option value="hotSeat">Hot-seat (shared phone)</option></select></label>
     <button class="random" type="button">Random seed</button>
     <div class="more"></div></details>
-  <div class="dock"><p class="status" role="status"></p><div class="dock-row">
+  <div class="dock"><p class="pace" role="note"></p><p class="status" role="status"></p><div class="dock-row">
     <button class="ready" type="button"></button>
     <button class="start primary" type="button" hidden>Start match</button></div></div>`;
 
@@ -152,6 +154,15 @@ function paintLobby(q: Query, s: LobbyStateMsg, meId: string): void {
   q<HTMLButtonElement>('button.ready').disabled = !me?.teamId && !me?.ready;
 }
 
+/** What a big game will really play by; empty when the lobby's numbers stand. */
+function paceNote(settings: MatchSettings, players: LobbyStateMsg['players']): string {
+  const pace = lobbyPace(settings, players);
+  if (pace.teams <= 2) return '';
+  const sudden =
+    pace.suddenDeathRound === null ? '' : `, sudden death from round ${pace.suddenDeathRound}`;
+  return `${pace.teams} teams: ${pace.turnTimeSeconds} s turns${sudden}`;
+}
+
 /** Shows host-only controls and enables Start / explains what blocks it. */
 function paintStart(q: Query, s: LobbyStateMsg, meId: string, settings: MatchSettingsInput): void {
   const isHost = s.hostId === meId;
@@ -160,6 +171,7 @@ function paintStart(q: Query, s: LobbyStateMsg, meId: string, settings: MatchSet
   const shown = MatchSettings.safeParse(settings);
   if (isHost && shown.success) paintQuickPicks(q('.quick'), shown.data);
   q('.start').toggleAttribute('hidden', !isHost);
+  if (shown.success) q('.pace').textContent = paceNote(shown.data, s.players);
   q<HTMLButtonElement>('.start').disabled = !canStart(s.players, s.hostId, meId, settings);
   if (isHost)
     q('.status').textContent =
@@ -237,6 +249,7 @@ function mountSkeleton(root: HTMLElement): HTMLElement {
   const el = document.createElement('div');
   el.className = 'join lobby';
   el.innerHTML = SKELETON;
+  el.appendChild(document.createElement('style')).textContent = HOW_TO_CSS;
   root.appendChild(el);
   return el;
 }

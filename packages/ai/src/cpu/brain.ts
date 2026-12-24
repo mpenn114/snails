@@ -13,6 +13,7 @@ import { ThinkMeter } from './budget.js';
 import { digTowards } from './dig.js';
 import { predictImpact } from '../solver/predict.js';
 import type { SolverAim } from '../solver/index.js';
+import { inHill, marchToHill, preferClearing } from './hill.js';
 import { humanAim } from './accuracy.js';
 import { CASUAL_PROFILE, DIFFICULTY_PROFILES, type DifficultyProfile } from './difficulty.js';
 import { planPostShotRetreat } from './retreat.js';
@@ -181,6 +182,32 @@ interface Position {
   shots: ShotCandidate[];
 }
 
+function activeSnailOf(match: MatchSetup): Snail | undefined {
+  const { state } = match.sim;
+  return livingSnails(state).find((s) => s.id === state.turn.activeSnailId);
+}
+
+/** The position after walking towards the zone, if there is one to walk to. */
+function marchPosition(
+  match: MatchSetup,
+  teamId: string,
+  diff: DifficultyProfile,
+  opts: Options,
+  noWind: boolean,
+): Position | null {
+  const snail = activeSnailOf(match);
+  const plan = snail && marchToHill(match, teamId, snail, diff.movementCandidates);
+  if (!plan) return null;
+  const { fork, ticks } = afterMoves(match, plan.commands);
+  const shots = shotsFrom(fork, teamId, { ...opts, samples: sampleCap(diff, opts) }, noWind);
+  return { match: fork, moves: plan.commands, ticks, shots };
+}
+
+function holdsHill(match: MatchSetup): boolean {
+  const snail = activeSnailOf(match);
+  return snail !== undefined && inHill(match, snail.position);
+}
+
 /** Chooses between shooting from here and moving first, per difficulty and shot quality. */
 function choosePosition(
   match: MatchSetup,
@@ -197,6 +224,9 @@ function choosePosition(
     shots: shotsFrom(match, teamId, { ...opts, samples: sampleCap(diff, opts) }, noWind),
   };
   const roll = rng.next();
+  const march = marchPosition(match, teamId, diff, opts, noWind);
+  if (march) return march;
+  if (holdsHill(match)) return here;
   const bestHere = here.shots[0]?.score ?? -Infinity;
   const shove = diff.movementCandidates >= MIN_SHOVE_CANDIDATES && seekShove(here, teamId, opts);
   if (shove) return shove;
@@ -330,7 +360,7 @@ export function planTurnFor(
   const rng = turnRng(match, config.seed);
   const noWind = rng.next() < diff.ignoresWindChance;
   const pos = choosePosition(match, teamId, diff, opts, rng, noWind);
-  let ranked = pos.shots;
+  let ranked = preferClearing(pos.match, pos.shots);
   if (diff.lookahead && ranked.length > 1) {
     ranked = rerankByReply(pos.match, snail.id, ranked, LOOKAHEAD_COUNT, profile.caution, meter);
   }
@@ -350,8 +380,11 @@ export function planTurnFor(
   const always = pick.plant === true || diff.wary;
   const temper = always ? { ...profile, retreatChance: 1 } : profile;
   const ticks = pick.plant ? PLANT_RETREAT_TICKS : diff.wary ? WARY_RETREAT_TICKS : undefined;
-  const moves =
-    planPostShotRetreat(match, teamId, commands, temper, rng, meter, ticks, diff.wary) ?? [];
+  // A snail holding the zone stays put to score, unless its own charge is about to go off.
+  const stays = !pick.plant && holdsHill(pos.match);
+  const moves = stays
+    ? []
+    : (planPostShotRetreat(match, teamId, commands, temper, rng, meter, ticks, diff.wary) ?? []);
   const retreat = retreatScript(moves, closingCommand(teamId, snail, profile, rng));
   return { commands, retreat, work: meter.used };
 }

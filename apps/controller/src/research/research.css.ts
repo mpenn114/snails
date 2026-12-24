@@ -24,6 +24,13 @@ export const RESEARCH_CSS = `
 .rs-close .snl-icon{width:100%;height:100%;pointer-events:none}
 .rs-queue{display:flex;gap:8px;margin:6px 0;overflow-x:auto;flex:none;font-size:var(--snl-text-xs);font-weight:800;min-height:52px;align-items:center}
 .rs-empty{opacity:.7;margin:0 auto}
+.rs-scout{flex:none;max-height:45%;overflow-y:auto;margin:0 0 6px;padding:0 10px;border-radius:12px;background:rgba(0,0,0,.3);font-size:var(--snl-text-s)}
+.rs-scout summary{min-height:44px;line-height:44px;font-weight:900;cursor:pointer}
+.rs-rival{margin-bottom:8px;padding-left:8px;border-left:4px solid var(--tc)}
+.rs-rival b,.rs-rival small{display:block}
+.rs-ammo{display:flex;flex-wrap:wrap;gap:6px;font-weight:800}
+.rs-ammo span{display:inline-flex;align-items:center;gap:2px}
+.rs-ammo .snl-icon{width:22px;height:22px}
 .rs-slot{display:flex;align-items:center;gap:8px;flex:none;padding:2px 2px 2px 6px;border-radius:999px;background:rgba(var(--snl-paper-rgb),.1);border:2px solid rgba(var(--snl-paper-rgb),.16)}
 .rs-slot.active{border-color:var(--snl-accent);background:rgba(var(--snl-accent-rgb),.2)}
 .rs-slot>.snl-icon{width:34px;height:34px}
