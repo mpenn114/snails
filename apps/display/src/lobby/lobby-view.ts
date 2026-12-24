@@ -114,6 +114,11 @@ export function joinHtml(m: LobbyModel): string {
     <div class="code">${esc(m.roomCode)}</div>${url}</div>`;
 }
 
+/** A newcomer's first turn in five lines, in the same words the phone uses. */
+const HOW_TO_PLAY = `<h2>Your first turn</h2><ol>
+  <li><b>Walk</b> with the stick</li><li>Tap <b>Aim</b></li><li><b>Drag</b> to look around</li>
+  <li>Slide for <b>power</b></li><li>Tap <b>Fire</b></li></ol>`;
+
 /** The chosen rules: preset, map and the two numbers people care about. */
 export function rulesHtml(s: MatchSettings): string {
   const preset = matchingPreset(s)?.name ?? 'Custom';
@@ -134,6 +139,7 @@ export function lobbyHtml(m: LobbyModel, fresh: ReadonlySet<string> = new Set())
   return `<nav class="title-links"><button type="button" class="trophy-btn">Trophy shell</button><button type="button" class="about-btn">Credits</button></nav><header class="title-logo">${logoHtml('Slow. Slimy. Explosive.')}</header>
     <section class="players">${playersHtml(m, fresh)}</section>
     <section class="join-panel">${joinHtml(m)}</section>
+    <aside class="howto">${HOW_TO_PLAY}</aside>
     <footer class="title-bar">${SOLO_BUTTON}${TRIALS_BUTTON}<div class="rules">${rulesHtml(m.settings)}</div></footer>`;
 }
 
