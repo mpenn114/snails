@@ -46,6 +46,8 @@ export const SHELL_CSS = `
 #${SLOT_ACTIONS}{position:absolute;top:${TOP};right:${SIDE_R};display:flex;flex-direction:column;gap:10px;align-items:flex-end}
 #${SLOT_ACTIONS}>*,#${SLOT_RIGHT}>*,#${SLOT_LEFT}>*{pointer-events:auto}
 body:has(.join) #${SLOT_ACTIONS}{display:none}
+/* Back in the lobby after a match: the match screen stays mounted, but must not cover it. */
+body:has(.join) .shell-layer:is([data-layer=hud],[data-layer=controls]),body:has(.join) #${SLOT_TOP},body:has(.join) ${DRAWER} .hud-mode{display:none!important}
 .${ROUND_CLASS}{position:relative;width:52px;height:52px;padding:11px;border:2.5px solid rgba(var(--snl-paper-rgb),.28);border-radius:50%;cursor:pointer;touch-action:manipulation;
   background:linear-gradient(180deg,#4a3f62,#2b2438);color:var(--snl-paper);box-shadow:0 4px 0 rgba(0,0,0,.35),0 6px 14px rgba(0,0,0,.3)}
 .${ROUND_CLASS} .snl-icon{width:100%;height:100%;pointer-events:none}

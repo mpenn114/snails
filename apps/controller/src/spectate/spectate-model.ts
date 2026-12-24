@@ -86,8 +86,8 @@ export function reduceSpectate(state: SpectateState, msg: ServerMessage): Specta
     case 'lobbyState': {
       const me = msg.players.find((p) => p.id === state.playerId);
       const myTeamId = me?.teamId ?? null;
-      // The lobby resuming after a finished match returns everyone to the lobby.
-      if (state.phase === 'ended' && msg.phase === 'lobby')
+      // The lobby resuming returns everyone to it, even a phone that slept through the match's end.
+      if (state.phase !== 'lobby' && msg.phase === 'lobby')
         return { ...initialSpectate(state.playerId), myTeamId };
       return { ...state, myTeamId };
     }

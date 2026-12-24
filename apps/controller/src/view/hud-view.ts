@@ -55,7 +55,7 @@ export class HudView {
       `position:absolute;top:calc(${SAFE} + 60px);right:max(8px, env(safe-area-inset-right));pointer-events:auto`,
       'button',
     ) as HTMLButtonElement;
-    this.modeButton.className = BTN_CLASS;
+    this.modeButton.className = `${BTN_CLASS} hud-mode`;
     this.modeButton.type = 'button';
     this.modeButton.addEventListener('click', cb.onModeButton);
     this.left.append(this.bars);
