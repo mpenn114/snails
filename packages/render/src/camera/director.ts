@@ -2,7 +2,7 @@ import type { GameSnapshot, SimEvent } from '@snails/core';
 import type { CameraPose, Point3 } from './camera-pose.js';
 import * as shots from './director-shots.js';
 import type { ShotContext } from './director-shots.js';
-import { fitPoints, keepAboveWater, sideYaw } from './shot-math.js';
+import { keepAboveWater, sideYaw } from './shot-math.js';
 
 /** The kind of shot on screen. */
 export type ShotKind =
@@ -256,19 +256,7 @@ export class Director {
     s: GameSnapshot,
     ctx: ShotContext,
   ): CameraPose {
-    const flying = s.projectiles[0]?.position;
-    const points = [shots.headOf(r.impact, 0.6), shots.headOf(flying ?? r.impact, 0.4)];
-    if (flying) points.push(shots.headOf(r.impact, 3));
-    // Low and from beyond the target, looking back up the line of fire.
-    const yaw = sideYaw(r.origin, r.impact, -this.side, 1.15);
-    const pose = fitPoints(points, {
-      yaw,
-      pitch: 0.3,
-      lens: ctx.lens,
-      minDistance: 9,
-      maxDistance: 30,
-    });
-    return pose;
+    return shots.replayPose(r.origin, r.impact, s.projectiles[0]?.position, this.side, ctx);
   }
 
   /** A spot on the ground raised clear of the soil, so that it can be seen at all. */
@@ -310,7 +298,8 @@ export class Director {
       const at = h.at;
       // Only victims still beside the blast; one thrown across the map has its own shot.
       const near = (h.victims ?? []).flatMap(snail).filter((p) => gap(p, at) < 8);
-      return [this.surface(at, 0.8), ...near.slice(0, 2)];
+      const by = near.length ? null : this.bystander(s, at);
+      return [this.surface(at, 0.8), ...near.slice(0, 2), ...(by ? [shots.headOf(by, 0.5)] : [])];
     }
     if (kind === 'chase') return this.chaseSubjects(s);
     if (kind === 'drown' && h?.at) {
@@ -323,6 +312,12 @@ export class Director {
     return kind === 'crate' && crate ? [{ ...crate.position }] : [];
   }
 
+  /** The snail that gives a blast which caught nobody its scale. */
+  private bystander(s: GameSnapshot, at: Point3): Point3 | null {
+    const p = shots.nearestSnail(s, at);
+    return p && gap(p, at) < 22 ? p : null;
+  }
+
   /** The shell and where it is heading (the shooter's shore when that is open sea). */
   private chaseSubjects(s: GameSnapshot): Point3[] {
     const p = s.projectiles[0];
@@ -332,6 +327,7 @@ export class Director {
     const wet = end.y <= water + 0.1 && this.axis;
     // Climbing, the shell is the story; its landing joins the picture once it is past the top.
     if (p.velocity.y >= 0) return [{ ...p.position }];
+    if (gap(end, p.position) > 14) return [{ ...p.position }];
     return [{ ...p.position }, this.surface(wet ? this.axis!.from : end, 0.5)];
   }
 
@@ -442,11 +438,13 @@ export class Director {
           return p && Math.hypot(p.x - at.x, p.z - at.z) < 14 ? [p] : [];
         });
         const yaw = this.axis ? sideYaw(this.axis.from, this.axis.to, this.side) : this.lastYaw;
-        return shots.impactPose(at, h.radius ?? 3, victims, yaw, ctx);
+        const near = victims.length ? null : this.bystander(s, at);
+        if (near) victims.push(near);
+        return shots.impactPose(at, h.radius ?? 3, victims, yaw, ctx, !!near || !victims.length);
       }
       case 'reaction':
         return snail
-          ? shots.facePose(snail, 3.6, 0.55, 0.1)
+          ? shots.facePose(snail, 5.5, 0.55, 0.18)
           : shots.impactPose(at, 2, [], this.lastYaw, ctx);
       case 'drown': {
         const level = s.terrain?.waterLevel ?? at.y;

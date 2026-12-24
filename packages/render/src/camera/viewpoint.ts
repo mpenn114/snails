@@ -27,6 +27,8 @@ export interface ViewQuery {
   bounds?: WorldBounds;
   /** Furthest the distance may be stretched to find a view (unlimited when omitted). */
   maxScale?: number;
+  /** Highest pitch the view may be raised to. */
+  maxPitch?: number;
   /** A hero shot: rock standing behind the subject counts against it, and it never moves in. */
   open?: boolean;
 }
@@ -308,7 +310,8 @@ export function pickOffset(
   for (const wide of [false, true]) {
     for (const c of candidates(turn, wide)) {
       const scale = Math.max(q.open ? 1 : 0, Math.min(c.scale, q.maxScale ?? c.scale));
-      const o = { ...c, scale };
+      const raise = q.maxPitch === undefined ? c.pitch : Math.min(c.pitch, q.maxPitch - pose.pitch);
+      const o = { ...c, scale, pitch: Math.max(0, raise) };
       // A candidate cannot score above this, so most need no rays at all.
       if (26 - penalty(o) <= bestScore) continue;
       const next = judgeView(offsetPose(pose, o), q);

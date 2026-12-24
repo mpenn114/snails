@@ -35,9 +35,10 @@ describe('replay', () => {
   it('detects a tampered command', () => {
     const { replay } = record(7);
     const copy = JSON.parse(JSON.stringify(replay)) as Replay;
-    const idx = copy.commands.findIndex((c) => c.command.type === 'aim');
-    expect(idx).toBeGreaterThanOrEqual(0);
-    const cmd = copy.commands[idx]?.command as unknown as { power: number };
+    // The winning shot: an early one may miss either way when snails stand far apart.
+    const last = copy.commands.filter((c) => c.command.type === 'aim').at(-1);
+    expect(last).toBeDefined();
+    const cmd = last?.command as unknown as { power: number };
     cmd.power = cmd.power > 0.5 ? cmd.power - 0.3 : cmd.power + 0.3;
     const result = playReplay(copy);
     expect(result.matches).toBe(false);

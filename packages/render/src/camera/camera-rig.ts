@@ -374,6 +374,7 @@ export class CameraRig {
       lens,
       ...(this.bounds ? { bounds: this.bounds } : {}),
       ...(maxScale ? { maxScale } : {}),
+      ...(frame.kind === 'impact' ? { maxPitch: 0.87 } : {}),
       open: frame.kind === 'victory',
     };
     const turn = frame.turn > 0 ? frame.turn : Math.PI;
