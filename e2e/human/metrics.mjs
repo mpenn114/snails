@@ -14,6 +14,10 @@ export function createMetrics(isBot) {
     samples: 0,
     offScreen: 0,
     pageErrors: 0,
+    /** Each bot shot: how far the target was, and the shot's record. */
+    ranged: [],
+    aimDistance: 0,
+    blockedShots: 0,
   };
   let shot = null;
   m.event = (e, world) => {
@@ -22,6 +26,7 @@ export function createMetrics(isBot) {
       if (shot?.turn === world.turns) return;
       shot = { turn: world.turns, who, team: world.teamOf.get(e.snailId), hit: false };
       m.shots[who]++;
+      if (who === 'bot') m.ranged.push({ distance: m.aimDistance, shot });
     } else if (e.type === 'snailDamaged' && shot && shot.turn === world.turns) {
       if (world.teamOf.get(e.snailId) === shot.team) return;
       m.damage[shot.who] += e.amount;
@@ -38,6 +43,33 @@ export function createMetrics(isBot) {
 
 const pct = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : 'n/a');
 const sum = (o) => Object.values(o).reduce((n, v) => n + v, 0);
+
+/** Hits out of shots per distance band (m). */
+function byDistance(ranged) {
+  const bands = [
+    ['<10', 10],
+    ['10-20', 20],
+    ['20-30', 30],
+    ['30+', Infinity],
+  ];
+  return Object.fromEntries(
+    bands.map(([name, to], i) => {
+      const inside = ranged.filter(
+        (r) => r.distance < to && r.distance >= (bands[i - 1]?.[1] ?? 0),
+      );
+      return [name, `${inside.filter((r) => r.shot.hit).length}/${inside.length}`];
+    }),
+  );
+}
+
+/** Who won, from the bot's side. */
+function winner(world) {
+  if (!world.ended) return null;
+  const team = world.ended.winnerTeamId;
+  if (!team) return 'draw';
+  const cpu = world.players.some((p) => p.cpu && p.teamIds?.includes(team));
+  return cpu || team.startsWith('cpu') ? 'cpu' : 'bot';
+}
 
 /** One flat row per scenario. */
 export function summarise(name, m, world, seconds) {
@@ -59,6 +91,9 @@ export function summarise(name, m, world, seconds) {
     rounds,
     projectedRounds: world.ended ? rounds : worst ? Math.round((rounds * start) / worst) : null,
     healthLeft: [...left.values()].map(Math.round).join('/'),
+    winner: winner(world),
+    byDistance: byDistance(m.ranged),
+    blockedShots: m.blockedShots,
     botShots: m.shots.bot,
     botHitRate: pct(m.hits.bot, m.shots.bot),
     botDamagePerShot: m.shots.bot ? Math.round(m.damage.bot / m.shots.bot) : 0,

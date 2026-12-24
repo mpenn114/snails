@@ -74,6 +74,12 @@ export const LOCAL_CSS = `
 .lh-power .lh-last{position:absolute;top:-.3vh;bottom:-.3vh;width:.25vw;margin-left:-.12vw;background:var(--snl-paper);box-shadow:0 0 .4vw #000}
 .lh-cross{position:fixed;left:50%;top:var(--lh-cross-y,50%);width:4.4vh;height:4.4vh;transform:translate(-50%,-50%);border:.35vh solid var(--snl-paper);border-radius:50%;box-shadow:0 0 0 .2vh #0009,inset 0 0 0 .2vh #0009;pointer-events:none}
 .lh-cross::after{content:'';position:absolute;left:50%;top:50%;width:.7vh;height:.7vh;transform:translate(-50%,-50%);border-radius:50%;background:var(--snl-paper);box-shadow:0 0 0 .2vh #000}
+.lh-cross.blocked{border-color:#ff4a3d}
+.lh-cross.blocked::after{background:#ff4a3d}
+.lh-blocked{position:fixed;left:50%;top:calc(var(--lh-cross-y,50%) + 4.5vh);transform:translateX(-50%);margin:0;width:max-content;padding:1vh 1.4vw;border-radius:999px;background:rgba(150,24,20,.94);border:.25vh solid var(--snl-paper);font-size:1.6vw;font-weight:800;pointer-events:none}
+.lh-blocked.refused{animation:lh-refused .45s}
+@keyframes lh-refused{25%{transform:translateX(-54%) scale(1.15)}75%{transform:translateX(-46%) scale(1.15)}}
+@media (prefers-reduced-motion:reduce){.lh-blocked.refused{animation:none;outline:.5vh solid var(--snl-paper)}}
 .lh-pass{position:absolute;left:50%;top:30%;transform:translateX(-50%);padding:2vh 3vw;border-radius:2vw;text-align:center;background:rgba(28,18,48,.94);border:.3vw solid var(--tc,#888);font-size:3vw;font-weight:900;animation:s-in .4s}
 .lh-pass small{display:block;font-size:1.3vw;opacity:.8}
 .lh-modal{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:auto;background:rgba(16,9,30,.45)}

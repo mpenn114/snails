@@ -43,6 +43,8 @@ export interface DirectorFrame {
 export interface DirectorOptions {
   /** No swoops: intros cut straight to the snail. */
   reducedMotion?: boolean;
+  /** Phones: a short turn intro of this many seconds and no establishing shot. */
+  introSeconds?: number;
 }
 
 /** Seconds each held shot lasts. */
@@ -68,8 +70,8 @@ const TURN: Partial<Record<ShotKind, number>> = {
   follow: 0.8,
   replay: 0.8,
   impact: 0.8,
-  intro: 1.4,
-  reaction: 1.4,
+  intro: Math.PI,
+  reaction: Math.PI,
   drown: Math.PI,
   crate: Math.PI,
   victory: Math.PI,
@@ -90,10 +92,7 @@ const SMOOTH: Record<ShotKind, number> = {
   victory: 0.9,
 };
 
-/**
- * A television-style director: picks a shot from the match's snapshots and events and describes
- * it as a camera pose. Pure apart from its own clock; it never moves the camera itself.
- */
+/** Television-style director: picks a shot and its pose; never moves the camera itself. */
 export class Director {
   private held: Held | null = null;
   private queue: Held[] = [];
@@ -115,9 +114,11 @@ export class Director {
   private replay: { origin: Point3; impact: Point3; t: number } | null = null;
 
   private still: boolean;
+  private readonly brief: number | undefined;
 
   constructor(opts: DirectorOptions = {}) {
     this.still = opts.reducedMotion === true;
+    this.brief = opts.introSeconds;
   }
 
   /** Turns swoops and swaying off (or back on). */
@@ -266,10 +267,7 @@ export class Director {
     return { x: p.x, y: y + lift, z: p.z };
   }
 
-  /**
-   * The path the aiming shot may frame. Without the aid it runs straight ahead of the snail, so
-   * neither angle, power nor the landing spot shows in how the camera sits.
-   */
+  /** The path the aim shot may frame: straight ahead unless aided, so it gives nothing away. */
   private shownPath(from: Point3, s: GameSnapshot): readonly Point3[] {
     if (this.aided && this.aimPath) return this.aimPath;
     const facing = shots.findSnail(s, this.activeId)?.snail.facing ?? 0;
@@ -345,15 +343,22 @@ export class Director {
     const found = shots.findSnail(s, id);
     this.turnStart = found ? { ...found.snail.position } : null;
     if (!found) return;
-    // A new round opens on the whole garden.
-    // A full table keeps the turn moving: one opening overview, then quick introductions.
+    // Only the match opens on the whole garden: later on the player's clock is already running.
     const crowd = s.teams.length >= 4;
-    const round = this.turns % Math.max(1, s.teams.length) === 0;
-    if (round && (!crowd || this.turns === 0)) this.queue.push(this.make('establish', {}));
+    const brief = this.brief;
+    if (this.turns === 0 && !brief) this.queue.push(this.make('establish', {}));
     const intro = this.make('intro', { snailId: found.snail.id });
     if (crowd) intro.dur = CROWD_INTRO;
+    if (brief) intro.dur = brief;
     this.queue.push(intro);
     this.turns += 1;
+  }
+
+  /** The player has touched a control: drop the opening shots at once. */
+  skipIntro(): void {
+    const opening = (h: Held): boolean => h.kind === 'intro' || h.kind === 'establish';
+    this.queue = this.queue.filter((h) => !opening(h));
+    if (this.held && opening(this.held)) this.held = null;
   }
 
   private tickHeld(dt: number, s: GameSnapshot): void {
@@ -474,6 +479,8 @@ export class Director {
     ctx: ShotContext,
   ): CameraPose {
     if (!snail) return shots.widePose(s, this.clock * 0.08, ctx, 0.38);
+    // A brief intro starts where the player will steer from, with nothing to swing round.
+    if (this.brief) return shots.shoulderPose(snail, 0.35);
     const still = this.still;
     return !still && h.t < 0.7 ? shots.highPose(snail) : shots.facePose(snail);
   }

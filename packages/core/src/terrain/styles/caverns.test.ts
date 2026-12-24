@@ -73,7 +73,7 @@ describe('caverns style', () => {
         let y = top;
         while (y >= 0 && grid.get(x, y, z) < 0) y--;
         // Solid run from the top down to the first void below it, if that void is a cave.
-        if (y >= minY && top * CS > C.waterLevel + 8 && (top - y) * CS < 2.4) thin++;
+        if (y >= minY && top * CS > C.waterLevel + 5 && (top - y) * CS < 2.4) thin++;
       }
     }
     // Only the interior is checked: the tunnel mouths thin the roof near the cliff by design.
@@ -99,14 +99,14 @@ describe('caverns style', () => {
 
   it.each([1, 3, 7])('seed %i: has a skylight shaft down into a chamber', (seed) => {
     const { grid } = generateTerrain(C, new Rng(seed));
-    const hi = Math.round(13 / CS);
+    const hi = Math.round((C.waterLevel + 4) / CS);
     let shafts = 0;
     for (let z = 8; z < grid.nz - 8; z++) {
       for (let x = 8; x < grid.nx - 8; x++) {
         const top = topSolid(grid, x, z);
         // A column open to the sky down to a floor, with mesa rock on both sides at height.
         if (top * CS < C.waterLevel + 4 && top * CS > C.waterLevel + 1) {
-          if (grid.get(x - 4, hi, z) < 0 && grid.get(x + 4, hi, z) < 0) shafts++;
+          if (grid.get(x - 8, hi, z) < 0 && grid.get(x + 8, hi, z) < 0) shafts++;
         }
       }
     }

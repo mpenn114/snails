@@ -80,6 +80,8 @@ export interface CameraRigOptions {
   occlusion?: OcclusionOptions;
   /** Movement shots use the calm {@link WalkCamera} (phones). */
   walkFollow?: boolean;
+  /** Short turn intro for phones (see the director). */
+  introSeconds?: number;
   /** Shot used when entering cinematic mode. */
   shot?: CinematicShot;
   /** Multiplies every smoothing time (reduced motion slows pans); default 1. */
@@ -372,16 +374,18 @@ export class CameraRig {
       sdf,
       occluders: [...this.scenery, ...looseProps(snapshot)],
       lens,
+      floor: clamp(1 - 4 * this.bottomInset, 0.4, 0.6),
       ...(this.bounds ? { bounds: this.bounds } : {}),
       ...(maxScale ? { maxScale } : {}),
       ...(frame.kind === 'impact' ? { maxPitch: 0.87 } : {}),
-      open: frame.kind === 'victory',
+      // Portraits want sky or distance behind them, not a wall.
+      open: ['victory', 'intro', 'reaction'].includes(frame.kind),
     };
     const turn = frame.turn > 0 ? frame.turn : Math.PI;
     const pose = this.solver.solve(frame.kind, frame.pose, query, turn, dt).pose;
     this.shotKind = frame.kind;
     this.enclosedFlag = !judgeView(pose, query).valid;
-    this.watch.aim(pose, query);
+    this.watch.aim(pose, { ...query, open: frame.kind === 'victory' });
     return pose;
   }
 

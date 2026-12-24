@@ -180,6 +180,12 @@ function registerMatchRules(
   }
 }
 
+/** Which spawn spots are liked best: open views, and on caverns up off the shore shelf too. */
+function spawnPreference(style: string | undefined, grid: SdfGrid, water: number) {
+  if (style !== 'caverns') return (p: Vec3) => hasOpenView(grid, p);
+  return (p: Vec3) => p.y >= water + 3 && hasOpenView(grid, p);
+}
+
 /** Where the snails start: the arena spots given, else spawn points found on the terrain. */
 function spawnPoints(
   options: MatchOptions,
@@ -199,7 +205,7 @@ function spawnPoints(
         // The demo arena is for trying weapons out: targets stay close.
         demo ? SPAWN_SPACING.min : spawnSpacing(grid, total),
         // Open sky and room behind, for the player's eye and the camera; dropped if too few.
-        (p) => hasOpenView(grid, p),
+        spawnPreference(options.terrain?.style, grid, descriptor.waterLevel),
       );
   if (points.length < total) throw new Error(`only ${points.length}/${total} spawn points found`);
   return points;

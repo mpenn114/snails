@@ -54,6 +54,15 @@ describe('Director', () => {
     expect(run(d, snap(), 2.4).kind).toBe('follow');
   });
 
+  it('goes straight to the snail when a later round starts', () => {
+    const d = new Director();
+    const turn = (activeSnailId: string) => snap({ turn: { activeSnailId } } as never);
+    run(d, turn('a'), 6);
+    run(d, turn('b'), 4);
+    expect(run(d, turn('a'), 0).kind).toBe('intro');
+    expect(run(d, turn('a'), 2.4).kind).toBe('follow');
+  });
+
   it('keeps the camera on one side of the line of fire for a whole flight', () => {
     const d = new Director();
     run(d, snap(), 6);
@@ -140,5 +149,17 @@ describe('aiming without the aid', () => {
     };
     expect(poseFor(18, false)).toEqual(poseFor(40, false));
     expect(poseFor(18, true)).not.toEqual(poseFor(40, true));
+  });
+});
+
+describe('the turn intro on a phone', () => {
+  it('lasts about a second and ends the moment a control is touched', () => {
+    const d = new Director({ introSeconds: 1 });
+    expect(run(d, snap(), 0).kind).toBe('intro');
+    expect(run(d, snap(), 1.2).kind).toBe('follow');
+    const touched = new Director({ introSeconds: 1 });
+    run(touched, snap(), 0.2);
+    touched.skipIntro();
+    expect(run(touched, snap(), 0).kind).toBe('follow');
   });
 });

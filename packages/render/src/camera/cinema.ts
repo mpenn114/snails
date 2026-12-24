@@ -48,6 +48,8 @@ export class Cinema {
   private playing: { moment: ReplayMoment; clip: ReplayClip; scorch: number[] } | null = null;
   private replayedThisTurn = false;
   private teams = 0;
+  /** The match has ended: the victory shot is not to be interrupted by a replay. */
+  private over = false;
   private reduced: boolean;
 
   constructor(
@@ -94,12 +96,14 @@ export class Cinema {
     this.impact(events);
     if (!this.opts.broadcast) return;
     this.recorder.events(events);
+    this.over ||= events.some((e) => e.type === 'matchEnded');
+    if (this.over) this.pending = null;
     if (events.some((e) => e.type === 'turnStarted')) this.replayedThisTurn = false;
     const landed = events.some((e) => e.type === 'explosion' || e.type === 'snailDrowned');
     const moment = landed && !this.replayedThisTurn ? this.recorder.judge() : null;
     // With five or more teams only the big moments are worth the others' wait.
     const minor = this.teams >= 5 && moment?.reason === 'long';
-    if (moment && !minor) this.pending = { moment, wait: 0 };
+    if (moment && !minor && !this.over) this.pending = { moment, wait: 0 };
   }
 
   private impact(events: readonly SimEvent[]): void {
