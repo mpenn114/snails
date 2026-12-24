@@ -64,19 +64,17 @@ describe('view post-processing', () => {
     const mobile = setup('mobile', true);
     expect(mobile.createPost).not.toHaveBeenCalled();
   });
-  it('medium gets the basic chain; tier changes swap and dispose chains', async () => {
+  it('medium has no chain; tier changes build and dispose chains', async () => {
     const { view, chains, tick } = setup('medium', true);
-    expect(await view.postReady).toBe(true);
-    expect(chains[0]?.cfg.mode).toBe('basic');
+    expect(await view.postReady).toBe(false);
     view.setTier('high');
     expect(await view.postReady).toBe(true);
-    expect(chains[0]?.dispose).toHaveBeenCalled();
-    expect(chains[1]?.cfg.mode).toBe('full');
+    expect(chains[0]?.cfg.mode).toBe('full');
     view.setTier('mobile');
     expect(await view.postReady).toBe(false);
-    expect(chains[1]?.dispose).toHaveBeenCalled();
+    expect(chains[0]?.dispose).toHaveBeenCalled();
     tick();
-    expect(chains[1]?.render).not.toHaveBeenCalled();
+    expect(chains[0]?.render).not.toHaveBeenCalled();
   });
   it('disposes the chain with the view', async () => {
     const a = setup('high', true);
