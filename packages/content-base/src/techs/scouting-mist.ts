@@ -1,6 +1,6 @@
 import type { TechnologyDefinition } from '@snails/core';
 
-/** Scouting Mist (docs/technology-research.md): See opponents' queued research. */
+/** Scouting Mist (docs/technology-research.md): See opponents' queued research and weapon stock. */
 export const scoutingMist: TechnologyDefinition = {
   id: 'scouting-mist',
   name: 'Scouting Mist',
@@ -9,7 +9,7 @@ export const scoutingMist: TechnologyDefinition = {
   cost: 35,
   researchTurns: 2,
   prerequisites: ['eye-stalk-optics'],
-  description: "See opponents' queued research.",
+  description: "See opponents' queued research and weapon stock.",
   effects: [
     {
       type: 'setFlag',
