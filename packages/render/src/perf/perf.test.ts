@@ -28,6 +28,16 @@ describe('adaptive quality', () => {
     expect(g.level).toBe(2);
   });
 
+  it('steps down on a short run of slow frames, not on a lone hitch', () => {
+    const g = new LadderGovernor({ ladder: BUDGET_LADDER });
+    run(g, 3000, 16);
+    g.pushFrame(200, (run.clock += 200));
+    run(g, 300, 16);
+    expect(g.level).toBe(0);
+    for (let i = 0; i < 12; i++) g.pushFrame(33, (run.clock += 33));
+    expect(g.level).toBe(1);
+  });
+
   it('starts on the remembered rung, clamped to the ladder', () => {
     expect(new LadderGovernor({ ladder: BUDGET_LADDER, startLevel: 99 }).level).toBe(
       BUDGET_LADDER.length - 1,
