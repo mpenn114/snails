@@ -111,6 +111,8 @@ class SoloMatch {
   private readonly tip = document.createElement('div');
   private readonly coach = createCoach(safeStorage());
   private tipFor = '';
+  private blocked = false;
+  private refusedUntil = 0;
   private readonly overlays: Overlays;
   private readonly aim: SoloAim;
   private readonly offs: (() => void)[] = [];
@@ -127,6 +129,11 @@ class SoloMatch {
     weapon: () => weapons.find((w) => w.id === this.s.selected),
     facing: () => this.aim.facing(),
     fired: (power) => this.s.lastPower.set(this.s.turn?.teamId ?? '', power),
+    blocked: () => this.blocked,
+    refused: () => {
+      this.refusedUntil = performance.now() + 1200;
+      this.paint();
+    },
   });
 
   constructor(private readonly deps: MatchPlayDeps) {
@@ -301,6 +308,9 @@ class SoloMatch {
     document.body.classList.toggle('solo-aiming', aiming);
     const { angle, yaw } = this.controls;
     this.aim.look(aiming && !this.overlays.open ? { angle, facing: yaw } : null);
+    this.blocked = state.mine && this.s.phase === 'action' && this.shotIsBlocked();
+    state.blocked = this.blocked;
+    state.refused = performance.now() < this.refusedUntil;
     const html = this.s.winner === undefined ? hudMarkup(state) : '';
     if (html !== this.last) this.bar.innerHTML = this.last = html;
     const passing = performance.now() < this.s.passUntil;
@@ -312,6 +322,13 @@ class SoloMatch {
       const text = `<small>Pass the controls to</small>`;
       this.pass.innerHTML = `${text}${name.replace(/[<>&]/g, '')}`;
     }
+  }
+
+  private shotIsBlocked(): boolean {
+    const weapon = weapons.find((w) => w.id === this.s.selected);
+    if (!weapon) return false;
+    const { angle, yaw, level } = this.controls;
+    return this.aim.blocked({ angle, facing: yaw, power: this.controls.power ?? level }, weapon);
   }
 
   /** The next first-time hint, only while the player can act on it. */
