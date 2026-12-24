@@ -67,6 +67,7 @@ The Christmas edition: nearly everything has been rebuilt after two rounds of pl
 
 - Medium quality draws less than half as much each frame and looks almost the same.
 - Slopes and cliffs no longer show dark dashes.
+- A rematch starts with less stutter.
 - Graphics adapt to the machine, with a Quality setting (P on the TV) and a speed display (F3).
 - Much faster map loading and rematches, with a proper loading screen.
 
