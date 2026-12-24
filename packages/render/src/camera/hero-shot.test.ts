@@ -1,0 +1,49 @@
+import { createMatch, FIXED_DT, type GameSnapshot, type TerrainStyle } from '@snails/core';
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { harnessMatchOptions } from '../../../../apps/display/src/harness/fake-server.js';
+import { poseToPosition } from './camera-pose.js';
+import { cleanView, HERO_HEIGHT, heroShot } from './hero-shot.js';
+
+const LENS = { fov: 50, aspect: 16 / 9 };
+
+describe.each<TerrainStyle>(['canyon', 'island', 'highlands'])(
+  'the winner portrait on %s',
+  (style) => {
+    const sim = createMatch(harnessMatchOptions({ seed: 7, style, snailsPerTeam: 4 })).sim;
+    for (let i = 0; i < 150; i++) sim.step(FIXED_DT);
+    const s: GameSnapshot = sim.snapshot();
+    const all = s.teams.flatMap((t) => t.snails).filter((n) => n.alive);
+    const sdf = (x: number, y: number, z: number): number => sim.terrain.sampleLinear({ x, y, z });
+
+    it('is a clear, close, front three-quarter view from every spawn', () => {
+      expect(all.length).toBeGreaterThanOrEqual(12);
+      for (const hero of all) {
+        const others = all.filter((n) => n !== hero).map((n) => n.position);
+        const shot = heroShot(hero, others, LENS, sdf);
+        const eye = poseToPosition(shot.pose);
+        const toEye = Math.atan2(-(eye.z - hero.position.z), eye.x - hero.position.x);
+        const off = Math.abs(
+          Math.atan2(Math.sin(toEye - shot.facing), Math.cos(toEye - shot.facing)),
+        );
+        expect((off * 180) / Math.PI).toBeGreaterThanOrEqual(25);
+        expect((off * 180) / Math.PI).toBeLessThanOrEqual(50);
+        const cam = new THREE.PerspectiveCamera(LENS.fov, LENS.aspect);
+        cam.position.copy(eye as THREE.Vector3);
+        cam.lookAt(shot.pose.target.x, shot.pose.target.y, shot.pose.target.z);
+        cam.updateMatrixWorld();
+        // Height on screen, -1 bottom to 1 top.
+        const y = (lift: number): number =>
+          new THREE.Vector3(hero.position.x, hero.position.y + lift, hero.position.z).project(cam)
+            .y;
+        const share = (y(HERO_HEIGHT) - y(0)) / 2;
+        expect(share).toBeGreaterThanOrEqual(0.4);
+        expect(share).toBeLessThanOrEqual(0.55);
+        // Below the title (top third) and clear of the bottom edge.
+        expect(y(HERO_HEIGHT)).toBeLessThan(0.4);
+        expect(y(0)).toBeGreaterThan(-0.9);
+        expect(cleanView(shot.pose, hero.position, shot.facing, others, sdf)).toBe(true);
+      }
+    });
+  },
+);

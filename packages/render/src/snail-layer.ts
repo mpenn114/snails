@@ -200,6 +200,11 @@ export class SnailLayer {
     return this.meshes.get(id);
   }
 
+  /** No name tags or health bars over anyone (the victory picture). */
+  unlabel(): void {
+    for (const mesh of this.meshes.values()) mesh.unlabelled = true;
+  }
+
   /** Hides fallen snails' shells the test picks out, so none passes for a winner's. */
   clearShells(inside: (at: { x: number; z: number }) => boolean, keep: readonly string[]): void {
     for (const [id, mesh] of this.meshes) {

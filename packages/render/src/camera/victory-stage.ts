@@ -1,11 +1,10 @@
+import type { FacingOverride } from '../facing-override.js';
 import type { PropLayer } from '../props/prop-layer.js';
 import type { SnailLayer } from '../snail-layer.js';
 import type { CameraRig } from './camera-rig.js';
 
 /** Scenery and empty shells this close to the winner, or to its sight line, are cleared (m). */
 const CLEAR = 2.5;
-/** Seconds the victory shot settles before the stage is cleared around it. */
-const SETTLE = 0.8;
 
 interface Spot {
   x: number;
@@ -23,25 +22,29 @@ export function onStage(p: Spot, eye: Spot, hero: Spot): boolean {
 
 /** Dresses the victory shot: no name tags, and nothing in front of or right behind the winner. */
 export class VictoryStage {
-  private t = 0;
-
   /** `winners` are the living winners' ids, hero first. */
-  constructor(private readonly winners: readonly string[]) {}
+  constructor(
+    private readonly winners: readonly string[],
+    private readonly turn: FacingOverride,
+  ) {}
 
   /** Per frame; does nothing unless the victory shot is on screen. */
-  update(dt: number, rig: CameraRig, snails: SnailLayer | null, props: PropLayer | null): void {
-    for (const id of this.winners) {
-      const mesh = snails?.get(id);
-      if (mesh) mesh.unlabelled = true;
-    }
-    const hero = snails?.get(this.winners[0] ?? '');
-    if (rig.shotName !== 'victory' || !hero) return;
-    this.t += dt;
-    if (this.t < SETTLE) return;
+  update(rig: CameraRig, snails: SnailLayer | null, props: PropLayer | null): void {
+    const shot = rig.director?.portrait;
+    if (rig.shotName !== 'victory' || !shot) return;
+    this.turn.set({ snailId: shot.snailId, facing: shot.facing });
+    snails?.unlabel();
+    const at = snails?.get(shot.snailId)?.group.position;
+    if (!at) return;
     const eye = rig.camera.position;
-    const at = hero.group.position;
     const inShot = (p: Spot): boolean => onStage(p, eye, at);
     props?.clear(inShot);
     snails?.clearShells(inShot, this.winners);
+  }
+
+  /** Lets the winner turn as the server says again. */
+  end(): null {
+    this.turn.set(null);
+    return null;
   }
 }

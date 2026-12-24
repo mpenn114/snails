@@ -186,3 +186,8 @@ export function eyePose(point: Point3, yaw: number, lookAhead = 3, eyeForward = 
     distance,
   };
 }
+
+/** A framed centre can fall inside a hill; lifts it out or the camera collapses onto it. */
+export function liftOutOfRock(target: Point3, sdf: SdfSampler): void {
+  for (let i = 0; i < 24 && sdf(target.x, target.y, target.z) < 0.7; i++) target.y += 0.5;
+}

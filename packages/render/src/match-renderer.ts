@@ -309,7 +309,7 @@ export class MatchRenderer {
     b.view.loop.setTimeScale((dt) => b.cinema.warp.advance(dt));
     add((dt, s, real = dt) => {
       b.cinema.update(real);
-      this.stage?.update(real, b.rig, this.snailLayer, b.props);
+      this.stage?.update(b.rig, this.snailLayer, b.props);
       const scene = /^(intro|establish|chase|replay)$/.test(b.rig.shotName ?? '');
       if (this.snailLayer) this.snailLayer.quiet = scene || b.cinema.replaying;
       b.rig.update(real, s);
@@ -369,7 +369,6 @@ export class MatchRenderer {
 
   /** Fans events out to the terrain replica and explosion effects. */
   handleEvents(events: readonly SimEvent[]): void {
-    // Before the carve: ends a replay the match has moved past and remembers the ground.
     this.built?.cinema.before(events);
     const live = this.buffer.getState()?.snapshot ?? null;
     this.built?.rig.director?.events(events, live);
@@ -396,7 +395,7 @@ export class MatchRenderer {
     this.built?.cinema.stop();
     this.built?.rig.setMode('follow');
     this.built?.rig.director?.celebrate(snailIds);
-    this.stage = new VictoryStage(snailIds);
+    this.stage = new VictoryStage(snailIds, this.facing);
   }
 
   /** Share of the frame height a bottom bar covers; shots sit above it. */
@@ -468,6 +467,7 @@ export class MatchRenderer {
   private teardown(): void {
     const b = this.built;
     this.built = null;
+    this.stage = this.stage?.end() ?? null;
     this.buffer.reset();
     if (!b) return;
     for (const r of b.removers) r();
