@@ -140,7 +140,8 @@ function columnFloors(
 }
 
 class UnionFind {
-  private readonly parent: Int32Array;
+  /** Read directly by the linker: equal parents mean the same set, without a call. */
+  readonly parent: Int32Array;
   constructor(n: number) {
     this.parent = new Int32Array(n);
     for (let i = 0; i < n; i++) this.parent[i] = i;
@@ -274,24 +275,30 @@ function linkColumns(l: Linker, c: number, c2: number, maxRise: number): void {
 /** Links every column (or only the `wanted` ones) with its neighbours at the given offsets. */
 function linkAll(l: Linker, list: readonly Offset[], wanted?: Uint8Array): void {
   const { nx, nz } = l.grid;
-  const { colStart } = l;
+  const { colStart, nodeY } = l;
+  const { parent } = l.uf;
   for (let z = 0; z < nz; z++) {
     for (let x = 0; x < nx; x++) {
       const c = x + nx * z;
       if (colStart[c] === colStart[c + 1] || wanted?.[c] === 0) continue;
-      for (const o of list) {
+      // Indexed loops and inline checks, not for-of and calls: this is the hottest loop of map
+      // generation, above all under test coverage.
+      const i = colStart[c] as number;
+      const single = (colStart[c + 1] as number) - i === 1;
+      for (let k = 0; k < list.length; k++) {
+        const o = list[k] as Offset;
         const x2 = x + o.dx;
         const z2 = z + o.dz;
         if (x2 < 0 || z2 >= nz || x2 >= nx) continue;
         const c2 = x2 + nx * z2;
-        const i = colStart[c] as number;
         const j = colStart[c2] as number;
-        const many = colStart[c2 + 1]! - j;
+        const many = (colStart[c2 + 1] as number) - j;
         if (many === 0) continue;
-        // Open ground is one node per column: settle those pairs here when there is no climb.
-        if (many === 1 && colStart[c + 1]! - i === 1) {
-          if (Math.abs((l.nodeY[i] as number) - (l.nodeY[j] as number)) > o.maxRise) continue;
-          if (l.uf.same(i, j)) continue;
+        // Open ground is one node per column: most of those pairs are settled right here.
+        if (single && many === 1) {
+          if (parent[i] === parent[j]) continue;
+          const rise = (nodeY[i] as number) - (nodeY[j] as number);
+          if (rise > o.maxRise || rise < -o.maxRise) continue;
         }
         linkColumns(l, c, c2, o.maxRise);
       }

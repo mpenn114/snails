@@ -44,9 +44,11 @@ export function completeStep(p: CoachProgress, step: CoachStep): CoachProgress {
  * the aim up, so it asks for Aim again if the player has left it.
  */
 export function currentStep(p: CoachProgress, aiming: boolean): CoachStep | null {
-  const next = COACH_STEPS.find((s) => !p.done.includes(s));
+  const left = COACH_STEPS.filter((s) => !p.done.includes(s));
+  // Someone who went straight to aiming is not sent back to walking first.
+  if (aiming) return left.find((s) => s !== 'move' && s !== 'aim') ?? null;
+  const next = left[0];
   if (!next) return null;
-  if (aiming) return next === 'move' || next === 'aim' ? 'look' : next;
   return next === 'move' || next === 'aim' ? next : 'aim';
 }
 

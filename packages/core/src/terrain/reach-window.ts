@@ -29,7 +29,10 @@ export function mixedColumns(
   spread(rowLo, rowHi, lo, hi, nx, 1, -reach, reach);
   rowLo.set(lo);
   rowHi.set(hi);
-  spread(rowLo, rowHi, lo, hi, nz, nx, 0, reach);
+  // Columns without nodes keep lo above hi, so they are never flagged.
+  lo.fill(NO_NODE);
+  hi.fill(-1);
+  spread(rowLo, rowHi, lo, hi, nz, nx, 0, reach, colStart);
   const out = new Uint8Array(n);
   for (let c = 0; c < n; c++) out[c] = (lo[c] as number) < (hi[c] as number) ? 1 : 0;
   return out;
@@ -45,20 +48,28 @@ function spread(
   stride: number,
   from: number,
   to: number,
+  used: Int32Array | null = null,
 ): void {
-  for (let c = 0; c < inLo.length; c++) {
-    const at = Math.floor(c / stride) % len;
-    const last = c + Math.min(to, len - 1 - at) * stride;
-    let a = NO_NODE;
-    let b = -1;
-    for (let k = c + Math.max(from, -at) * stride; k <= last; k += stride) {
-      // Plain comparisons: this runs millions of times, also under test coverage.
-      const l = inLo[k] as number;
-      const h = inHi[k] as number;
-      if (l < a) a = l;
-      if (h > b) b = h;
+  // Walk line by line (no division per cell): this runs for every analysis of every trial ramp.
+  const lines = inLo.length / len;
+  for (let line = 0; line < lines; line++) {
+    const start = stride === 1 ? line * len : line;
+    for (let at = 0; at < len; at++) {
+      const c = start + at * stride;
+      // The second pass only has to answer for columns that hold nodes.
+      if (used !== null && used[c] === used[c + 1]) continue;
+      const first = at + from > 0 ? at + from : 0;
+      const last = at + to < len - 1 ? at + to : len - 1;
+      let a = NO_NODE;
+      let b = -1;
+      for (let k = start + first * stride, end = start + last * stride; k <= end; k += stride) {
+        const l = inLo[k] as number;
+        const h = inHi[k] as number;
+        if (l < a) a = l;
+        if (h > b) b = h;
+      }
+      lo[c] = a;
+      hi[c] = b;
     }
-    lo[c] = a;
-    hi[c] = b;
   }
 }

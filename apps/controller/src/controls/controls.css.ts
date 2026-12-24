@@ -38,9 +38,9 @@ export const CONTROLS_CSS = `
 .ctl.blocked .ctl-cross{border-color:#ff3b30}
 .ctl.blocked .ctl-cross::before,.ctl.blocked .ctl-cross::after{background:#ff3b30}
 .ctl-blocked{display:none;position:fixed;left:50%;top:calc(28% + 38px);transform:translateX(-50%);width:max-content;max-width:80vw;pointer-events:none;
-  grid-template-columns:auto auto;align-items:center;justify-content:center;column-gap:6px;padding:5px 14px;border-radius:14px;background:#c4231b;color:#fff;border:2px solid #fff;font:700 var(--snl-text-s) var(--snl-font);text-align:center}
-.ctl-blocked svg{width:20px;height:20px}.ctl-blocked b{font-size:var(--snl-text-m)}.ctl-blocked span{grid-column:1/-1}
-.ctl.blocked .ctl-blocked{display:grid}
+  flex-wrap:wrap;align-items:center;justify-content:center;column-gap:6px;padding:5px 14px;border-radius:14px;background:#c4231b;color:#fff;border:2px solid #fff;font:700 var(--snl-text-s) var(--snl-font);text-align:center}
+.ctl-blocked svg{width:20px;height:20px}.ctl-blocked b{font-size:var(--snl-text-m)}.ctl-blocked span{flex-basis:100%}
+.ctl.blocked .ctl-blocked{display:flex}
 .ctl.blocked .ctl-fire{filter:saturate(.35)}
 .ctl-fire.refused{animation:ctl-shake .35s}
 @keyframes ctl-shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
