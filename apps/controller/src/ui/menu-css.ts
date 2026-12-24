@@ -106,6 +106,11 @@ body:has(.join.lobby) .shell-battery{display:none!important}
   .join.lobby{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row dense;align-content:start;align-items:start;column-gap:12px}
   .join.lobby>*{max-width:none;min-width:0}
   .lobby-top,.lobby .dock{grid-column:1/-1}
+  /* The tall team card fills the right side; only the flexible row takes up its spare height. */
+  .join.lobby{grid-template-rows:auto auto auto auto 1fr}
+  .join.lobby .mine{grid-column:2;grid-row:2/span 4}
+  .join.lobby .cpu-panel,.join.lobby .quick,.join.lobby .settings{grid-column:1/-1}
+  .join.lobby .presets{grid-template-columns:repeat(3,1fr)}
   /* One slim header beside the toolbar and one slim dock, so the settings get the height. */
   .join.lobby{padding-top:0;row-gap:8px}
   .lobby-top{position:sticky;top:0;z-index:3;height:calc(env(safe-area-inset-top) + 64px);box-sizing:border-box;margin:0 -14px;padding:env(safe-area-inset-top) 296px 0 14px;justify-content:flex-start;gap:10px;background:#2f2650;box-shadow:0 4px 10px rgba(0,0,0,.3)}
@@ -118,6 +123,7 @@ body:has(.join.lobby) .shell-battery{display:none!important}
   .join.lobby .dock-row{grid-column:2;grid-row:1/span 2;align-items:center}
   .join.lobby .dock-row button{flex:none;min-height:48px;padding:6px 18px;font-size:var(--snl-text-m);white-space:nowrap}
 }
+@media (orientation:landscape) and (max-width:720px){.join.lobby .snailnames input,.join.lobby .teamname{padding-left:8px;padding-right:6px}}
 /* The keyboard is up: name, code and Join must all fit in what is left. */
 @media (orientation:landscape) and (max-height:300px){
   .join:not(.lobby){justify-content:flex-start;padding:6px 14px}
