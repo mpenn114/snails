@@ -16,8 +16,14 @@ export const HOW_TO_HTML = `<div class="howto">${PICTURES.map(
   (p) => `<figure>${iconSvg(p.icon)}<figcaption><b>${p.title}</b>${p.line}</figcaption></figure>`,
 ).join('')}</div>`;
 
+/** Shown while the phone is upright: the game is easier to see and steer sideways. */
+export const TURN_HINT_HTML = `<div class="turn-hint" role="note"><svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true"><rect x="5" y="16" width="38" height="20" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="37.5" cy="26" r="1.8" fill="currentColor"/><path d="M14 9c6-5 14-5 20 0m0-6v6h-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Turn your phone sideways</b>You see more and aim better. Nothing happens? Switch off rotation lock.</span></div>`;
+
 /** Stylesheet of the three pictures. */
-export const HOW_TO_CSS = `.howto{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+export const HOW_TO_CSS = `.turn-hint{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:var(--snl-radius);background:var(--snl-accent);color:var(--snl-ink);font-size:var(--snl-text-s);line-height:1.25}
+.turn-hint svg{flex:none}.turn-hint b{display:block;font-size:var(--snl-text-m)}
+@media (orientation:landscape){.turn-hint{display:none}}
+.howto{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .howto figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;font-size:var(--snl-text-s);line-height:1.2}
 .howto svg{width:56px;height:56px}.howto b{display:block;font-size:var(--snl-text-m)}`;
 

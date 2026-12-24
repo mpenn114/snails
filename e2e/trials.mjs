@@ -42,7 +42,9 @@ try {
   await shot(page, 'trials-select');
   await page.click('[data-act="play"]', slow);
   await page.waitForSelector('.lh-weapons', { timeout: 180000 });
-  await page.waitForSelector('.t-track');
+  await page.waitForSelector('.t-track', { timeout: 60000 });
+  // The weapon bar shows during the turn intro too; the countdown only once the snail can act.
+  await page.waitForSelector('.lh-time', { timeout: 60000 });
   step('first trial started');
   await shot(page, 'trials-play');
   await page.keyboard.down('KeyF');

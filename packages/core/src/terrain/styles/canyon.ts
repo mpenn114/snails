@@ -125,33 +125,43 @@ const CARVE_REACH = 12;
 /** Upper bound (m) of what {@link wallHalf} adds to the half width: undercut, ledges, wobble, rim. */
 const WALL_EXTRA_MAX = 1.7 + 3 * 1.15 + 0.2 + 0.9;
 
-/** Distance (m, xz plane) from a point to the nearest gorge centre line. */
-function gorgeDistance(gorges: Pt[][], x: number, z: number): number {
-  // Only distances up to CARVE_REACH matter, so anything further may stay at the cap.
-  let best = CARVE_REACH + 1;
+/**
+ * Distance (m, xz plane) from every column to the nearest gorge centre line, capped just beyond
+ * {@link CARVE_REACH}. Segment by segment, visiting only the columns each one can reach.
+ */
+function gorgeDistances(c: StyleConfig, gorges: Pt[][], out: Float32Array): void {
+  const cs = c.cellSize;
+  const cap = CARVE_REACH + 1;
+  const best = new Float64Array(out.length).fill(cap);
   for (const g of gorges) {
-    for (let i = 0; i + 1 < g.length; i++) {
-      const a = g[i] as Pt;
-      const b = g[i + 1] as Pt;
-      // A segment whose bounding box is further off than the best so far cannot improve it.
-      const bx = Math.max(Math.min(a.x, b.x) - x, x - Math.max(a.x, b.x));
-      const bz = Math.max(Math.min(a.z, b.z) - z, z - Math.max(a.z, b.z));
-      if (bx > best || bz > best) continue;
-      best = Math.min(best, segmentDistance(a, b, x, 0, z));
+    for (let s = 0; s + 1 < g.length; s++) {
+      const a = g[s] as Pt;
+      const b = g[s + 1] as Pt;
+      const x0 = Math.min(a.x, b.x);
+      const x1 = Math.max(a.x, b.x);
+      const z0 = Math.min(a.z, b.z);
+      const z1 = Math.max(a.z, b.z);
+      const toX = Math.min(c.nx - 1, Math.ceil((x1 + cap) / cs));
+      const toZ = Math.min(c.nz - 1, Math.ceil((z1 + cap) / cs));
+      for (let z = Math.max(0, Math.floor((z0 - cap) / cs)); z <= toZ; z++) {
+        const pz = z * cs;
+        for (let x = Math.max(0, Math.floor((x0 - cap) / cs)); x <= toX; x++) {
+          const px = x * cs;
+          const i = z * c.nx + x;
+          const near = best[i] as number;
+          // A segment whose bounding box is further off than the best so far cannot improve it.
+          if (x0 - px > near || px - x1 > near || z0 - pz > near || pz - z1 > near) continue;
+          const d = segmentDistance(a, b, px, 0, pz);
+          if (d < near) best[i] = d;
+        }
+      }
     }
   }
-  return best;
+  out.set(best);
 }
 
 /** Fills the per-column caches of column (x, z). */
-function fillColumn(
-  c: StyleConfig,
-  noise: ValueNoise,
-  gorges: Pt[][],
-  col: Columns,
-  x: number,
-  z: number,
-): void {
+function fillColumn(c: StyleConfig, noise: ValueNoise, col: Columns, x: number, z: number): void {
   const cs = c.cellSize;
   const hf = cs * c.hillFrequency;
   const i = z * c.nx + x;
@@ -159,7 +169,6 @@ function fillColumn(
   const r = Math.hypot(x - (c.nx - 1) / 2, z - (c.nz - 1) / 2);
   col.edge[i] = (r - shoreRadius(c, noise, a)) * cs;
   col.top[i] = 14.3 + 1.1 * noise.fbm2(x * hf * 1.2 + 3, z * hf * 1.2 - 8, 3);
-  col.gorge[i] = gorgeDistance(gorges, x * cs, z * cs);
   const inland = smooth(0, 7, -(col.edge[i] as number));
   col.floor[i] =
     c.waterLevel - 0.7 + 1.5 * inland + 0.35 * noise.fbm2(x * hf * 3, z * hf * 3 + 5, 2);
@@ -184,8 +193,9 @@ function buildColumns(c: StyleConfig, noise: ValueNoise, gorges: Pt[][]): Column
     under: new Float32Array(n),
     bridges: new Int32Array(n),
   };
+  gorgeDistances(c, gorges, col.gorge);
   for (let z = 0; z < c.nz; z++) {
-    for (let x = 0; x < c.nx; x++) fillColumn(c, noise, gorges, col, x, z);
+    for (let x = 0; x < c.nx; x++) fillColumn(c, noise, col, x, z);
   }
   return col;
 }
@@ -195,14 +205,16 @@ function wallHalf(col: Columns, i: number, yy: number): number {
   const e = yy - (col.floor[i] as number);
   const u = col.under[i] as number;
   let hw = col.half[i] as number;
-  // Undercut at the foot, so the wall above overhangs it.
-  hw += 1.7 * u * smooth(0, 0.5, e) * (1 - smooth(1.8, 2.4, e));
+  // Undercut at the foot, so the wall above overhangs it. Terms that are zero are skipped.
+  if (e > 0 && e < 2.4) hw += 1.7 * u * smooth(0, 0.5, e) * (1 - smooth(1.8, 2.4, e));
   for (let k = 0; k < 3; k++) {
     const L = col.ledge[i * 3 + k] as number;
-    hw += 1.15 * (k === 0 ? 1 - u : 1) * smooth(L, L + 0.5, e);
+    if (e <= L) continue;
+    hw += 1.15 * (k === 0 ? 1 - u : 1) * (e >= L + 0.5 ? 1 : smooth(L, L + 0.5, e));
   }
   hw += 0.2 * Math.sin(yy * 1.9 + (col.half[i] as number) * 7);
-  return hw + 0.9 * smooth((col.top[i] as number) - 1.8, col.top[i] as number, yy);
+  const top = col.top[i] as number;
+  return yy > top - 1.8 ? hw + 0.9 * smooth(top - 1.8, top, yy) : hw;
 }
 
 /**
@@ -293,6 +305,8 @@ function gorgeCarve(
   if (current >= 0 && d >= (col.half[i] as number) + WALL_EXTRA_MAX) return current;
   const hw = wallHalfAt(col, i, yy);
   if (hw <= d && current >= 0) return current;
+  // The wall term is at most `hw - d` when positive, so it cannot raise a value already there.
+  if (hw > d && current >= hw - d) return current;
   const slope = (wallHalfAt(col, i, yy + 0.25) - wallHalfAt(col, i, yy - 0.25)) / 0.5;
   const wall = (hw - d) / Math.sqrt(1 + slope * slope);
   let v = Math.min(wall, floor);
@@ -328,6 +342,7 @@ export const canyonStyle: TerrainStyleImpl = {
         if (e > 3) return 1e3;
         return Math.max(e, yy - (col.top[i] as number));
       },
+      carves: (x, z) => (col.gorge[z * c.nx + x] as number) <= CARVE_REACH,
       carve: (x, y, z, _h, v) => gorgeCarve(col, bridges, cs, z * c.nx + x, x, y, z, v),
       openAbove: (x, z) => {
         const i = z * c.nx + x;
