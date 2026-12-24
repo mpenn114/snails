@@ -190,6 +190,7 @@ export class PhoneView {
       const key = JSON.stringify([msg.seed, msg.terrain, msg.settings.demo]);
       if (key === this.builtFor && this.mapper) return;
       this.builtFor = key;
+      this.rematch.reset();
       this.mapper = new WireSnapshotMapper({
         seed: msg.seed,
         teams: msg.teams,

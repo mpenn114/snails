@@ -11,6 +11,11 @@ const RESTART_TICKS = 60;
 export class RematchWatch {
   private lastTick = 0;
 
+  /** A fresh scene has been built: its clock starts from here. */
+  reset(): void {
+    this.lastTick = 0;
+  }
+
   /** Whether the built scene belongs to a finished match and must not be reused. */
   isStale(msg: ServerMessage): boolean {
     if (msg.type !== 'snapshot' && msg.type !== 'terrainHistory' && msg.type !== 'eventBatch')

@@ -20,6 +20,13 @@ describe('RematchWatch', () => {
     expect(w.isStale(at('snapshot', 6))).toBe(false);
   });
 
+  it('does not rebuild a scene that was already built for the new match', () => {
+    const w = new RematchWatch();
+    w.isStale(at('snapshot', 9000));
+    w.reset();
+    expect(w.isStale(at('snapshot', 0))).toBe(false);
+  });
+
   it('knows the message that ends a match', () => {
     const w = new RematchWatch();
     expect(w.ends(at('eventBatch', 5, [{ type: 'tick' }]))).toBe(false);
