@@ -6,6 +6,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Walk first when the nearest enemy is further than this (m). */
 const FAR = 18;
 
+/** A frame for a person to look at, when HUMAN_SHOTS names a folder. */
+async function snap(driver, name) {
+  const dir = process.env.HUMAN_SHOTS;
+  if (dir) await driver.page.screenshot({ path: `${dir}/${name}.png` }).catch(() => {});
+}
+
 const nearest = (world, me) =>
   world
     .living()
@@ -75,6 +81,9 @@ export async function playTurn(driver, world, ranging, id, metrics) {
   await aimAt(driver, world, id, aim.yaw + gauss(profile.facing), deg, metrics);
   await react();
   await driver.powerTo(Math.min(1, Math.max(0.1, aim.power + gauss(profile.power))));
+  metrics.aimDistance = flatDistance(from, at);
+  if (blocked) metrics.blockedShots++;
+  await snap(driver, `${world.turns}-aim`);
   const turn = world.turns;
   world.impact = null;
   const fired = () => `${metrics.shots.bot}:${world.update().turns !== turn}`;
@@ -83,5 +92,6 @@ export async function playTurn(driver, world, ranging, id, metrics) {
     return;
   }
   for (let i = 0; i < 40 && !world.update().impact; i++) await sleep(150);
+  await snap(driver, `${world.turns}-after`);
   if (world.impact) ranging.saw(target.id, from, at, world.impact);
 }

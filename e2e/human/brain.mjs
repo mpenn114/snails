@@ -67,13 +67,25 @@ function handle(w, m, onEvent) {
     }
 }
 
-/** How far a full-power throw at the usual elevation carries, as a player learns it (m). */
-const FULL_RANGE = 45;
-/** The normal shot is flat and hard; a lob is for going over something (radians). */
-const FLAT = (10 * Math.PI) / 180;
+/** The normal shot is fairly flat; a lob is for going over something (radians). */
+const FLAT = (20 * Math.PI) / 180;
 const LOB = (45 * Math.PI) / 180;
+const MIN_SPEED = 3;
+const MAX_SPEED = 20;
+const GRAVITY = 9.81;
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+/**
+ * The power a player who has thrown a few pebbles would reach for: the speed that carries `d`
+ * metres out and `rise` up at this elevation, over 1 when it cannot be reached.
+ */
+export function feel(d, rise, angle) {
+  const drop = d * Math.tan(angle) - rise;
+  if (drop <= 0) return 2;
+  const speed = Math.sqrt((GRAVITY * d * d) / (2 * Math.cos(angle) ** 2 * drop));
+  return (speed - MIN_SPEED) / (MAX_SPEED - MIN_SPEED);
+}
 
 /** A player's memory of what worked: corrections per target, learned from where shots fell. */
 export function createRanging() {
@@ -81,15 +93,15 @@ export function createRanging() {
   return {
     /** A first guess from the look of the distance, or the last shot corrected. */
     aim(targetId, from, to, blocked = false) {
-      const fix = memory.get(targetId) ?? {
-        power: Math.sqrt(flatDistance(from, to) / FULL_RANGE) * (1 + gauss(profile.guess / 2)),
-        yaw: 0,
-      };
+      const fix = memory.get(targetId) ?? { power: 1 + gauss(profile.guess / 2), yaw: 0 };
       memory.set(targetId, fix);
-      // Holding over the target by eye: higher for a longer throw or a target above.
-      const rise = Math.atan2(to.y - from.y, Math.max(3, flatDistance(from, to)));
-      const angle = blocked ? LOB : FLAT + rise;
-      return { angle, power: clamp(fix.power, 0.2, 1), yaw: bearing(from, to) + fix.yaw };
+      const d = Math.max(1, flatDistance(from, to));
+      const rise = to.y - from.y;
+      // Higher for a target above, or one a flat throw would not reach.
+      let angle = blocked ? LOB : FLAT + Math.max(0, Math.atan2(rise, d));
+      if (feel(d, rise, angle) > 1) angle = Math.max(angle, LOB);
+      const power = clamp(feel(d, rise, angle) * fix.power, 0.1, 1);
+      return { angle, power, yaw: bearing(from, to) + fix.yaw };
     },
     /** The shot came down at `impact`: go longer or shorter, more left or right. */
     saw(targetId, from, to, impact) {

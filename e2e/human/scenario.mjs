@@ -11,6 +11,8 @@ const slow = { timeout: 120000, noWaitAfter: true };
 async function startSolo(tv, style) {
   await tv.click('.solo-btn', slow);
   await tv.click(`[data-act="map"][data-v="${style}"]`, slow);
+  const level = process.env.HUMAN_LEVEL;
+  if (level) await tv.click(`[data-act="difficulty"][data-v="${level}"]`, slow);
   await tv.click('.s-start', slow);
 }
 
@@ -154,7 +156,8 @@ export async function runScenario(mode, style, minutes) {
     clearInterval(camera);
     metrics.pageErrors = errors.length;
     errors.forEach((e) => console.log(`[human] ${e}`));
-    const row = summarise(`${mode}-${style}`, metrics, world, (Date.now() - started) / 1000);
+    const name = `${mode}-${style}-${process.env.HUMAN_LEVEL ?? 'regular'}`;
+    const row = summarise(name, metrics, world, (Date.now() - started) / 1000);
     console.log(`RESULT ${JSON.stringify(row)}`);
   } finally {
     await browser.close();

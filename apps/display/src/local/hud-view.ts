@@ -30,6 +30,10 @@ export interface HudState {
   /** The set power a click fires with. */
   level?: number;
   /** Whether the player is aiming. */
+  /** Rock at point blank would stop the shot. */
+  blocked?: boolean;
+  /** A shot was just refused for that reason. */
+  refused?: boolean;
   aiming?: boolean;
   /** Power of the team's last shot (0..1). */
   lastPower?: number | undefined;
@@ -59,7 +63,12 @@ function weaponsHtml(s: HudState): string {
     .join('');
 }
 
-const CROSSHAIR = '<div class="lh-cross" aria-hidden="true"></div>';
+const crosshair = (blocked: boolean): string =>
+  `<div class="lh-cross${blocked ? ' blocked' : ''}" aria-hidden="true"></div>`;
+
+/** Why the shot will not leave; it jolts after a refused click. */
+const blockedNote = (refused: boolean): string =>
+  `<p class="lh-blocked${refused ? ' refused' : ''}" role="status"><b>Blocked</b>: aim higher or move</p>`;
 
 /** Where the last shot's power was, to correct from. */
 const tickHtml = (last: number | undefined): string =>
@@ -109,6 +118,6 @@ export function hudMarkup(s: HudState): string {
       ? `${s.aiming ? 'Click' : 'Right-click to aim, then click'} to ${fireLabel(chosen).toLowerCase()} &mdash; ${esc(chosen?.name ?? '')} at ${power}%`
       : `${power}%`;
   return `${nudge}${status}<div class="lh-row"><div class="lh-angle">${angleSvg(s.angle)}<span>${Math.round((s.angle * 180) / Math.PI)}&deg;</span></div>
-    <div class="lh-mid">${s.aiming ? CROSSHAIR : ''}<div class="lh-power"><i style="width:${power}%"></i>${tickHtml(s.lastPower)}<span>${label}</span></div>
+    <div class="lh-mid">${s.aiming ? crosshair(s.blocked === true) : ''}${s.blocked ? blockedNote(s.refused === true) : ''}<div class="lh-power"><i style="width:${power}%"></i>${tickHtml(s.lastPower)}<span>${label}</span></div>
     <div class="lh-weapons">${weaponsHtml(s)}</div></div></div><div class="lh-keys">${keysHtml(s.research !== false, true)}</div>`;
 }
