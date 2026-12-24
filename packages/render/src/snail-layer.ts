@@ -14,7 +14,7 @@ import { ShellDebris, crossingFragmentCount, hitFragmentCount } from './snail/sh
 import { crackStateFor } from './snail/crack-damage.js';
 import { StepSmoother } from './snail/step-smoothing.js';
 import { footPosition, groundNormalAt } from './snail/terrain-tilt.js';
-import { hintSteepGround } from './terrain/steep-hint.js';
+import { SteepHintFade } from './terrain/steep-hint.js';
 import { snailViewsFromSnapshot, type SnailView } from './snail-view.js';
 import { surfaceSampler, type SurfaceSampler } from './snail/seating.js';
 import type { HatId } from './snail/hats/index.js';
@@ -94,6 +94,9 @@ export class SnailLayer {
   private hatLookup: HatLookup | null;
   private readonly calm: boolean;
   private readonly shots = new ShotTracker();
+  private readonly steep = new SteepHintFade();
+  /** True while a replay is on screen: climbing advice is only for live steering. */
+  replaying = false;
 
   constructor(opts: SnailLayerOptions = {}) {
     this.assets = new SnailAssets(opts.tier ? { tier: opts.tier } : {});
@@ -252,7 +255,8 @@ export class SnailLayer {
     }
     this.debris.advance(dt);
     // Not while its player looks out of it: aiming needs a clear picture, not climbing advice.
-    hintSteepGround(views.find((v) => v.isActive && v.alive && !v.bare));
+    const steered = views.find((v) => v.isActive && v.alive && !v.bare);
+    this.steep.update(dt, steered, this.replaying || this.threats.length > 0);
     this.syncFlowers(views);
     this.declutterDirty = true;
     this.declutter();

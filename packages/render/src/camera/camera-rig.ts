@@ -372,10 +372,12 @@ export class CameraRig {
       sdf,
       occluders: [...this.scenery, ...looseProps(snapshot)],
       lens,
+      floor: clamp(1 - 4 * this.bottomInset, 0.4, 0.6),
       ...(this.bounds ? { bounds: this.bounds } : {}),
       ...(maxScale ? { maxScale } : {}),
       ...(frame.kind === 'impact' ? { maxPitch: 0.87 } : {}),
-      open: frame.kind === 'victory',
+      // Portraits want sky or distance behind them, not a wall.
+      open: ['victory', 'intro', 'reaction'].includes(frame.kind),
     };
     const turn = frame.turn > 0 ? frame.turn : Math.PI;
     const pose = this.solver.solve(frame.kind, frame.pose, query, turn, dt).pose;

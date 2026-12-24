@@ -307,6 +307,7 @@ export class MatchRenderer {
     b.view.loop.setTimeScale((dt) => b.cinema.warp.advance(dt));
     add((dt, s, real = dt) => {
       b.cinema.update(real);
+      if (this.snailLayer) this.snailLayer.replaying = b.cinema.replaying;
       // The director sees the replayed state once a replay has swapped the source.
       b.rig.update(real, s);
     });
@@ -392,6 +393,10 @@ export class MatchRenderer {
     this.built?.cinema.stop();
     this.built?.rig.setMode('follow');
     this.built?.rig.director?.celebrate(snailIds);
+    for (const id of snailIds) {
+      const mesh = this.snailLayer?.get(id);
+      if (mesh) mesh.unlabelled = true;
+    }
   }
 
   /** Share of the frame height a bottom bar covers; shots sit above it. */

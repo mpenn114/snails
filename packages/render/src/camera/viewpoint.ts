@@ -31,6 +31,8 @@ export interface ViewQuery {
   maxPitch?: number;
   /** A hero shot: rock standing behind the subject counts against it, and it never moves in. */
   open?: boolean;
+  /** Lowest a subject may sit, as a share of the half-height below centre (default 0.6). */
+  floor?: number;
 }
 
 /** An adjustment to a shot's authored pose. */
@@ -183,7 +185,7 @@ export function cliffShare(eye: Point3, pose: CameraPose, q: ViewQuery): number 
 }
 
 /** Whether a point falls inside the picture of a pose. */
-function framed(eye: Point3, pose: CameraPose, p: Point3, lens: Lens): boolean {
+function framed(eye: Point3, pose: CameraPose, p: Point3, lens: Lens, floor: number): boolean {
   const { f, r, u } = basis(pose);
   const d = { x: p.x - eye.x, y: p.y - eye.y, z: p.z - eye.z };
   const z = d.x * f.x + d.y * f.y + d.z * f.z;
@@ -192,7 +194,7 @@ function framed(eye: Point3, pose: CameraPose, p: Point3, lens: Lens): boolean {
     z > 0 &&
     Math.abs(d.x * r.x + d.z * r.z) < z * tanV * lens.aspect * 0.85 &&
     d.x * u.x + d.y * u.y + d.z * u.z < z * tanV * 0.72 &&
-    d.x * u.x + d.y * u.y + d.z * u.z > -z * tanV * 0.6
+    d.x * u.x + d.y * u.y + d.z * u.z > -z * tanV * floor
   );
 }
 
@@ -219,8 +221,8 @@ function propInFace(eye: Point3, f: Point3, props: readonly Occluder[]): boolean
 }
 
 /** Whether the whole of a snail-sized subject (feet to hat) is inside the safe area. */
-function wholeFramed(eye: Point3, pose: CameraPose, p: Point3, lens: Lens): boolean {
-  return [-0.3, 0, 0.45].every((up) => framed(eye, pose, { ...p, y: p.y + up }, lens));
+function wholeFramed(eye: Point3, pose: CameraPose, p: Point3, lens: Lens, floor = 0.6): boolean {
+  return [-0.3, 0, 0.45].every((up) => framed(eye, pose, { ...p, y: p.y + up }, lens, floor));
 }
 
 /** The lens position a pose really ends up at. */
@@ -252,7 +254,7 @@ function judgeFrom(eye: Point3, pose: CameraPose, q: ViewQuery): ViewReport {
   );
   const { f, r } = basis(pose);
   const shares = q.subjects.map((p) =>
-    wholeFramed(eye, pose, p, q.lens) ? silhouette(eye, p, r, q, near) : 0,
+    wholeFramed(eye, pose, p, q.lens, q.floor) ? silhouette(eye, p, r, q, near) : 0,
   );
   const visible = shares.length ? Math.min(...shares) : 1;
   const mean = shares.length ? shares.reduce((a, b) => a + b, 0) / shares.length : 1;
