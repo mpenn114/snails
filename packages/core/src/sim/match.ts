@@ -26,6 +26,7 @@ import {
   hazardConfigFromSettings,
   parseMatchSettings,
   turnConfigFromSettings,
+  paceForTeams,
   windConfigFromSettings,
   type MatchSettings,
   type MatchSettingsInput,
@@ -211,7 +212,7 @@ function spawnPoints(
 export function createMatch(options: MatchOptions): MatchSetup {
   const rng = new RngStreams(options.seed);
   const config: TerrainGenConfig = { ...DEFAULT_TERRAIN_CONFIG, ...options.terrain };
-  const settings = parseMatchSettings(options.settings);
+  const settings = paceForTeams(parseMatchSettings(options.settings), options.teams.length);
   const { grid, descriptor } =
     options.arena ?? generateMatchTerrain(config, rng.terrain, settings.demo);
   const total = options.teams.reduce((n, t) => n + namesOf(t, settings).length, 0);

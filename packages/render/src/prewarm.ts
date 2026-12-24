@@ -6,6 +6,7 @@ import { ObjectLayer } from './effects/object-layer.js';
 import { ProjectileLayer } from './effects/projectile-layer.js';
 import { ScheduledLayer } from './effects/scheduled-layer.js';
 import { profiledWeapons } from './effects/weapon-vfx.js';
+import { ghostSample } from './snail/ghost.js';
 import type { FrameUpdater } from './render-loop.js';
 import type { GameView } from './view.js';
 
@@ -51,7 +52,8 @@ function sampleLayers(): { group: THREE.Group; dispose: () => void } {
   crates.sync([{ id: 'warm', defId: 'warm', position: AT, grounded: false }] as never);
   const layers = [projectiles, areas, objects, scheduled, crates];
   const group = new THREE.Group();
-  group.add(...layers.map((l) => l.group));
+  const ghost = ghostSample();
+  group.add(...layers.map((l) => l.group), ghost);
   // The scene already holds every light; a sample's own would link a second set of programs.
   const lights: THREE.Object3D[] = [];
   group.traverse((o) => void ((o as THREE.Light).isLight && lights.push(o)));
@@ -60,6 +62,7 @@ function sampleLayers(): { group: THREE.Group; dispose: () => void } {
     group,
     dispose: () => {
       for (const l of layers) l.dispose();
+      ghost.geometry.dispose();
     },
   };
 }

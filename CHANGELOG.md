@@ -37,7 +37,8 @@ The Christmas edition: nearly everything has been rebuilt after two rounds of pl
 - New weapons and hazards, including the Boom Radish: plant it, then run.
 - Mines and beetles act in the same turn, with countdowns anyone can read.
 - Shell Bash and other shoves always clear a nearby ledge, without launching snails across the map.
-- Sudden death starts at round 9, and the first turn waits until every screen has loaded.
+- Sudden death starts at round 9, sooner with more teams, and turns are 30 s from five teams up.
+- The first turn waits until every screen has loaded.
 - Computer players miss like people do: closer with each shot.
 
 ### On the TV

@@ -10,15 +10,8 @@ describe('post config', () => {
     expect(high?.bloom).not.toBeNull();
     expect(high?.warm).not.toBeNull();
     expect(high?.vignette).not.toBeNull();
-    const med = postConfigForTier('medium');
-    expect(med).toMatchObject({
-      mode: 'basic',
-      ao: null,
-      bloom: null,
-      warm: null,
-      grade: null,
-      vignette: null,
-    });
+    // Medium draws straight to the canvas: no full-screen passes on integrated graphics.
+    expect(postConfigForTier('medium')).toBeNull();
     expect(postConfigForTier('low')).toBeNull();
     expect(postConfigForTier('mobile')).toBeNull();
   });

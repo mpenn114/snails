@@ -36,7 +36,7 @@ function paintWait(card: HTMLElement, v: SpectateView): void {
     ? `${active.name} is playing. Plan your research while you wait.`
     : '';
   (card.querySelector('ol') as HTMLElement).replaceChildren(
-    ...v.order.slice(0, 4).map((t) => {
+    ...v.order.slice(0, 6).map((t) => {
       const li = document.createElement('li');
       li.className = `${t.active ? 'active' : ''} ${t.mine ? 'mine' : ''}`;
       li.style.setProperty('--c', t.colour);
