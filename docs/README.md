@@ -1,6 +1,6 @@
 # Snails documentation
 
-Snails is a turn-based 3D artillery game (Worms-like) with snails, a technology/research layer, and phones as controllers. A host computer renders the 3D view; players join from Android phones on the same LAN.
+Snails is a turn-based 3D artillery game (Worms-like) with snails, a technology/research layer, and phones as controllers. A host computer renders the 3D view; players join from their phones on the same LAN.
 
 ## Product and design
 

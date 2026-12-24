@@ -1,46 +1,67 @@
 # Snails
 
-A turn-based 3D artillery game in the spirit of Worms, starring snails. A host computer renders
-the battlefield on a big screen; up to six players join from their phones over the local network
-and play their turns from the phone. Shells matter: upgrades change a snail's shell, teams are
-told apart by shell colour, and cracks show as health drops. A research layer unlocks new
-weapons, armour and mobility. CPU players can fill empty seats.
+**Slow. Slimy. Explosive.** A turn-based 3D artillery party game for one to six players, in the
+spirit of Worms. The battle plays out on your TV, and everyone's phone is their controller.
 
-## Quickstart (players)
+![The Snails title screen with three players ready and a QR code to join](docs/images/title.jpg)
 
-1. Download the installer for your OS from the [GitHub Releases](https://github.com/mpenn114/snails/releases) page: `.exe` (Windows), `.dmg` (macOS) or `.AppImage` (Linux).
-2. Install and launch it. The builds are unsigned, so Windows SmartScreen and macOS Gatekeeper warn on first launch; see [docs/troubleshooting.md](docs/troubleshooting.md#installing-an-unsigned-build) for the workarounds and for help if something goes wrong. Allow network access when the firewall asks.
-3. Put the host window on the TV. Each player scans the QR code with their phone camera (phones on the same Wi-Fi as the host, no app needed).
-4. Pick a name and team, turn the phone sideways, tap Ready, and play. No phones? Choose **Play on this computer** or **Trials**.
+## Play
+
+1. **Install.** Download Snails for Windows (`.exe`), macOS (`.dmg`) or Linux (`.AppImage`) from
+   [Releases](https://github.com/mpenn114/snails/releases) and open it on the computer connected to
+   your TV.
+2. **Allow it.** The app is not signed, so your computer may warn you the first time: on Windows,
+   click **More info**, then **Run anyway**. If the firewall asks, allow access so that phones can join.
+3. **Join.** Put the phones on the same Wi-Fi and scan the QR code. There is nothing to install on them.
+4. **Go.** Pick a name and team, turn your phone sideways, tap Ready, and play.
+
+No phones? Choose **Play on this computer** to take on computer players with a keyboard, mouse or
+gamepad, or **Trials** for 24 solo puzzles and a daily challenge.
+
+Something not working? See [troubleshooting](docs/troubleshooting.md).
+
+## What's in it
+
+![A snail starting its turn on the TV, on the Canyon map at sunset](docs/images/tv-match.jpg)
+
+- **A snail's-eye view.** Aim from between your own eye stalks with a crosshair and a power meter.
+- **Ground that breaks.** Every explosion reshapes the island, and the sea is always waiting.
+- **Silly weapons.** Pebbles, conkers, boom radishes, beetle strikes, and a good old-fashioned Shell Bash.
+- **Research.** Unlock weapons, tougher shells and better aim as the match goes on.
+- **Computer players** at several levels, to fill empty seats or play alone.
+
+|                            Your turn                             |                               Taking aim                                |
+| :--------------------------------------------------------------: | :---------------------------------------------------------------------: |
+| ![Phone controls for moving a snail](docs/images/phone-turn.jpg) | ![Aiming on the phone from the snail's eyes](docs/images/phone-aim.jpg) |
+
+See the [changelog](CHANGELOG.md) for what is new.
 
 ## Development
 
+You need Node 22 or newer and [pnpm](https://pnpm.io).
+
 ```sh
 pnpm install
-pnpm dev     # server + display + controller
-pnpm build && pnpm --filter @snails/server start   # the game as players get it, TV at :3000/display/
-pnpm test    # also: pnpm lint, pnpm typecheck, pnpm build, pnpm ci
+pnpm build && pnpm --filter @snails/server start   # the full game: http://localhost:3000/display/
+pnpm dev                                           # live reload: http://localhost:5173/
+pnpm check                                         # build, lint, types and tests, as CI runs them
 ```
 
-`pnpm dev` prints a join URL such as `http://192.168.1.20:3000/?room=ABCD`; with `pnpm dev` the
-TV view is `http://localhost:5173/`. Releases are described in
-[docs/development/release-process.md](docs/development/release-process.md).
+With `pnpm dev`, phones that scan the QR code get the last **built** controller, so run `pnpm build`
+after changing it.
 
-## How phones join
+| Folder                  | What it holds                                        |
+| ----------------------- | ---------------------------------------------------- |
+| `apps/server`           | Host: rooms, game sessions, WebSockets               |
+| `apps/display`          | The TV view                                          |
+| `apps/controller`       | The phone controller                                 |
+| `apps/desktop`          | Desktop app and installers                           |
+| `packages/core`         | Deterministic simulation: turns, terrain, ballistics |
+| `packages/render`       | Shared Three.js rendering for the TV and phones      |
+| `packages/protocol`     | Message schemas between server, TV and phones        |
+| `packages/content-base` | Weapons, technologies and other game content         |
+| `packages/ai`           | Computer players                                     |
+| `e2e`                   | Whole simulated matches in real browsers             |
 
-No app install is needed. Connect the phone to the same Wi-Fi as the host, scan the QR code (or
-open the printed URL), enter a name and the room code, and you are in.
-
-## Repository layout
-
-- `apps/server` - Fastify + WebSocket host, rooms, game session
-- `apps/display` - Vite + Three.js big-screen view
-- `apps/controller` - Vite PWA phone controller
-- `apps/desktop` - Electron wrapper and release packaging
-- `packages/core` - deterministic simulation (state, turns, terrain, ballistics, events)
-- `packages/protocol` - zod message schemas
-- `packages/content-base` - base content pack
-- `packages/ai` - CPU player strategies
-- `scripts` - repo tooling
-
-See [docs/README.md](docs/README.md) for the full documentation.
+Design notes and technical documentation are in [docs](docs/README.md), including
+[how releases are made](docs/development/release-process.md).
