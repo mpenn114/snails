@@ -57,6 +57,9 @@ function blank(): Puff {
   };
 }
 
+/** Largest half height (in half screens) one puff may cover on a budgeted tier. */
+const MAX_HALF = 0.5;
+
 /** A depth-sorted pool of noisy cloud billboards drawn in one call. */
 export class CloudPuffs {
   /** The mesh to add to the scene. */
@@ -72,9 +75,18 @@ export class CloudPuffs {
   private readonly eye = new THREE.Vector3(0, 1e4, 0);
   private readonly order: Puff[] = [];
   private cursor = 0;
+  /** Lens terms of the last camera: projection x and y scales. */
+  private readonly lens = new THREE.Vector2(1, 1.7);
+  private readonly forward = new THREE.Vector3(0, -1, 0);
 
-  /** Creates `capacity` slots. */
-  constructor(capacity: number) {
+  /**
+   * Creates `capacity` slots. `screenBudget` caps the screen area all puff quads may cover,
+   * in full screens: beyond it they are drawn smaller. Default unlimited.
+   */
+  constructor(
+    capacity: number,
+    private readonly screenBudget = Infinity,
+  ) {
     const n = Math.max(1, Math.floor(capacity));
     this.puffs = Array.from({ length: n }, blank);
     const quad = new THREE.PlaneGeometry(1, 1);
@@ -106,9 +118,15 @@ export class CloudPuffs {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 10;
     this.mesh.visible = false;
-    this.mesh.onBeforeRender = (_r, _s, camera) => {
-      this.eye.setFromMatrixPosition(camera.matrixWorld);
-    };
+    this.mesh.onBeforeRender = (_r, _s, camera) => this.viewFrom(camera);
+  }
+
+  /** Records the viewing camera for sorting and the screen budget (also done when drawn). */
+  viewFrom(camera: THREE.Camera): void {
+    this.eye.setFromMatrixPosition(camera.matrixWorld);
+    camera.getWorldDirection(this.forward);
+    const m = camera.projectionMatrix.elements;
+    this.lens.set(m[0] ?? 1, m[5] ?? 1.7);
   }
 
   /** Number of live puffs (including delayed ones). */
@@ -170,13 +188,35 @@ export class CloudPuffs {
     this.mesh.removeFromParent();
   }
 
+  private sizeAt(p: Puff): number {
+    const t = p.age / p.life;
+    const grow = 1 - (1 - t) ** 4;
+    return p.from + (p.to - p.from) * (grow * 0.82 + t * 0.18);
+  }
+
+  /** Puff size held to {@link MAX_HALF} of the screen, and the screen area its quad covers. */
+  private fit(p: Puff): { size: number; area: number } {
+    let size = this.sizeAt(p);
+    if (this.screenBudget === Infinity) return { size, area: 0 };
+    const e = this.eye;
+    const f = this.forward;
+    const depth = (p.x - e.x) * f.x + (p.y - e.y) * f.y + (p.z - e.z) * f.z;
+    if (depth <= 0.1) return { size, area: 0 };
+    size = Math.min(size, (MAX_HALF * depth) / (this.lens.y * p.stretch));
+    const w = Math.min(1, (size * this.lens.x) / depth);
+    const h = Math.min(1, (size * p.stretch * this.lens.y) / depth);
+    return { size, area: w * h };
+  }
+
   private write(): void {
+    let covered = 0;
+    for (const p of this.order) covered += this.fit(p).area;
+    const squeeze = covered > this.screenBudget ? Math.sqrt(this.screenBudget / covered) : 1;
     const n = this.order.length;
     for (let i = 0; i < n; i++) {
       const p = this.order[i] as Puff;
       const t = p.age / p.life;
-      const grow = 1 - (1 - t) ** 4;
-      const size = p.from + (p.to - p.from) * (grow * 0.82 + t * 0.18);
+      const size = this.fit(p).size * squeeze;
       const erode = Math.max(0, (t - p.erodeFrom) / (1 - p.erodeFrom));
       A.set(p.colour).lerp(B.set(p.colourEnd), t);
       this.offset.setXYZ(i, p.x, p.y, p.z);
