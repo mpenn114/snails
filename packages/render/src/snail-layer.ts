@@ -12,6 +12,7 @@ import { reactionsForEvent, scareStrength } from './snail/snail-expression.js';
 import { FlowerAssets, createFlower } from './snail/death-flower.js';
 import { ShellDebris, crossingFragmentCount, hitFragmentCount } from './snail/shell-debris.js';
 import { crackStateFor } from './snail/crack-damage.js';
+import { StepSmoother } from './snail/step-smoothing.js';
 import { footPosition, groundNormalAt } from './snail/terrain-tilt.js';
 import { hintSteepGround } from './terrain/steep-hint.js';
 import { snailViewsFromSnapshot, type SnailView } from './snail-view.js';
@@ -85,6 +86,7 @@ export class SnailLayer {
   private terrain: SdfGrid | null = null;
   private readonly ratios = new Map<string, number>();
   private readonly offsets = new Map<string, SnailView['position']>();
+  private readonly steps = new StepSmoother();
   private readonly maxHealths = new Map<string, number>();
 
   /** Creates an empty layer. */
@@ -244,11 +246,13 @@ export class SnailLayer {
       this.meshes.delete(id);
       this.ratios.delete(id);
       this.offsets.delete(id);
+      this.steps.forget(id);
       this.maxHealths.delete(id);
       this.debris.forget(id);
     }
     this.debris.advance(dt);
-    hintSteepGround(views.find((v) => v.isActive && v.alive));
+    // Not while its player looks out of it: aiming needs a clear picture, not climbing advice.
+    hintSteepGround(views.find((v) => v.isActive && v.alive && !v.bare));
     this.syncFlowers(views);
     this.declutterDirty = true;
     this.declutter();
@@ -269,10 +273,11 @@ export class SnailLayer {
       last[axis] += Math.min(max, Math.max(-max, step));
     }
     this.offsets.set(v.id, last);
+    const lag = this.steps.lag(v.id, v.position, v.grounded !== false && v.alive, dt);
     return {
-      x: v.position.x + last.x,
-      y: v.position.y + last.y,
-      z: v.position.z + last.z,
+      x: v.position.x + last.x + lag.x,
+      y: v.position.y + last.y + lag.y,
+      z: v.position.z + last.z + lag.z,
     };
   }
 

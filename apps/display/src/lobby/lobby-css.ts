@@ -12,6 +12,11 @@ export const DISPLAY_MENU_CSS = `
 .lobby .title-logo .snl-logo{width:40vw;max-height:30vh}
 .lobby .title-logo .m-tag{font-size:1.5vw;padding-left:1.2vw}
 .join-panel{grid-area:join;align-self:end;justify-self:start;display:flex;gap:1.6vw;align-items:center;padding:1.2vw 1.8vw 1.2vw 1.2vw;border-radius:2vw;background:rgba(28,18,48,.82);border:.18vw solid rgba(var(--snl-paper-rgb),.25);box-shadow:0 1.2vw 3vw rgba(0,0,0,.45)}
+.howto{grid-area:join;align-self:end;justify-self:end;box-sizing:border-box;width:16.5vw;padding:1vw 1.2vw;border-radius:2vw;background:rgba(28,18,48,.82);border:.18vw solid rgba(var(--snl-paper-rgb),.25);box-shadow:0 1.2vw 3vw rgba(0,0,0,.45);font-size:1.15vw;font-weight:700}
+.howto h2{margin:0 0 .5vw;font-size:1.45vw;font-weight:900;color:#ffd166}
+.howto ol{margin:0;padding-left:1.5vw;line-height:1.65}
+.howto li::marker{font-weight:900;color:#ffd166}
+@media (max-aspect-ratio:8/5){.howto{display:none}}
 .lobby .qr{background:#fff;border-radius:1.2vw;padding:.8vw;line-height:0}
 .lobby .qr svg{width:13vw;height:13vw;max-height:30vh;max-width:30vh}
 .join-text{display:flex;flex-direction:column;gap:.5vh}
