@@ -218,6 +218,7 @@ export function impactPose(
   victims: readonly Point3[],
   yaw: number,
   ctx: ShotContext,
+  lonely = false,
 ): CameraPose {
   const r = Math.max(2, radius);
   const points = [
@@ -227,8 +228,25 @@ export function impactPose(
     ...victims.map((v) => headOf(v, 1.8)),
   ];
   // A splash is watched low over the water, with the shore behind it.
-  const pitch = blast.y <= ctx.water + 0.5 ? 0.14 : 0.3;
+  const splash = blast.y <= ctx.water + 0.5;
+  // With nobody caught in it, look down enough to say where it landed.
+  const pitch = lonely ? 0.65 : splash ? 0.14 : 0.3;
   return fitPoints(points, { yaw, pitch, lens: ctx.lens, minDistance: 8, maxDistance: 26 });
+}
+
+/** The replay's second angle: low and from beyond the target, looking back up the line of fire. */
+export function replayPose(
+  origin: Point3,
+  impact: Point3,
+  flying: Point3 | undefined,
+  side: number,
+  ctx: ShotContext,
+): CameraPose {
+  const points = [headOf(impact, 0.6), headOf(flying ?? impact, 0.4)];
+  if (flying) points.push(headOf(impact, 3));
+  const yaw = sideYaw(origin, impact, -side, 1.15);
+  const limits = { minDistance: 9, maxDistance: 30 };
+  return fitPoints(points, { yaw, pitch: 0.3, lens: ctx.lens, ...limits });
 }
 
 /** A wide shot of everything alive, turning slowly. */

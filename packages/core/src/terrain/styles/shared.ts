@@ -1,7 +1,9 @@
 /** Hermite smoothstep of `v` between edges `a` and `b`, clamped to [0, 1]. */
 export const smoothstep = (a: number, b: number, v: number): number => {
-  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
-  return t * t * (3 - 2 * t);
+  // Early returns, not Math.min/max: this is hot, above all under test coverage.
+  const t = (v - a) / (b - a);
+  if (t <= 0) return 0;
+  return t >= 1 ? 1 : t * t * (3 - 2 * t);
 };
 
 /** Map edge of the original arena (cells); features are laid out for this size and repeated beyond. */

@@ -33,8 +33,9 @@ describe('coaching', () => {
     expect(currentStep(completeStep(p, 'fire'), true)).toBeNull();
   });
 
-  it('asks a player who went straight to aiming to look around', () => {
+  it('moves on for a player who went straight to aiming', () => {
     expect(currentStep(freshCoach(), true)).toBe('look');
+    expect(currentStep(completeStep(freshCoach(), 'look'), true)).toBe('power');
   });
 
   it('is remembered per phone and can be forgotten', () => {
