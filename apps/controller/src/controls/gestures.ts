@@ -11,6 +11,8 @@ import { tryCapture } from '../platform/pointer';
 /** Joystick travel radius (px) and deadzone along the snail's screen facing. */
 const STICK_RADIUS = 60;
 const STICK_DEADZONE = 10;
+/** A held stick is re-read this often: the snail and camera turn under a still thumb. */
+const HOLD_INTERVAL_MS = 100;
 /** Steering sends at ~20 Hz. */
 const AIM_INTERVAL_MS = 50;
 
@@ -83,6 +85,23 @@ function steerThrottle(client: ControllerClient): ReturnType<typeof createThrott
   });
 }
 
+/** Re-reads a held stick offset until released. */
+function holdRepeater(apply: (dx: number, dy: number) => void) {
+  let at: [number, number] = [0, 0];
+  let timer: ReturnType<typeof setInterval> | null = null;
+  return {
+    set(dx: number, dy: number): void {
+      at = [dx, dy];
+      timer ??= setInterval(() => apply(...at), HOLD_INTERVAL_MS);
+      apply(dx, dy);
+    },
+    stop(): void {
+      if (timer !== null) clearInterval(timer);
+      timer = null;
+    },
+  };
+}
+
 /** Sends `move` (with `turn` and a crawl speed) only when `direction|turn|speed` changes. */
 function moveSender(client: ControllerClient): (key: string) => void {
   return onChange<string>((key) => {
@@ -117,41 +136,41 @@ export function bindJoystick(
   };
   const send = moveSender(client);
   const sendMove = (): void => send(`${dir}|${turn}|${speed}`);
+  const drop = (): void => {
+    hold.stop();
+    knob.style.transform = '';
+    stopSteer();
+    dir = 'stop';
+    turn = 0;
+    speed = 1;
+    sendMove();
+  };
+  const apply = (dx: number, dy: number): void => {
+    if (steering()) {
+      steered = true;
+      steer.push(stickToSteer(dx, STICK_RADIUS));
+      return;
+    }
+    const m = stickToMove(dx, dy, facing(), STICK_DEADZONE, dir);
+    dir = m.direction;
+    turn = m.turn;
+    speed = stickSpeed(Math.hypot(dx, dy), STICK_RADIUS, STICK_DEADZONE);
+    sendMove();
+  };
+  const hold = holdRepeater(apply);
   const off = trackPointer(stick, {
     move(dx, dy) {
       const k = clampKnob(dx, dy, STICK_RADIUS);
       knob.style.transform = `translate(${k.x}px,${k.y}px)`;
-      if (steering()) {
-        steered = true;
-        steer.push(stickToSteer(dx, STICK_RADIUS));
-        return;
-      }
-      const m = stickToMove(dx, dy, facing(), STICK_RADIUS, STICK_DEADZONE, dir);
-      dir = m.direction;
-      turn = m.turn;
-      speed = stickSpeed(Math.hypot(dx, dy), STICK_RADIUS, STICK_DEADZONE);
-      sendMove();
+      hold.set(dx, dy);
     },
-    up() {
-      knob.style.transform = '';
-      stopSteer();
-      dir = 'stop';
-      turn = 0;
-      speed = 1;
-      sendMove();
-    },
+    up: drop,
   });
   return {
-    release() {
-      knob.style.transform = '';
-      stopSteer();
-      dir = 'stop';
-      turn = 0;
-      speed = 1;
-      sendMove();
-    },
+    release: drop,
     dispose() {
       off();
+      hold.stop();
       steer.cancel();
     },
   };

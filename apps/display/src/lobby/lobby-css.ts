@@ -12,6 +12,11 @@ export const DISPLAY_MENU_CSS = `
 .lobby .title-logo .snl-logo{width:40vw;max-height:30vh}
 .lobby .title-logo .m-tag{font-size:1.5vw;padding-left:1.2vw}
 .join-panel{grid-area:join;align-self:end;justify-self:start;display:flex;gap:1.6vw;align-items:center;padding:1.2vw 1.8vw 1.2vw 1.2vw;border-radius:2vw;background:rgba(28,18,48,.82);border:.18vw solid rgba(var(--snl-paper-rgb),.25);box-shadow:0 1.2vw 3vw rgba(0,0,0,.45)}
+.howto{grid-area:join;align-self:end;justify-self:end;box-sizing:border-box;width:16.5vw;padding:1vw 1.2vw;border-radius:2vw;background:rgba(28,18,48,.82);border:.18vw solid rgba(var(--snl-paper-rgb),.25);box-shadow:0 1.2vw 3vw rgba(0,0,0,.45);font-size:1.15vw;font-weight:700}
+.howto h2{margin:0 0 .5vw;font-size:1.45vw;font-weight:900;color:#ffd166}
+.howto ol{margin:0;padding-left:1.5vw;line-height:1.65}
+.howto li::marker{font-weight:900;color:#ffd166}
+@media (max-aspect-ratio:8/5){.howto{display:none}}
 .lobby .qr{background:#fff;border-radius:1.2vw;padding:.8vw;line-height:0}
 .lobby .qr svg{width:13vw;height:13vw;max-height:30vh;max-width:30vh}
 .join-text{display:flex;flex-direction:column;gap:.5vh}
@@ -40,6 +45,7 @@ export const DISPLAY_MENU_CSS = `
 .lobby .state.offline{opacity:.5}
 .lobby .snails{display:flex;flex-wrap:wrap;gap:.35vw;margin:0;padding:0;list-style:none}
 .lobby .snails li{font-size:.95vw;font-weight:800;padding:.05vw .7vw;border-radius:999px;background:rgba(0,0,0,.35)}
+/* Six places in two columns: there is no room for the snail names on a card. */
 .lobby .teams.crowded .snails{display:none}
 .lobby .teams.crowded .avatar{width:3.6vw}
 .lobby .teams.crowded{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -48,6 +54,7 @@ export const DISPLAY_MENU_CSS = `
 .lobby .teams.crowded .team-head{font-size:1.15vw;white-space:normal;line-height:1.1}
 .lobby .teams.crowded .team-name{white-space:normal;overflow-wrap:anywhere}
 .lobby .teams.crowded .who{font-size:.8vw}
+.lobby .teams.crowded .team.ghost{min-height:6.5vw;text-align:center}
 .lobby .teams.crowded .state{position:absolute;right:.35vw;bottom:.25vw;font-size:.62vw;padding:.1vw .45vw}
 .lobby .hello{position:absolute;left:-1vw;top:-1.6vh;font-size:1.15vw;font-weight:900;padding:.3vw 1vw;border-radius:1vw;background:#fff6e4;color:#2b2438;box-shadow:0 .3vw .8vw rgba(0,0,0,.4);animation:lobby-hello 4s ease both}
 @keyframes lobby-hello{0%{opacity:0;transform:scale(.3)}10%,75%{opacity:1;transform:scale(1) rotate(-4deg)}100%{opacity:0;transform:scale(.9)}}

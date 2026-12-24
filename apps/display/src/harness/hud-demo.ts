@@ -26,7 +26,8 @@ function holdTimers(): void {
 }
 
 function build(d: DemoDeps): Scene {
-  const options = harnessMatchOptions({ seed: 7 });
+  const teams = Number(new URLSearchParams(location.search).get('teams') ?? 4);
+  const options = harnessMatchOptions({ seed: 7, teams });
   const sim = createMatch(options).sim;
   for (let i = 0; i < 150; i++) sim.step(FIXED_DT);
   const s = sim.snapshot();
@@ -51,7 +52,10 @@ function build(d: DemoDeps): Scene {
   d.broadcast.setVisible(true);
   d.broadcast.snapshot(s);
   d.renderer.pushSnapshot(s);
-  const names = ['Slime Lords', 'Shell Shockers', 'The Gastropods', 'Salt Dodgers'];
+  const names = [
+    ...['Slime Lords', 'Shell Shockers', 'The Gastropods', 'Salt Dodgers'],
+    ...['Lettuce Loose', 'Spiral Force'],
+  ];
   s.teams.forEach((t, i) => (t.name = names[i] ?? t.name));
   const model = (extra: Partial<HudModel> = {}): HudModel => ({
     ...hudFromSnapshot(s, null, null, null, {

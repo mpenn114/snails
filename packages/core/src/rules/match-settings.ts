@@ -118,6 +118,26 @@ const CRATE_INTERVAL: Record<(typeof CRATE_SETTINGS)[number], number> = {
   frequent: 2,
 };
 
+/**
+ * Keeps matches and waits short in big games: with more than two teams the standard turn time and
+ * sudden death round are brought forward. Values the host changed from the standard are kept.
+ */
+export function paceForTeams<S extends MatchSettings>(s: S, teams: number): S {
+  const standard = DEFAULT_MATCH_SETTINGS;
+  const quicker = teams >= 5 && s.turnTimeSeconds === standard.turnTimeSeconds;
+  const early = s.suddenDeathRound !== null && s.suddenDeathRound === standard.suddenDeathRound;
+  return {
+    ...s,
+    turnTimeSeconds: quicker ? BIG_GAME_TURN_SECONDS : s.turnTimeSeconds,
+    suddenDeathRound: early
+      ? Math.max(EARLIEST_SUDDEN_DEATH, s.suddenDeathRound! - Math.max(0, teams - 2))
+      : s.suddenDeathRound,
+  };
+}
+
+const BIG_GAME_TURN_SECONDS = 30;
+const EARLIEST_SUDDEN_DEATH = 6;
+
 /** Turn timings from settings, on top of `base` (defaults and test overrides). */
 export function turnConfigFromSettings(s: MatchSettings, base: TurnConfig): TurnConfig {
   return {
