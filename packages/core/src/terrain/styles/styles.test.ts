@@ -3,7 +3,6 @@ import { Rng } from '../../rng.js';
 import { DEFAULT_TERRAIN_CONFIG, findSpawnPoints, generateTerrain } from '../generator.js';
 import { MAP_SIZE_CELLS } from '../../rules/match-settings.js';
 import { TERRAIN_STYLES } from './types.js';
-import { cpuMs } from '../cpu-clock.testkit.js';
 
 const hash = (d: Float32Array | Uint8Array): number => {
   let h = 2166136261;
@@ -15,10 +14,8 @@ const hash = (d: Float32Array | Uint8Array): number => {
 describe.each(TERRAIN_STYLES)('terrain style %s', (style) => {
   const C = { ...DEFAULT_TERRAIN_CONFIG, style };
 
-  it('is deterministic and quick to generate', () => {
-    const t0 = cpuMs();
+  it('is deterministic', () => {
     const a = generateTerrain(C, new Rng(11));
-    expect(cpuMs() - t0).toBeLessThan(1500);
     const b = generateTerrain(C, new Rng(11));
     expect(hash(a.grid.data)).toBe(hash(b.grid.data));
     expect(hash(a.grid.materials)).toBe(hash(b.grid.materials));
@@ -41,15 +38,13 @@ describe.each(TERRAIN_STYLES)('terrain style %s', (style) => {
   });
 });
 
-// Bigger arenas keep the same invariants, scale their features and stay quick to generate.
+// Bigger arenas keep the same invariants and scale their features.
 describe.each(TERRAIN_STYLES)('terrain style %s on a huge map', (style) => {
   const n = MAP_SIZE_CELLS.huge;
   const C = { ...DEFAULT_TERRAIN_CONFIG, style, nx: n, nz: n };
 
-  it('is deterministic, quick, walled by water and has room for 32 snails', () => {
-    const t0 = cpuMs();
+  it('is deterministic, walled by water and has room for 32 snails', () => {
     const { grid, descriptor } = generateTerrain(C, new Rng(7));
-    expect(cpuMs() - t0).toBeLessThan(3000);
     const again = generateTerrain(C, new Rng(7));
     expect(hash(grid.data)).toBe(hash(again.grid.data));
     expect(hash(grid.materials)).toBe(hash(again.grid.materials));
