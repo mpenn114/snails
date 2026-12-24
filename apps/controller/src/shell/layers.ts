@@ -69,6 +69,7 @@ body:has(.join) ${DRAWER} .frame-times{display:none}
 body:has(.join) ${DRAWER}{position:absolute;top:calc(env(safe-area-inset-top) + 8px);left:${SIDE_L};right:${SIDE_R};display:flex;flex-direction:row;flex-wrap:wrap;gap:6px;justify-content:flex-end;align-items:center}
 /* Short screens: team chips pair up as symbol and health, clear of the stick and the cards. */
 @media (max-height:700px){.hud-bars{display:grid!important;grid-template-columns:1fr 1fr}.hud-name{display:none}.spec-hp{display:none!important}}
+@media (max-height:300px){body:has(.join:not(.lobby)) ${DRAWER}{display:none!important}}
 @media (max-height:480px){
   .ctl-next{left:calc(env(safe-area-inset-left) + 116px)!important}
   #${SLOT_LEFT},#${SLOT_ACTIONS}{top:calc(env(safe-area-inset-top) + 10px)}
