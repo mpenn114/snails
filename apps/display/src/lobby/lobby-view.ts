@@ -1,3 +1,4 @@
+import { lobbyPace } from '@snails/protocol';
 import type { LobbyPlayer, MatchSettings } from '@snails/protocol';
 import { matchingPreset } from '@snails/protocol';
 import {
@@ -120,12 +121,16 @@ const HOW_TO_PLAY = `<h2>Your first turn</h2><ol>
   <li>Slide for <b>power</b></li><li>Tap <b>Fire</b></li></ol>`;
 
 /** The chosen rules: preset, map and the two numbers people care about. */
-export function rulesHtml(s: MatchSettings): string {
+export function rulesHtml(s: MatchSettings, players: LobbyModel['players'] = []): string {
+  const pace = lobbyPace(s, players);
+  const teams = pace.teams > 2 ? `, ${pace.teams} teams` : '';
+  const sudden =
+    pace.suddenDeathRound === null ? '' : ` &middot; sudden death round ${pace.suddenDeathRound}`;
   const preset = matchingPreset(s)?.name ?? 'Custom';
   const map = MAP_CARDS.find((c) => c.id === s.mapStyle)?.name ?? s.mapStyle;
   return `<div class="thumb">${mapArtSvg(s.demo ? 'random' : s.mapStyle)}</div>
     <div><b>${esc(preset)} &middot; ${esc(s.demo ? 'Weapons demo' : map)}</b>
-    <span>${s.snailsPerTeam} snails a team &middot; ${s.turnTimeSeconds} s turns</span></div>`;
+    <span>${s.snailsPerTeam} snails a team${teams} &middot; ${pace.turnTimeSeconds} s turns${sudden}</span></div>`;
 }
 
 const TRIALS_BUTTON = `<button type="button" class="trials-btn"><span class="big">Trials</span>
@@ -140,7 +145,7 @@ export function lobbyHtml(m: LobbyModel, fresh: ReadonlySet<string> = new Set())
     <section class="players">${playersHtml(m, fresh)}</section>
     <section class="join-panel">${joinHtml(m)}</section>
     <aside class="howto">${HOW_TO_PLAY}</aside>
-    <footer class="title-bar">${SOLO_BUTTON}${TRIALS_BUTTON}<div class="rules">${rulesHtml(m.settings)}</div></footer>`;
+    <footer class="title-bar">${SOLO_BUTTON}${TRIALS_BUTTON}<div class="rules">${rulesHtml(m.settings, m.players)}</div></footer>`;
 }
 
 /** The title screen handle. */
@@ -194,7 +199,7 @@ export function mountLobbyScreen(root: HTMLElement): LobbyScreen {
       }
       patch(el, '.players', playersHtml(m, fresh), last);
       patch(el, '.join-panel', joinHtml(m), last);
-      patch(el, '.rules', rulesHtml(m.settings), last);
+      patch(el, '.rules', rulesHtml(m.settings, m.players), last);
     },
     hide: () => {
       el.hidden = true;

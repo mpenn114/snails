@@ -96,6 +96,8 @@ export interface MatchOptions {
   settings?: MatchSettingsInput;
   /** Wind definitions the `wind` setting picks from (`base:<preset>`); without them it is ignored. */
   winds?: readonly WindDefinition[];
+  /** Index of the team that takes the first turn (default 0). */
+  firstTeam?: number;
 }
 
 /** Result of {@link createMatch}. */
@@ -219,6 +221,7 @@ export function createMatch(options: MatchOptions): MatchSetup {
   const points = spawnPoints(options, grid, descriptor, total, rng);
   const state = createInitialState({
     seed: options.seed,
+    firstTeam: options.firstTeam ?? 0,
     teams: buildTeams(options.teams, points, settings),
     terrain: descriptor,
   });
