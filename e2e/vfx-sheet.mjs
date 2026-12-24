@@ -9,10 +9,13 @@ const out = resolve(process.env.VFX_DIR ?? join(process.cwd(), 'shots-out', 'vfx
 mkdirSync(out, { recursive: true });
 const FRAMES = (process.env.VFX_FRAMES ?? '1,3,6,12,20,35,60,100').split(',').map(Number);
 const GL_ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
-const SIZE = { width: 640, height: 400 };
+const [width, height] = (process.env.VFX_SIZE ?? '640x400').split('x').map(Number);
+const SIZE = { width, height };
 
 /** name: [radius, weapon, camera distance] */
 const CASES = {
+  pebble: [3.5, 'base:pebble-toss', 9],
+  blast: [6, 'base:mg09', 12],
   small: [1, 'base:mg09', 7],
   medium: [2.6, 'base:mg09', 11],
   huge: [6, 'base:radula-missile', 22],

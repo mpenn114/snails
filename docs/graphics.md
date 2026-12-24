@@ -253,6 +253,13 @@ The rung is remembered per machine. Quality (Auto, Low, Medium, High) is in the 
 the phone's settings. Frame times: press P or F3 on the TV, or use the phone's settings button.
 Integrated graphics start on Medium.
 
+A dozen slow frames in a row also step down, so a short burst of effects counts.
+
+Explosion fill rate is capped below High: the puff quads may cover 1.7 screens on Medium and 0.95
+on Low and phones (beyond that they are drawn smaller), one puff at most half the screen height,
+and the ground wave is narrower. Peak of all effect layers, computed from the particle state at
+1920x1080: Medium 2.2 screens, Low 1.5, for a 6 m blast seen from 9 m (unbudgeted 7.3 and 4.7).
+
 Medium and Low cache the shadow map: only ground and props cast, redrawn when the ground is
 remeshed or an object goes (at most four times a second), and once a second. Snails keep their contact shadow. Medium draws
 straight to the canvas (multisampled, no post passes). `e2e/breakdown.mjs` prints where a frame's
