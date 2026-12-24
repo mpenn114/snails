@@ -19,7 +19,16 @@ const LEDGE_REACH = 0.3;
 /** Surface-normal height at which crawling is at full speed. */
 const FULL_SPEED_NY = 0.85;
 /** Speed share left on the steepest surface. */
-const STEEP_SPEED = 0.5;
+const STEEP_SPEED = 0.4;
+/** Surface-normal heights that count as near sheer, and as ground to stand on. */
+const PERCH_NY = 0.5;
+const WALKABLE_NY = 0.7;
+/** How far below (m) that ground is looked for. */
+const PERCH_HEIGHT = 1.5;
+/** Speed (m/s) away from the face. */
+const PERCH_PUSH = 1.8;
+/** A step dropping further than this (m) is a fall, not a snap to the ground below. */
+const FALL_STEP = 0.2;
 
 function unit(v: Vec3): Vec3 | null {
   const len = Math.hypot(v.x, v.y, v.z);
@@ -194,6 +203,20 @@ function stepOrSlide(
   return clear(surfaceStep(ctx, p, scale(slide, 1 / speed), ds * speed, cfg));
 }
 
+/**
+ * For a snail left clinging to the foot of a near-sheer face with walkable ground just below:
+ * the rounded corner there would otherwise hold it up in the air. Returns the velocity that drops it
+ * clear of the face, or null.
+ */
+export function perchedAtFoot(ctx: SimContext, p: Vec3, cfg: MovementConfig): Vec3 | null {
+  const n = ctx.terrain.normal(p);
+  const flat = unit({ x: n.x, y: 0, z: n.z });
+  if (!flat || n.y >= PERCH_NY) return null;
+  const rest = dropToRest(ctx.terrain, add(p, scale(flat, 0.3)), cfg.radius, PERCH_HEIGHT);
+  const clear = rest && p.y - rest.y > FALL_STEP && ctx.terrain.normal(rest).y > WALKABLE_NY;
+  return clear ? scale(flat, PERCH_PUSH) : null;
+}
+
 /** Puts a resting snail back on the ground, or reports that there is none under it. */
 export function settle(ctx: SimContext, snail: Snail, cfg: MovementConfig): boolean {
   const p = snail.position;
@@ -228,6 +251,13 @@ export function crawl(
   const next = motion.climbing
     ? ledgeAhead(ctx, from, heading, 0.15, cfg)
     : stepOrSlide(ctx, snail, heading, ds, cfg);
+  if (next && !motion.climbing && from.y - next.y > FALL_STEP) {
+    const out = { x: next.x, y: from.y, z: next.z };
+    if (isFree(ctx.terrain, out, cfg.radius)) {
+      snail.position = out;
+      return 'fell';
+    }
+  }
   if (next && !motion.climbing) {
     snail.position = next;
     const gained = Math.hypot(next.x - from.x, next.z - from.z) + Math.abs(next.y - from.y);

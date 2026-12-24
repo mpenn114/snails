@@ -44,10 +44,12 @@ Snails are slow and committed, but never fiddly: they stick to what they crawl o
   movement (half each, pairs in team/snail order, ties broken by id).
 - **Slime trail:** Cosmetic and mechanical. Allies move 25% faster along fresh trail; enemies are
   unaffected. Trails are one of the tools for pathing and for the AI to read recent movement.
-- **Climbing:** Snails cling to slopes up to 75 degrees (slower the steeper), crawl over ledges up
-  to about 0.6 m and slide along anything they cannot pass. Steeper faces are slid down. A snail
-  hemmed in (crater, shaft, crevice) that keeps pushing crawls up the wall and out. Sticky Climb
-  lets a snail crawl up sheer walls anywhere.
+- **Climbing:** one rule: snails climb everything except sheer or overhanging walls (steeper than
+  82 degrees), slower the steeper. They crawl over ledges up to about 0.6 m and slide along anything
+  they cannot pass; a bigger step down is a short fall. Sheer faces are drawn cold, dark and streaked,
+  and hatched amber near the snail being driven. A refusal (wall or deadly edge) shows a puff and a
+  wobble. A snail hemmed in (crater, shaft, crevice) that keeps pushing can always crawl out. Sticky
+  Climb lets a snail crawl up sheer walls anywhere.
 - **Edges:** near a drop of more than 3 m, or water, a crawling snail slows; at the lip it holds for
   0.4 s of continued pushing before going over. Jumps are not guarded.
 - **Jump:** A "flop-hop": about 3.5 m far and 2.2 m high on the flat, with slight mid-air steering.
@@ -119,7 +121,7 @@ Procedural maps pick a terrain style (`packages/core/src/terrain/styles/`). Reus
   (uniform over the styles, a pure function of the seed) and sends the concrete `style` in the
   terrain params, so every client builds the same map. The Weapons demo arena ignores the style.
 - **Map size:** the **Size** setting (`mapSize`: Auto default, Small, Medium, Large, Huge) sets the
-  horizontal grid: 96, 128, 160 and 192 cells (48, 64, 80 and 96 m at 0.5 m cells; height stays
+  horizontal grid: 104, 140, 176 and 192 cells (52, 70, 88 and 96 m at 0.5 m cells; height stays
   48 cells). Small is the original arena. Auto resolves with `resolveMapSize(setting, snailCount)`
   by total snails (teams x per team): up to 6 Small, up to 12 Medium, up to 24 Large, more Huge.
   The server sends the resolved `nx`/`nz` in the terrain params. Every style lays out its
@@ -245,7 +247,10 @@ Both fall if the ground under them is carved away and are lost in water.
 - **Sudden death:** From round 9 (configurable, or off), water rises 0.6 m per round (a share at
   every turn start) and/or max health of every snail falls to 1 over 5 rounds, per the
   sudden-death type setting (water, drain, or both; default both). The display announces it.
-  Ensures every match ends.
+  Ensures every match ends. With more than two
+  teams the standard round 9 comes one round earlier per extra team (never before 6), and the
+  standard 45 s turn becomes 30 s from five teams; values the host changed are kept.
+- **First turn:** which team moves first is drawn at random for every match.
 - **Draw:** If the last snails die simultaneously, the team that dealt the most damage to other
   teams that turn wins; on a tie, or if nobody dealt damage, a draw is declared.
 

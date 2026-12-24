@@ -9,8 +9,8 @@ import {
   type AiMatchRecord,
 } from './types.js';
 
-const TEAM_IDS = ['a', 'b', 'c', 'd'];
-const COLOURS = ['#e33333', '#3333ee', '#33aa33', '#ddaa22'];
+const TEAM_IDS = ['a', 'b', 'c', 'd', 'e', 'f'];
+const COLOURS = ['#e33333', '#3333ee', '#33aa33', '#ddaa22', '#aa33aa', '#22aaaa'];
 /** Ticks without progress after the plan is exhausted before the turn is ended by force. */
 const STALL_TICKS = 90;
 
@@ -150,7 +150,7 @@ function build(o: AiMatchOptions, turnCap: number): Run {
       name: (TEAM_IDS[i] as string).toUpperCase(),
       colour: COLOURS[i] as string,
     })),
-    terrain: aiTerrainConfig(o.style),
+    terrain: aiTerrainConfig(o.style, o.teams.length * (o.snailsPerTeam ?? 2)),
     turn: { maxTurns: turnCap },
     weapons: r.weapons.list(),
     statuses: r.statuses.list(),
@@ -205,7 +205,7 @@ function build(o: AiMatchOptions, turnCap: number): Run {
  * `planTimesMs`. CPU exceptions and stalled turns are recorded in `errors` and the turn is ended.
  */
 export function runAiMatch(o: AiMatchOptions): AiMatchRecord {
-  if (o.teams.length < 2 || o.teams.length > 4) throw new Error('an AI match needs 2-4 teams');
+  if (o.teams.length < 2 || o.teams.length > 6) throw new Error('an AI match needs 2-6 teams');
   const turnCap = o.turnCap ?? 60;
   const r = build(o, turnCap);
   const state = r.m.sim.state;

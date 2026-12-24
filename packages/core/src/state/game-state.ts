@@ -31,6 +31,8 @@ export interface InitialStateOptions {
   seed: number;
   teams: TeamConfig[];
   terrain: Partial<TerrainDescriptor> & Pick<TerrainDescriptor, 'nx' | 'ny' | 'nz'>;
+  /** Index of the team that takes the first turn (default 0). */
+  firstTeam?: number;
 }
 
 function makeSnail(teamId: string, c: SnailConfig, colour: string): Snail {
@@ -55,8 +57,8 @@ export function createInitialState(options: InitialStateOptions): GameState {
     researched: [],
     nextSnailIndex: 0,
   }));
-  const firstTeam = teams[0];
-  // The first team's snail 0 is already the active snail, so its cursor starts after it.
+  const firstTeam = teams[(options.firstTeam ?? 0) % Math.max(1, teams.length)];
+  // The starting team's snail 0 is already the active snail, so its cursor starts after it.
   if (firstTeam && firstTeam.snails.length > 0) {
     firstTeam.nextSnailIndex = 1 % firstTeam.snails.length;
   }

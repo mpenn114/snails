@@ -8,12 +8,15 @@ import type { StatusDefinition } from '../content/types.js';
 import { statusJumpMultiplier, statusMoveSpeedMultiplier } from '../status/status-system.js';
 import { fly, jumpVelocity, startAirborne } from './airborne.js';
 import { clearIntent, isControllable } from './control.js';
-import { crawl, edgeCaution, settle } from './crawl.js';
+import { crawl, edgeCaution, perchedAtFoot, settle, type CrawlResult } from './crawl.js';
 import { DEFAULT_MOVEMENT_CONFIG, type MovementConfig } from './movement-config.js';
 import { dropToRest, isFree, pushOut } from './surface.js';
 
 /** Speed (m/s) below which a skidding snail has stopped. */
 const SKID_STOP = 0.15;
+const STILL = { x: 0, y: 0, z: 0 };
+/** Seconds of pushing at something impassable before the refusal is announced. */
+const BLOCKED_NOTICE = 0.25;
 /** Steepest angle the support model can cling to, radians. */
 const CLING_LIMIT = (85 * Math.PI) / 180;
 
@@ -214,15 +217,34 @@ function stepGrounded(ctx: SimContext, snail: Snail, cfg: MovementConfig): void 
   const speed = accelerate(ctx, snail, cfg);
   if (speed === 0) {
     delete snail.motion;
-    if (!settle(ctx, snail, cfg)) fall(ctx, snail, { x: 0, y: 0, z: 0 }, cfg);
+    const off = settle(ctx, snail, cfg) ? perchedAtFoot(ctx, snail.position, cfg) : STILL;
+    if (off) fall(ctx, snail, off, cfg);
     return;
   }
   const motion: SnailMotion = (snail.motion ??= {});
   motion.speed = speed;
   const heading = scale(facingVector(snail), Math.sign(speed));
   const ds = Math.abs(speed) * edgeCaution(ctx, snail.position, heading, cfg) * ctx.dt;
-  if (crawl(ctx, snail, motion, heading, ds, cfg, true) === 'fell') {
-    fall(ctx, snail, scale(heading, Math.abs(speed)), cfg);
+  const pushed = motion.push ?? 0;
+  const held = motion.edge !== undefined;
+  const result = crawl(ctx, snail, motion, heading, ds, cfg, true);
+  if (result === 'fell') fall(ctx, snail, scale(heading, Math.abs(speed)), cfg);
+  announceRefusal(ctx, snail, result, pushed, held);
+}
+
+/** Says once, per attempt, that the snail will not go that way: a wall, or the edge guard. */
+function announceRefusal(
+  ctx: SimContext,
+  snail: Snail,
+  result: CrawlResult,
+  pushed: number,
+  held: boolean,
+): void {
+  if (result !== 'blocked') return;
+  const edge = !held && snail.motion?.edge !== undefined;
+  const wall = pushed < BLOCKED_NOTICE && (snail.motion?.push ?? 0) >= BLOCKED_NOTICE;
+  if (edge || wall) {
+    ctx.emit({ type: 'climbBlocked', snailId: snail.id, reason: edge ? 'edge' : 'wall' });
   }
 }
 

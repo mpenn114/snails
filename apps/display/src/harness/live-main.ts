@@ -51,6 +51,8 @@ const renderer = new MatchRenderer({
         // harness frame so the counters cover the whole frame, not just the last pass.
         (r as GlResettable).info.autoReset = false;
         glRenderer = r;
+        // For e2e/breakdown.mjs, which wraps its draw call.
+        (window as unknown as { __gl?: unknown }).__gl = r;
       },
     }),
 });

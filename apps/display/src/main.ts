@@ -125,7 +125,7 @@ mountManualCamera(canvas, renderer);
 let latest: GameSnapshot | null = null;
 const techs = new Map(technologies.map((t) => [t.id, t]));
 renderer.setTechVisuals((id) => techs.get(id)?.visual);
-const broadcast = createBroadcast(renderer, root);
+const broadcast = createBroadcast(renderer, root, Math.random, () => latest?.teams.length ?? 0);
 const adapter = new MatchAdapter({
   renderer,
   onResearchRevealed: (r) =>

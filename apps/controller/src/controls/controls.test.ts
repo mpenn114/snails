@@ -36,6 +36,7 @@ describe('joystick', () => {
     expect(stickToWireMove(10, 0, f, 18)).toBe('stop');
     expect(stickToWireMove(20, 0, f, 18)).toBe('right');
     expect(stickToWireMove(-20, 0, f, 18)).toBe('left');
+    expect(stickToWireMove(0, -20, f, 18)).toBe('right');
     expect(stickToWireMove(14, 0, f, 18, 'right')).toBe('right');
     expect(stickToWireMove(5, 0, f, 18, 'right')).toBe('stop');
   });
@@ -161,11 +162,11 @@ describe('camera-relative mapping', () => {
     expect(f.x).toBeCloseTo(x);
     expect(f.y).toBeCloseTo(y);
   });
-  it('behind view: stick up is forward, down is back, sideways does not crawl', () => {
+  it('behind view: stick up is forward, down is back, sideways crawls while turning', () => {
     const up = screenFacing(Math.PI / 2, Math.PI / 2);
     expect(stickToWireMove(0, -40, up, 18)).toBe('right');
     expect(stickToWireMove(0, 40, up, 18)).toBe('left');
-    expect(stickToWireMove(40, 0, up, 18)).toBe('stop');
+    expect(stickToWireMove(40, 0, up, 18)).toBe('right');
   });
   it('side view facing left: stick-left is forward', () => {
     expect(stickToWireMove(-40, 0, L, 18)).toBe('right');
@@ -175,26 +176,58 @@ describe('camera-relative mapping', () => {
 
 describe('two-axis stick (crawl and turn)', () => {
   it('side view facing right: stick-up turns counter-clockwise, stick-down clockwise', () => {
-    expect(stickToTurn(0, -60, R, 60, 18)).toBe(1);
-    expect(stickToTurn(0, 60, R, 60, 18)).toBe(-1);
-    expect(stickToTurn(0, -10, R, 60, 18)).toBe(0);
-    expect(stickToTurn(40, 0, R, 60, 18)).toBe(0);
+    expect(stickToTurn(0, -60, R, 18)).toBe(1);
+    expect(stickToTurn(0, 60, R, 18)).toBe(-1);
+    expect(stickToTurn(0, -10, R, 18)).toBe(0);
+    expect(stickToTurn(40, 0, R, 18)).toBe(0);
   });
   it('side view facing left mirrors the turn sign', () => {
-    expect(stickToTurn(0, -60, L, 60, 18)).toBe(-1);
-    expect(stickToTurn(0, 60, L, 60, 18)).toBe(1);
+    expect(stickToTurn(0, -60, L, 18)).toBe(-1);
+    expect(stickToTurn(0, 60, L, 18)).toBe(1);
   });
   it('behind view: stick-left turns counter-clockwise', () => {
     const up = screenFacing(Math.PI / 2, Math.PI / 2);
-    expect(stickToTurn(-60, 0, up, 60, 18)).toBe(1);
-    expect(stickToTurn(60, 0, up, 60, 18)).toBe(-1);
+    expect(stickToTurn(-60, 0, up, 18)).toBe(1);
+    expect(stickToTurn(60, 0, up, 18)).toBe(-1);
   });
   it('turn scales between deadzone and radius and is quantised to 0.1', () => {
-    expect(stickToTurn(0, -39, R, 60, 18)).toBeCloseTo(0.5, 5);
+    expect(stickToTurn(34, -20, R, 18)).toBeCloseTo(0.4, 5);
   });
   it('a diagonal stick crawls and turns at once', () => {
-    expect(stickToMove(60, -60, R, 60, 18)).toEqual({ direction: 'right', turn: 1 });
-    expect(stickToMove(-60, 60, R, 60, 18)).toEqual({ direction: 'left', turn: -1 });
-    expect(stickToMove(0, 0, R, 60, 18)).toEqual({ direction: 'stop', turn: 0 });
+    expect(stickToMove(60, -60, R, 18)).toEqual({ direction: 'right', turn: 0.7 });
+    expect(stickToMove(-60, 20, R, 18)).toEqual({ direction: 'left', turn: 0.2 });
+    expect(stickToMove(0, 0, R, 18)).toEqual({ direction: 'stop', turn: 0 });
+  });
+});
+
+describe('wobbling thumb', () => {
+  const at = (deg: number): [number, number] => {
+    const a = (deg * Math.PI) / 180;
+    return [40 * Math.cos(a), -40 * Math.sin(a)];
+  };
+  /** Changes of crawl direction while the thumb shakes 12 degrees either side of `deg`. */
+  function reversals(deg: number): number {
+    let dir: 'left' | 'right' | 'stop' = 'stop';
+    let changes = 0;
+    for (let i = 0; i < 200; i++) {
+      const [dx, dy] = at(deg + 12 * Math.sin(i * 1.7));
+      const next: 'left' | 'right' | 'stop' = stickToMove(dx, dy, R, 10, dir).direction;
+      if (dir !== 'stop' && next !== dir) changes++;
+      dir = next;
+    }
+    return changes;
+  }
+
+  it.each([0, 45, 90, 180, -45, -90])('at %i degrees never reverses', (deg) => {
+    expect(reversals(deg)).toBe(0);
+  });
+  it.each([135, -135])('at %i degrees, on the line, switches once and then holds', (deg) => {
+    expect(reversals(deg)).toBeLessThanOrEqual(1);
+  });
+  it('backs up only when pointed clearly behind, and stays so until well forward', () => {
+    expect(stickToMove(...at(130), R, 10).direction).toBe('right');
+    expect(stickToMove(...at(140), R, 10).direction).toBe('left');
+    expect(stickToMove(...at(115), R, 10, 'left').direction).toBe('left');
+    expect(stickToMove(...at(105), R, 10, 'left').direction).toBe('right');
   });
 });

@@ -56,7 +56,7 @@ export const DEFAULT_MOVEMENT_CONFIG: MovementConfig = {
   crawlSpeed: 1.5,
   acceleration: 12,
   deceleration: 20,
-  maxSlope: (75 * Math.PI) / 180,
+  maxSlope: (82 * Math.PI) / 180,
   wallClimb: false,
   climbSpeed: 1.6,
   jumpForwardSpeed: (JUMP_REACH * GRAVITY) / (2 * JUMP_UP),

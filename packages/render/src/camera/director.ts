@@ -163,6 +163,11 @@ export class Director {
     this.replay = null;
   }
 
+  /** Whether this turn's shot has left the barrel. */
+  get hasFired(): boolean {
+    return this.fired;
+  }
+
   /** Forgets the match. */
   reset(): void {
     this.held = null;

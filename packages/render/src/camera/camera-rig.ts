@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { looseProps } from './loose-props';
 import type { GameSnapshot } from '@snails/core';
 import type { FrameUpdater, RenderState } from '../render-loop.js';
 import { CameraShake, type ShakeOffset } from '../effects/camera-shake.js';
@@ -74,14 +75,10 @@ export interface CameraRigOptions {
   groundClearance?: number;
   /** Optional ground height query (x, z) -> y; keeps the camera above terrain. */
   heightAt?: (x: number, z: number) => number;
-  /**
-   * Terrain signed distance (negative = rock). Enables occlusion avoidance: the follow camera
-   * raises its pitch and pulls in when rock is between it and the snail (tunnels, overhangs),
-   * and no mode leaves the camera inside rock.
-   */
+  /** Terrain signed distance (negative = rock): the camera avoids and never sits inside rock. */
   sdf?: SdfSampler;
   occlusion?: OcclusionOptions;
-  /** Movement shots use the calm over-and-behind {@link WalkCamera} (phones). */
+  /** Movement shots use the calm {@link WalkCamera} (phones). */
   walkFollow?: boolean;
   /** Shot used when entering cinematic mode. */
   shot?: CinematicShot;
@@ -119,16 +116,7 @@ function liftOutOfRock(target: Point3, sdf: SdfSampler): void {
   for (let i = 0; i < 24 && sdf(target.x, target.y, target.z) < 0.7; i++) target.y += 0.5;
 }
 
-/** Barrels and crates from the snapshot: scenery that is not instanced. */
-function looseProps(s: GameSnapshot | null): { x: number; y: number; z: number; r: number }[] {
-  const list = [...(s?.objects ?? []), ...(s?.crates ?? [])];
-  return list.map((o) => ({ ...o.position, r: 0.6 }));
-}
-
-/**
- * Drives a PerspectiveCamera through follow, free and cinematic modes with critically-damped
- * smoothing. Holds no DOM listeners; feed free-mode input through `applyInput`.
- */
+/** Follow, free and cinematic camera with damped smoothing; free input via `applyInput`. */
 export class CameraRig {
   private currentMode: CameraMode;
   private readonly springs: Record<Axis, DampState> = {
@@ -157,6 +145,7 @@ export class CameraRig {
   private scenery: readonly Occluder[] = [];
   private readonly walk = new WalkCamera();
   private walking = false;
+  private walkedId: string | null | undefined;
   private shotKind = '';
   /** Verifies the picture really on screen. */
   readonly watch = new ViewWatch();
@@ -284,7 +273,6 @@ export class CameraRig {
     this.lastSnapshot = snapshot;
     if (snapshot && !this.bounds) this.bounds = boundsFromTerrain(snapshot.terrain, 20);
     const desired = this.desiredPose(dt, snapshot);
-    // Follow/eye poses are already limited (occlusion may legitimately go closer than the minimum).
     const close = this.currentMode === 'follow' || this.currentMode === 'eye';
     clampPose(desired, close ? { ...this.limits, ...PLACEMENT_LIMITS } : this.limits);
     if (this.watch.wantsCut) {
@@ -334,25 +322,36 @@ export class CameraRig {
     return this.followPoseFor(this.tracker.update(dt, snapshot));
   }
 
+  /** Whether the movement camera is the one on screen. */
+  get isWalking(): boolean {
+    return this.walking && this.currentMode === 'follow';
+  }
+
+  private lens(): { fov: number; aspect: number } {
+    return { fov: this.baseFov, aspect: this.camera.aspect };
+  }
+
   private walkPose(dt: number, kind: string, snapshot: GameSnapshot | null): CameraPose | null {
     const { walkFollow, sdf } = this.opts;
     const id = snapshot?.turn.activeSnailId;
     const all = snapshot?.teams.flatMap((t) => t.snails) ?? [];
     const snail = all.find((n) => n.id === id);
-    const was = this.walking;
-    this.walking = !!(walkFollow && sdf && snail && kind === 'follow');
+    // A tumble while still moving is not worth a close-up: the player is steering.
+    const own = !this.opts.director?.hasFired && (kind === 'reaction' || kind === 'impact');
+    this.walking = !!(walkFollow && sdf && snail && (kind === 'follow' || own));
     if (!this.walking) return null;
-    if (!was) this.walk.reset();
+    if (id !== this.walkedId) this.walk.reset();
+    this.walkedId = id;
     this.shotKind = 'follow';
     this.enclosedFlag = false;
     this.directed = 0.15;
     const others = all.filter((n) => n.alive && n.id !== id).map((n) => n.position);
-    return this.walk.update(dt, snail!, sdf!, others);
+    return this.walk.update(dt, snail!, sdf!, others, this.lens());
   }
 
   private directedPose(dt: number, snapshot: GameSnapshot | null): CameraPose | null {
     const sdf = this.opts.sdf;
-    const lens = { fov: this.baseFov, aspect: this.camera.aspect };
+    const lens = this.lens();
     const currentYaw = this.springs.yaw.value;
     const frame = this.opts.director?.update(dt, snapshot, { lens, currentYaw, sdf });
     if (!frame) return null;
@@ -360,7 +359,6 @@ export class CameraRig {
     const walked = this.walkPose(dt, frame.kind, snapshot);
     if (walked) return walked;
     if (frame.cut) this.needsSnap = true;
-    // Framing shifts are part of the view that gets verified.
     const tall = 2 * Math.tan(THREE.MathUtils.degToRad(this.baseFov) / 2) * frame.pose.distance;
     frame.pose.target.y += (frame.headroom - this.bottomInset) * tall;
     if (!sdf) return frame.pose;
@@ -368,7 +366,6 @@ export class CameraRig {
     if (frame.kind !== this.shotKind) this.scenery = this.opts.occluders?.() ?? [];
     if (frame.cut) this.solver.reset();
     const maxScale = frame.kind === 'aim' ? 1.35 : undefined;
-    // A picture that has gone bad is looked at again at once, not at the next re-check.
     if (this.watch.report && !this.watch.report.valid) this.solver.reset();
     const query = {
       subjects: frame.subjects,
@@ -380,7 +377,6 @@ export class CameraRig {
       open: frame.kind === 'victory',
     };
     const turn = frame.turn > 0 ? frame.turn : Math.PI;
-    // The solver only offers verified views, so nothing here pulls the lens towards a wall.
     const pose = this.solver.solve(frame.kind, frame.pose, query, turn, dt).pose;
     this.shotKind = frame.kind;
     this.enclosedFlag = !judgeView(pose, query).valid;
@@ -470,9 +466,8 @@ export class CameraRig {
     for (const a of AXES) {
       const from = s[a].value;
       dampStep(s[a], goal[a], t, step);
-      // Only a cut may move fast: an eased move never whips round or lunges.
       if (this.directed === null || this.currentMode !== 'follow') continue;
-        if (this.watch.hurrying) continue;
+      if (this.watch.hurrying) continue;
       const limit = MAX_SPEED[a] * step;
       s[a].value = clamp(s[a].value, from - limit, from + limit);
     }

@@ -10,6 +10,7 @@ import {
   crateRulesFromSettings,
   hazardConfigFromSettings,
   parseMatchSettings,
+  paceForTeams,
   MAP_SIZE_CELLS,
   resolveMapSize,
   resolveMapStyle,
@@ -61,8 +62,8 @@ describe('map size setting', () => {
     expect(auto).toEqual(['small', 'small', 'medium', 'medium', 'large', 'large', 'huge', 'huge']);
   });
 
-  it('small keeps the original 96 cell arena and sizes strictly grow', () => {
-    expect(MAP_SIZE_CELLS.small).toBe(96);
+  it('small is a 104 cell arena and sizes strictly grow', () => {
+    expect(MAP_SIZE_CELLS.small).toBe(104);
     const cells = Object.values(MAP_SIZE_CELLS);
     expect([...cells].sort((a, b) => a - b)).toEqual(cells);
   });
@@ -221,5 +222,19 @@ describe('settings honoured by a headless match', () => {
     const want = { 'test:pebble-toss': 2 };
     expect(sim.state.teams.map((t) => t.inventory)).toEqual([want, want]);
     expect(createMatch(base).sim.state.teams[0]?.inventory).toEqual({});
+  });
+});
+
+describe('paceForTeams', () => {
+  it('leaves a duel alone and brings big games forward', () => {
+    const s = parseMatchSettings({});
+    expect(paceForTeams(s, 2)).toEqual(s);
+    expect(paceForTeams(s, 3)).toMatchObject({ suddenDeathRound: 8, turnTimeSeconds: 45 });
+    expect(paceForTeams(s, 6)).toMatchObject({ suddenDeathRound: 6, turnTimeSeconds: 30 });
+  });
+
+  it('keeps values the host chose', () => {
+    const s = parseMatchSettings({ suddenDeathRound: 12, turnTimeSeconds: 60 });
+    expect(paceForTeams(s, 6)).toEqual(s);
   });
 });
