@@ -1,3 +1,4 @@
+import { lobbyPace } from '@snails/protocol';
 import type { LobbyPlayer, MatchSettings } from '@snails/protocol';
 import { matchingPreset } from '@snails/protocol';
 import {
@@ -115,12 +116,16 @@ export function joinHtml(m: LobbyModel): string {
 }
 
 /** The chosen rules: preset, map and the two numbers people care about. */
-export function rulesHtml(s: MatchSettings): string {
+export function rulesHtml(s: MatchSettings, players: LobbyModel['players'] = []): string {
+  const pace = lobbyPace(s, players);
+  const teams = pace.teams > 2 ? `, ${pace.teams} teams` : '';
+  const sudden =
+    pace.suddenDeathRound === null ? '' : ` &middot; sudden death round ${pace.suddenDeathRound}`;
   const preset = matchingPreset(s)?.name ?? 'Custom';
   const map = MAP_CARDS.find((c) => c.id === s.mapStyle)?.name ?? s.mapStyle;
   return `<div class="thumb">${mapArtSvg(s.demo ? 'random' : s.mapStyle)}</div>
     <div><b>${esc(preset)} &middot; ${esc(s.demo ? 'Weapons demo' : map)}</b>
-    <span>${s.snailsPerTeam} snails a team &middot; ${s.turnTimeSeconds} s turns</span></div>`;
+    <span>${s.snailsPerTeam} snails a team${teams} &middot; ${pace.turnTimeSeconds} s turns${sudden}</span></div>`;
 }
 
 const TRIALS_BUTTON = `<button type="button" class="trials-btn"><span class="big">Trials</span>
@@ -134,7 +139,7 @@ export function lobbyHtml(m: LobbyModel, fresh: ReadonlySet<string> = new Set())
   return `<nav class="title-links"><button type="button" class="trophy-btn">Trophy shell</button><button type="button" class="about-btn">Credits</button></nav><header class="title-logo">${logoHtml('Slow. Slimy. Explosive.')}</header>
     <section class="players">${playersHtml(m, fresh)}</section>
     <section class="join-panel">${joinHtml(m)}</section>
-    <footer class="title-bar">${SOLO_BUTTON}${TRIALS_BUTTON}<div class="rules">${rulesHtml(m.settings)}</div></footer>`;
+    <footer class="title-bar">${SOLO_BUTTON}${TRIALS_BUTTON}<div class="rules">${rulesHtml(m.settings, m.players)}</div></footer>`;
 }
 
 /** The title screen handle. */
@@ -188,7 +193,7 @@ export function mountLobbyScreen(root: HTMLElement): LobbyScreen {
       }
       patch(el, '.players', playersHtml(m, fresh), last);
       patch(el, '.join-panel', joinHtml(m), last);
-      patch(el, '.rules', rulesHtml(m.settings), last);
+      patch(el, '.rules', rulesHtml(m.settings, m.players), last);
     },
     hide: () => {
       el.hidden = true;

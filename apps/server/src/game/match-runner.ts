@@ -27,6 +27,8 @@ export interface MatchRunnerOptions {
   clock?: SessionClock;
   /** Wall clock in ms for throttling. Default `Date.now`. */
   now?: () => number;
+  /** Draws who moves first. Default `Math.random`. */
+  random?: () => number;
   setTimeout?: (fn: () => void, ms: number) => unknown;
   clearTimeout?: (h: unknown) => void;
   /** Minimum gap between `aimPreview` relays in ms. Default 66 (~15 Hz). */
@@ -189,6 +191,8 @@ export class MatchRunner implements ActiveMatch {
     this.session = new GameSession({
       settings,
       teams,
+      // Whoever moves first is drawn afresh each match; trials keep their own order.
+      firstTeam: this.trial ? 0 : Math.floor((opts.random ?? Math.random)() * teams.length),
       ...(this.trial ? { trial: this.trial } : {}),
       ...(opts.clock ? { clock: opts.clock } : {}),
       cpuPlayers: buildCpuPlayers(teams, cpus, settings.seed),
