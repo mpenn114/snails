@@ -307,7 +307,8 @@ export class MatchRenderer {
     b.view.loop.setTimeScale((dt) => b.cinema.warp.advance(dt));
     add((dt, s, real = dt) => {
       b.cinema.update(real);
-      // The director sees the replayed state once a replay has swapped the source.
+      const scene = /^(intro|establish|chase|replay)$/.test(b.rig.shotName ?? '');
+      if (this.snailLayer) this.snailLayer.quiet = scene || b.cinema.replaying;
       b.rig.update(real, s);
     });
     add(() => {
@@ -392,6 +393,10 @@ export class MatchRenderer {
     this.built?.cinema.stop();
     this.built?.rig.setMode('follow');
     this.built?.rig.director?.celebrate(snailIds);
+    for (const id of snailIds) {
+      const mesh = this.snailLayer?.get(id);
+      if (mesh) mesh.unlabelled = true;
+    }
   }
 
   /** Share of the frame height a bottom bar covers; shots sit above it. */
@@ -399,6 +404,8 @@ export class MatchRenderer {
     if (this.built) this.built.rig.bottomInset = f;
   }
 
+  /** A control was touched: cut the intro short. */
+  skipIntro = (): void => this.built?.rig.director?.skipIntro();
   /** Ends an instant replay early. */
   skipReplay(): boolean {
     const replaying = this.built?.cinema.replaying ?? false;

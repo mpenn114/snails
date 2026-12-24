@@ -13,7 +13,7 @@ export const MAP_CARDS: readonly MapCard[] = [
   { id: 'island', name: 'Island', blurb: 'One big landmass' },
   { id: 'archipelago', name: 'Archipelago', blurb: 'Scattered islets' },
   { id: 'highlands', name: 'Highlands', blurb: 'Peaks and tunnels' },
-  { id: 'caverns', name: 'Caverns', blurb: 'Roofed cave network' },
+  { id: 'caverns', name: 'Caverns', blurb: 'Ravines and crystals' },
   { id: 'canyon', name: 'Canyon', blurb: 'A deep gorge' },
 ];
 

@@ -12,7 +12,7 @@ const MAP: readonly Option[] = [
   ['island', 'Island: one central landmass'],
   ['archipelago', 'Archipelago: scattered islets'],
   ['highlands', 'Highlands: tall peaks and tunnels'],
-  ['caverns', 'Caverns: a roofed cave network'],
+  ['caverns', 'Caverns: ravines and crystals'],
   ['canyon', 'Canyon: a deep gorge with ledges'],
 ];
 const SIZE: readonly Option[] = [

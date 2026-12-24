@@ -33,6 +33,11 @@ export interface ExplosionEffectsOptions {
 
 /** Cloud puff capacity at quality 1. */
 const PUFF_CAP = 280;
+/** Screen area (full screens) all puffs may cover, by particle scale: fill-rate limit. */
+const puffBudget = (quality: number): number =>
+  quality >= 1 ? Infinity : quality >= 0.5 ? 1.7 : 0.95;
+/** Ground wave reach in blast radii, at full quality and on the budgeted tiers. */
+const WAVE_REACH = { full: 2.3, budget: 1.75 };
 /** Seconds a flash slot (light included) lives. */
 const SLOT_LIFE = 0.5;
 /** Seconds the white star burst shows. */
@@ -83,7 +88,7 @@ export class ExplosionEffects {
     this.colours = { ...DEFAULT_GROUND, ...opts.colours };
     const q = Math.max(0.1, this.quality);
     this.group.name = 'explosions';
-    this.puffs = new CloudPuffs(Math.max(12, Math.floor(PUFF_CAP * q)));
+    this.puffs = new CloudPuffs(Math.max(12, Math.floor(PUFF_CAP * q)), puffBudget(this.quality));
     this.sparks = new SparkStreaks(Math.max(12, Math.floor((opts.poolCapacity ?? 420) * q)));
     this.debris = new DebrisKit(q);
     this.group.add(this.puffs.mesh, this.sparks.mesh, ...this.debris.meshes);
@@ -201,7 +206,8 @@ export class ExplosionEffects {
     const hot = prof.style === 'fire' ? 0xffb818 : prof.flashColour;
     s.flash.start(b.x, b.y + b.radius * 0.25, b.z, hot, this.random());
     const tint = prof.style === 'fire' ? this.colours.dust : prof.ringColour;
-    s.wave.start(b, b.radius * 2.3, tint, WAVE_LIFE, b.ground, this.random());
+    const reach = this.quality >= 1 ? WAVE_REACH.full : WAVE_REACH.budget;
+    s.wave.start(b, b.radius * reach, tint, WAVE_LIFE, b.ground, this.random());
     this.updateSlot(s);
   }
 

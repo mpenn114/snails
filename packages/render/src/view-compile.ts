@@ -31,6 +31,9 @@ export async function compileFor(
     renderer.setRenderTarget?.(null);
     await linked(renderer, materials, signal);
     await resolvePrograms(renderer, signal);
+    // Now, not at teardown: a match disposes its materials (freeing programs) before its view.
+    if (renderer.info?.programs)
+      keepPrograms({ info: { programs: renderer.info.programs as object[] } });
   } catch {
     // A warm-up is only an optimisation: programs then compile on first use.
     renderer.setRenderTarget?.(null);

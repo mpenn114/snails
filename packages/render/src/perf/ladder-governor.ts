@@ -16,6 +16,8 @@ export interface GovernorOptions<L> {
   upAfterMs?: number;
   /** A step down within this time after a step up doubles the next step-up wait (default 30000). */
   flapWindowMs?: number;
+  /** This many slow frames in a row step down even if the window's p90 still looks fine. */
+  runFrames?: number;
 }
 
 /** Result of a level change. */
@@ -45,6 +47,7 @@ export class LadderGovernor<L extends { fpsCap: number }> {
   private headroomSince: number | null = null;
   private windowStart = 0;
   private upWaitMultiplier = 1;
+  private slowRun = 0;
   private lastUpAt = -Infinity;
   private readonly o: Required<GovernorOptions<L>>;
   private readonly lowest: number;
@@ -61,6 +64,7 @@ export class LadderGovernor<L extends { fpsCap: number }> {
       upFactor: options.upFactor ?? 1.1,
       upAfterMs: options.upAfterMs ?? 15000,
       flapWindowMs: options.flapWindowMs ?? 30000,
+      runFrames: options.runFrames ?? 12,
     };
   }
 
@@ -96,6 +100,7 @@ export class LadderGovernor<L extends { fpsCap: number }> {
   resetWindow(nowMs: number): void {
     this.samples = [];
     this.headroomSince = null;
+    this.slowRun = 0;
     this.windowStart = nowMs;
   }
 
@@ -108,14 +113,17 @@ export class LadderGovernor<L extends { fpsCap: number }> {
     this.samples.push({ t: nowMs, dt: dtMs });
     const cutoff = nowMs - this.o.windowMs;
     while (this.samples.length > 0 && (this.samples[0]?.t ?? 0) < cutoff) this.samples.shift();
+    const cap = this.settings.fpsCap;
+    const budget = 1000 / (cap > 0 ? Math.min(cap, this.o.targetFps) : this.o.targetFps);
+    // A burst of effects is too short to move the p90 of the window, but long enough to see.
+    this.slowRun = dtMs > budget * this.o.downFactor ? this.slowRun + 1 : 0;
     // Too few frames (after a pause) say nothing.
     if (nowMs - this.windowStart < this.o.windowMs || this.samples.length < 15) return null;
     const p90 = percentile(
       this.samples.map((s) => s.dt),
       0.9,
     );
-    const cap = this.settings.fpsCap;
-    const budget = 1000 / (cap > 0 ? Math.min(cap, this.o.targetFps) : this.o.targetFps);
+    if (this.slowRun >= this.o.runFrames) return this.stepDown(nowMs);
     if (p90 > budget * this.o.downFactor) return this.stepDown(nowMs);
     if (p90 <= budget * this.o.upFactor) return this.considerStepUp(nowMs, mayStepUp);
     this.headroomSince = null;
