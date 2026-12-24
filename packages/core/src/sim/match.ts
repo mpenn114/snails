@@ -184,6 +184,7 @@ function spawnPoints(
   descriptor: TerrainDescriptor,
   total: number,
   rng: RngStreams,
+  demo: boolean,
 ): Vec3[] {
   const points = options.spawns
     ? options.spawns.map((s) => spawnOn(grid, s))
@@ -192,7 +193,8 @@ function spawnPoints(
         descriptor,
         total,
         rng.terrain,
-        spawnSpacing(grid, total),
+        // The demo arena is for trying weapons out: targets stay close.
+        demo ? SPAWN_SPACING.min : spawnSpacing(grid, total),
         // Open sky and room behind, for the player's eye and the camera; dropped if too few.
         (p) => hasOpenView(grid, p),
       );
@@ -220,7 +222,7 @@ export function createMatch(options: MatchOptions): MatchSetup {
   const { grid, descriptor } =
     options.arena ?? generateMatchTerrain(config, rng.terrain, settings.demo);
   const total = options.teams.reduce((n, t) => n + namesOf(t, settings).length, 0);
-  const points = spawnPoints(options, grid, descriptor, total, rng);
+  const points = spawnPoints(options, grid, descriptor, total, rng, settings.demo);
   const state = createInitialState({
     seed: options.seed,
     firstTeam: options.firstTeam ?? 0,

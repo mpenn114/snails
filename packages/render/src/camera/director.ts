@@ -2,7 +2,7 @@ import type { GameSnapshot, SimEvent } from '@snails/core';
 import type { CameraPose, Point3 } from './camera-pose.js';
 import * as shots from './director-shots.js';
 import type { ShotContext } from './director-shots.js';
-import { fitPoints, keepAboveWater, sideYaw } from './shot-math.js';
+import { keepAboveWater, sideYaw } from './shot-math.js';
 
 /** The kind of shot on screen. */
 export type ShotKind =
