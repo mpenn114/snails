@@ -11,6 +11,7 @@ const CATCH_UP = 1;
 /** A move further than this (m) in one frame is a teleport and is shown as one. */
 const TELEPORT = 1;
 
+/** Keeps each drawn snail's short lag behind sudden steps. */
 export class StepSmoother {
   private readonly last = new Map<string, { at: TiltVec; lag: TiltVec }>();
 
