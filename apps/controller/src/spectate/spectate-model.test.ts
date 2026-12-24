@@ -101,6 +101,12 @@ describe('spectate model', () => {
     expect(deriveView(s).mySnails[0]?.hp).toBe(40);
   });
 
+  it('returns to the lobby even when this phone never heard the match end', () => {
+    const s = run(lobby('red'), started, turn('red', 'red1'));
+    expect(reduceSpectate(s, lobby('red', 'match')).phase).toBe('playing');
+    expect(reduceSpectate(s, lobby('red')).phase).toBe('lobby');
+  });
+
   it('ends the match and returns to lobby when lobby resumes', () => {
     let s = run(lobby('red'), started, turn('red', 'red1'));
     s = reduceSpectate(s, events({ type: 'matchEnded', status: 'won', winnerTeamId: 'red' }));
