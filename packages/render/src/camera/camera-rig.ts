@@ -383,7 +383,7 @@ export class CameraRig {
     const pose = this.solver.solve(frame.kind, frame.pose, query, turn, dt).pose;
     this.shotKind = frame.kind;
     this.enclosedFlag = !judgeView(pose, query).valid;
-    this.watch.aim(pose, query);
+    this.watch.aim(pose, { ...query, open: frame.kind === 'victory' });
     return pose;
   }
 

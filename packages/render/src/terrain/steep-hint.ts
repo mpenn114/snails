@@ -33,6 +33,8 @@ export class SteepHintFade {
     if (same && dt > 0 && Math.hypot(p!.x - same.x, p!.z - same.z) > CRAWL * dt)
       this.linger = LINGER;
     else this.linger = Math.max(0, this.linger - dt);
+    // The next player's intro starts clean: nothing lingers from the last one.
+    if (this.last && this.last.id !== snail?.id) this.linger = this.level = 0;
     this.last = p ? { id: snail.id, x: p.x, z: p.z } : null;
     if (blocked || !p) this.linger = 0;
     const step = dt / FADE;
