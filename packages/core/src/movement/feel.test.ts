@@ -111,8 +111,7 @@ describe('movement feel', () => {
     const { sim, snail } = makeSim(ramp(86), 16, 22);
     snail.grounded = false;
     run(sim, 300);
-    // It comes to rest on the rounded foot of the face (this grid is coarse: 1 m cells).
-    expect(snail.position.y).toBeLessThan(5);
+    expect(snail.position.y).toBeLessThan(4.5);
     expect(snail.grounded).toBe(true);
   });
 

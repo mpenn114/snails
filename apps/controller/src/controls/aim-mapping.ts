@@ -22,11 +22,23 @@ export function screenFacing(facingYaw: number, cameraYaw: number): ScreenFacing
   return { x: Math.sin(a), y: Math.cos(a) };
 }
 
+/** The stick must point further than this from the snail's heading before it backs up... */
+const REVERSE_FROM = (135 * Math.PI) / 180;
+/** ...and come back within this before it goes forwards again. */
+const REVERSE_UNTIL = (110 * Math.PI) / 180;
+/** Angles off the heading that do not turn, and that turn at full rate (radians). */
+const TURN_FROM = (8 * Math.PI) / 180;
+const TURN_FULL = (60 * Math.PI) / 180;
+
+/** Signed angle from the snail's on-screen facing to the stick; positive turns it that way. */
+function stickAngle(dx: number, dy: number, facing: ScreenFacing): number {
+  return Math.atan2(dx * facing.y - dy * facing.x, dx * facing.x + dy * facing.y);
+}
+
 /**
- * Joystick move from a thumb offset (px): its component along the snail's on-screen facing
- * decides forward (`right` on the wire, core move is facing-relative), back (`left`) or stop.
- * Hysteresis: engaging needs `deadzone` px, releasing needs the projection below 60% of it.
- * Only the forward/back axis; the perpendicular axis is `stickToTurn`.
+ * Crawl direction for a thumb offset (px): forwards (`right` on the wire, core move is
+ * facing-relative) wherever the stick points, except clearly behind the snail, which backs it up
+ * (`left`). Both the reversal and the dead zone have hysteresis, so a wobbling thumb never flips.
  */
 export function stickToWireMove(
   dx: number,
@@ -35,29 +47,30 @@ export function stickToWireMove(
   deadzone: number,
   previous: 'left' | 'right' | 'stop' = 'stop',
 ): 'left' | 'right' | 'stop' {
-  const along = dx * facing.x + dy * facing.y;
   const threshold = previous === 'stop' ? deadzone : deadzone * 0.6;
-  if (Math.abs(along) < threshold) return 'stop';
-  return along > 0 ? 'right' : 'left';
+  if (Math.hypot(dx, dy) < threshold) return 'stop';
+  const limit = previous === 'left' ? REVERSE_UNTIL : REVERSE_FROM;
+  return Math.abs(stickAngle(dx, dy, facing)) > limit ? 'left' : 'right';
 }
 
 /**
- * Turn input (-1..1, quantised to 0.1) from the stick component perpendicular to the snail's
- * on-screen facing: full deflection at `radius` px, none inside `deadzone`. Positive turns the
- * snail counter-clockwise seen from above (core yaw increases): with the snail facing screen-right
- * that is stick-up, and with the camera behind the snail it is stick-left.
+ * Turn input (-1..1, quantised to 0.1) that brings the snail's leading end round to the stick:
+ * its head when crawling forwards, its tail when backing. Positive turns the snail
+ * counter-clockwise seen from above (core yaw increases): with the snail facing screen-right that
+ * is stick-up, and with the camera behind the snail it is stick-left.
  */
 export function stickToTurn(
   dx: number,
   dy: number,
   facing: ScreenFacing,
-  radius: number,
   deadzone: number,
+  direction: 'left' | 'right' | 'stop' = 'right',
 ): number {
-  const across = dx * facing.y - dy * facing.x;
-  if (radius <= deadzone || Math.abs(across) < deadzone) return 0;
-  const v = Math.min(1, (Math.abs(across) - deadzone) / (radius - deadzone));
-  return (Math.sign(across) * Math.round(v * 10)) / 10;
+  if (direction === 'stop' || Math.hypot(dx, dy) < deadzone * 0.6) return 0;
+  let angle = stickAngle(dx, dy, facing);
+  if (direction === 'left') angle -= Math.sign(angle) * Math.PI;
+  const v = Math.min(1, Math.max(0, (Math.abs(angle) - TURN_FROM) / (TURN_FULL - TURN_FROM)));
+  return v === 0 ? 0 : (Math.sign(angle) * Math.round(v * 10)) / 10;
 }
 
 /** Two-axis joystick move as sent on the wire. */
@@ -66,17 +79,14 @@ export interface StickMove {
   turn: number;
 }
 
-/** Combines `stickToWireMove` (crawl axis) and `stickToTurn` (steer axis) into one move. */
+/** Combines `stickToWireMove` (crawl direction) and `stickToTurn` (steering) into one move. */
 export function stickToMove(
   dx: number,
   dy: number,
   facing: ScreenFacing,
-  radius: number,
   deadzone: number,
   previous: StickMove['direction'] = 'stop',
 ): StickMove {
-  return {
-    direction: stickToWireMove(dx, dy, facing, deadzone, previous),
-    turn: stickToTurn(dx, dy, facing, radius, deadzone),
-  };
+  const direction = stickToWireMove(dx, dy, facing, deadzone, previous);
+  return { direction, turn: stickToTurn(dx, dy, facing, deadzone, direction) };
 }
