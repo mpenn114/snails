@@ -24,6 +24,7 @@ import {
   startBlocker,
   takenColours,
 } from './lobby-logic';
+import { HOW_TO_CSS, HOW_TO_HTML } from './how-to-play';
 
 /** Thin DOM lobby for a phone controller. */
 export interface LobbyView {
@@ -34,6 +35,7 @@ export interface LobbyView {
 
 const SKELETON = `<div class="lobby-top"><div class="brand">${logoSvg()}</div>
     <div class="roompill"><span class="room"></span><a class="tv" target="_blank" rel="noopener">Open TV view</a></div></div>
+  <details class="m-card howto-card" open><summary>How to play</summary>${HOW_TO_HTML}</details>
   <section class="m-card mine"><h2>Your team</h2>
     <div class="team-line"><span class="m-dot slot">?</span>
       <input class="teamname" maxlength="${NAME_MAX}" aria-label="Team name" autocomplete="off" />
@@ -247,6 +249,7 @@ function mountSkeleton(root: HTMLElement): HTMLElement {
   const el = document.createElement('div');
   el.className = 'join lobby';
   el.innerHTML = SKELETON;
+  el.appendChild(document.createElement('style')).textContent = HOW_TO_CSS;
   root.appendChild(el);
   return el;
 }

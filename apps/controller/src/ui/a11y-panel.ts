@@ -10,7 +10,7 @@ import {
   type A11ySettings,
   type TextSize,
 } from './a11y-settings';
-import { TUTORIAL_EVENT, saveTutorialSeen } from './tutorial-steps';
+import { HOW_TO_EVENT } from './how-to-play';
 
 const CSS = `
 .a11y-btn{position:fixed;left:calc(env(safe-area-inset-left) + 8px);bottom:calc(env(safe-area-inset-bottom) + 8px);z-index:60;
@@ -94,13 +94,12 @@ export function mountA11yPanel(
   rm.addEventListener('change', () => set({ ...s, reducedMotion: rm.checked }));
   wireClassicCharge(el, storage);
   el.querySelector('.tut-again')?.addEventListener('click', () => {
-    saveTutorialSeen(storage, false);
     panel.classList.remove('on');
     btn.setAttribute('aria-expanded', 'false');
-    window.dispatchEvent(new Event(TUTORIAL_EVENT));
+    window.dispatchEvent(new Event(HOW_TO_EVENT));
   });
   el.querySelector('.a11y-help')?.addEventListener('click', () =>
-    window.dispatchEvent(new Event(TUTORIAL_EVENT)),
+    window.dispatchEvent(new Event(HOW_TO_EVENT)),
   );
   paint();
   mountAudioControls(el, storage);

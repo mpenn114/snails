@@ -9,13 +9,7 @@ import { mountCrateToast } from '../crate/crate-toast';
 import { mountFeedback } from '../feedback/mount-feedback';
 import type { ControllerClient } from '../net/client';
 import { mountSpectate } from '../spectate/spectate-view';
-import {
-  TUTORIAL_EVENT,
-  loadTutorialSeen,
-  shouldShowTutorial,
-  tutorialAutoStart,
-} from '../ui/tutorial-steps';
-import { mountTutorial } from '../ui/tutorial-overlay';
+import { mountHowTo } from '../ui/how-to-play';
 import { safeStorage } from '../platform/ios';
 import { mountPassPhone, shouldPassPhone } from '../ui/pass-phone';
 import { lobbyErrorText, playerTeams } from '../ui/lobby-logic';
@@ -57,36 +51,6 @@ function mountLayers(): Record<'style' | 'hud' | 'controls' | 'banners' | 'modal
   slot(SLOT_RIGHT, banners);
   document.body.append(style, hud, controls, banners, modal);
   return { style, hud, controls, banners, modal };
-}
-
-/**
- * Mounts the tutorial. It opens by itself once while another team is playing (never during one of
- * my turns, so it costs no turn time), is hidden when my turn starts, and can be opened on demand
- * (help button, settings panel) at any time.
- */
-function mountTutorialHelp(modal: HTMLElement): {
-  onTurn: (mine: boolean) => void;
-  destroy: () => void;
-} {
-  const storage = safeStorage();
-  const overlay = mountTutorial(modal, storage);
-  let started = false;
-  const wanted = (): boolean =>
-    shouldShowTutorial(loadTutorialSeen(storage), location.search, navigator.webdriver === true);
-  const onDemand = (): void => overlay.start();
-  window.addEventListener(TUTORIAL_EVENT, onDemand);
-  return {
-    onTurn: (mine) => {
-      if (mine) return overlay.hide();
-      if (!tutorialAutoStart(wanted(), mine, started)) return;
-      started = true;
-      overlay.start();
-    },
-    destroy: () => {
-      window.removeEventListener(TUTORIAL_EVENT, onDemand);
-      overlay.destroy();
-    },
-  };
 }
 
 /** Static dependencies the controls need beyond the live phone view. */
@@ -146,7 +110,7 @@ function mountSession(client: ControllerClient, screen: HTMLElement, playerId: s
   let lobby = showLobby();
   const disposeRematch = mountRematchBar(modal, client, playerId);
   const pass = mountPassPhone(modal);
-  const tutorial = mountTutorialHelp(modal);
+  const disposeHowTo = mountHowTo(modal, safeStorage() ?? null);
   const disposeResearch = mountResearch(modal, client, playerId, technologies);
 
   let myTeams: readonly string[] = [];
@@ -160,7 +124,6 @@ function mountSession(client: ControllerClient, screen: HTMLElement, playerId: s
       lobby.update(s);
     }),
     client.on('turnStart', (t) => {
-      tutorial.onTurn(myTeams.includes(t.teamId));
       if (!shouldPassPhone(mode, myTeams, t.teamId)) return pass.hide();
       pass.show(teams.get(t.teamId)?.name ?? t.teamId, undefined, teams.get(t.teamId)?.colour);
     }),
@@ -175,7 +138,7 @@ function mountSession(client: ControllerClient, screen: HTMLElement, playerId: s
     offs.forEach((off) => off());
     pass.destroy();
     disposeRematch();
-    tutorial.destroy();
+    disposeHowTo();
     disposeResearch();
     disposeFeedback();
     releaseA11y();

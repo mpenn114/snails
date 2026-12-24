@@ -30,6 +30,7 @@
     "e2e:solo": "node e2e/solo.mjs",
     "e2e:trials": "node e2e/trials.mjs",
     "e2e:pad": "node e2e/pad.mjs",
+    "e2e:six": "node e2e/six.mjs",
     "e2e:human": "node e2e/human.mjs"
   },
   "devDependencies": {

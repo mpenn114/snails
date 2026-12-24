@@ -16,7 +16,7 @@ import type { ActiveMatch, Member, Room } from '../rooms/room.js';
 import { GameSession, type SessionClock, type SessionTeam } from './game-session.js';
 import { clamp, HALF_PI } from './intent.js';
 import { TEAM_COLOUR_PALETTE } from './palette.js';
-import { filterMessage } from './privacy.js';
+import { filterMessage, seesRivals } from './privacy.js';
 import { Social } from './social.js';
 
 export { TEAM_COLOUR_PALETTE } from './palette.js';
@@ -262,7 +262,7 @@ export class MatchRunner implements ActiveMatch {
         events: [...this.terrainLog],
       });
     member.send(filterMessage(this.session.snapshot(), viewerTeams(member), isScreen(member)));
-    member.send(this.session.inventoryMessage());
+    this.deliver(member, this.session.inventoryMessage());
     if (this.trial?.latest) member.send(this.trial.latest);
     const turn = this.session.currentTurn();
     // The first turn has not been announced while screens are still loading.
@@ -362,15 +362,26 @@ export class MatchRunner implements ActiveMatch {
   /** Broadcasts the inventory when it differs from the last one sent. */
   private broadcastInventory(): void {
     const msg = this.session.inventoryMessage();
-    const key = JSON.stringify(msg);
+    // Finishing Scouting Mist changes who may hear the rivals' stock, so it resends too.
+    const scouts = [...this.room.members.values()].map((m) => this.isScout(m));
+    const key = JSON.stringify([msg, scouts]);
     if (key === this.lastInventory) return;
     this.lastInventory = key;
     this.broadcast(msg);
   }
 
   private broadcast(msg: ServerMessage): void {
-    for (const m of this.room.members.values())
-      m.send(filterMessage(msg, viewerTeams(m), isScreen(m)));
+    for (const m of this.room.members.values()) this.deliver(m, msg);
+  }
+
+  /** Sends `msg` with everything this member may not see removed. */
+  private deliver(member: Member, msg: ServerMessage): void {
+    const scout = msg.type === 'inventory' && this.isScout(member);
+    member.send(filterMessage(msg, viewerTeams(member), isScreen(member), scout));
+  }
+
+  private isScout(member: Member): boolean {
+    return this.latest?.type === 'snapshot' && seesRivals(this.latest, viewerTeams(member));
   }
 
   private rejectNotYourTurn(member: Member): void {

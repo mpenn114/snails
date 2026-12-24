@@ -40,6 +40,11 @@ export const HUD_BASE_CSS = `
 .card .row{display:flex;justify-content:space-between;align-items:baseline;gap:.5vw}
 .card .name{font-size:1.45vw;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card .hp{font-size:1.9vw;font-weight:900;font-variant-numeric:tabular-nums}
+/* Five or six teams: the badge moves to the corner so team names get the whole card. */
+.board:has(.card:nth-child(5)) .badge{position:absolute;left:-.5vw;top:-1.1vw;width:2.5vw;height:2.5vw;font-size:1.4vw;z-index:1}
+.board:has(.card:nth-child(5)) .row{flex-direction:column;align-items:stretch;gap:0}
+.board:has(.card:nth-child(5)) .name{font-size:1.2vw;padding-left:1.4vw;line-height:1.5}
+.board:has(.card:nth-child(5)) .hp{align-self:flex-end;line-height:1.1}
 .hbar{position:relative;height:1.05vw;margin:.3vw 0 .4vw;border-radius:1vw;background:rgba(0,0,0,.45);overflow:hidden;box-shadow:inset 0 .1vw .3vw rgba(0,0,0,.6)}
 .hbar i{position:absolute;inset:0 auto 0 0;border-radius:1vw}
 .hbar .ghost{background:#fff6e4;transition:width 1.1s cubic-bezier(.6,0,.4,1) .55s}

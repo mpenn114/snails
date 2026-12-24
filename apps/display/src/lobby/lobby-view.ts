@@ -35,7 +35,7 @@ const GREETINGS = [
   'Slow but deadly!',
 ];
 /** Card slots kept visible so the column never looks empty. */
-const MIN_SLOTS = 4;
+const MIN_SLOTS = 6;
 
 function qrSvg(url: string | undefined): string {
   if (!url) return '';
@@ -103,7 +103,7 @@ export function playersHtml(m: LobbyModel, fresh: ReadonlySet<string> = new Set(
   ).join('');
   const { ready, total } = readyCount(m.players);
   return `<h2>Players ${total ? `<span class="count">${ready}/${total} ready</span>` : ''}</h2>
-    <div class="teams${ctl.length > 4 ? ' crowded' : ''}">${cards}${ghosts}</div>`;
+    <div class="teams crowded">${cards}${ghosts}</div>`;
 }
 
 /** The join panel: QR code, room code and address. */

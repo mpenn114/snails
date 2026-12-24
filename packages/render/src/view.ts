@@ -1,6 +1,7 @@
 import { LIGHTING } from './style/palette.js';
 import { configureRenderer } from './style/renderer-setup.js';
 import * as THREE from 'three';
+import { createShadowSchedule } from './perf/shadow-cache.js';
 import { thinInstances, type RenderBudget } from './perf/render-budget.js';
 import {
   applyQuality,
@@ -262,7 +263,9 @@ function keepingRenderer(view: GameView, renderer: THREE.WebGLRenderer): GameVie
 function budgetSetter(view: GameView, renderer: THREE.WebGLRenderer): (b: RenderBudget) => void {
   let budget: RenderBudget | null = null;
   let frame = 0;
+  const shadows = createShadowSchedule(view, renderer.shadowMap);
   const apply = (): void => {
+    shadows(budget?.shadowEvery ?? 1);
     if (!budget) return;
     const ratio = view.quality.pixelRatio * budget.resolution;
     // Compared with the renderer, not remembered: a tier change resets the ratio.
@@ -271,8 +274,6 @@ function budgetSetter(view: GameView, renderer: THREE.WebGLRenderer): (b: Render
       renderer.setPixelRatio(ratio);
       view.resize(canvas.clientWidth || 1, canvas.clientHeight || 1);
     }
-    renderer.shadowMap.autoUpdate = false;
-    if (frame % budget.shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
     view.loop.setAmbientOcclusion(budget.ao);
     // Grass is planted after the view is built, so look again now and then.
     if (frame % 120 === 0) thinInstances(view.roots.entities, budget.grass);

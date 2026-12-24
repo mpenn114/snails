@@ -8,12 +8,13 @@ import type { StatusDefinition } from '../content/types.js';
 import { statusJumpMultiplier, statusMoveSpeedMultiplier } from '../status/status-system.js';
 import { fly, jumpVelocity, startAirborne } from './airborne.js';
 import { clearIntent, isControllable } from './control.js';
-import { crawl, edgeCaution, settle, type CrawlResult } from './crawl.js';
+import { crawl, edgeCaution, perchedAtFoot, settle, type CrawlResult } from './crawl.js';
 import { DEFAULT_MOVEMENT_CONFIG, type MovementConfig } from './movement-config.js';
 import { dropToRest, isFree, pushOut } from './surface.js';
 
 /** Speed (m/s) below which a skidding snail has stopped. */
 const SKID_STOP = 0.15;
+const STILL = { x: 0, y: 0, z: 0 };
 /** Seconds of pushing at something impassable before the refusal is announced. */
 const BLOCKED_NOTICE = 0.25;
 /** Steepest angle the support model can cling to, radians. */
@@ -216,7 +217,8 @@ function stepGrounded(ctx: SimContext, snail: Snail, cfg: MovementConfig): void 
   const speed = accelerate(ctx, snail, cfg);
   if (speed === 0) {
     delete snail.motion;
-    if (!settle(ctx, snail, cfg)) fall(ctx, snail, { x: 0, y: 0, z: 0 }, cfg);
+    const off = settle(ctx, snail, cfg) ? perchedAtFoot(ctx, snail.position, cfg) : STILL;
+    if (off) fall(ctx, snail, off, cfg);
     return;
   }
   const motion: SnailMotion = (snail.motion ??= {});
