@@ -27,7 +27,8 @@ The Christmas edition: nearly everything has been rebuilt after two rounds of pl
   and a puff shows when it cannot climb.
 - Far smoother movement: no more getting stuck, trembling, or spinning after your turn.
 - Point the stick and your snail turns and crawls that way.
-- Bigger maps. Snails start in open spots, facing somewhere they can see.
+- Bigger maps. Snails start further apart, in open spots, facing somewhere they
+  can see.
 - Highlands rebuilt with terraces, ramps and open starting spots.
 
 ### Weapons and matches
@@ -59,6 +60,7 @@ The Christmas edition: nearly everything has been rebuilt after two rounds of pl
 - Six players, on every screen from the lobby to the awards.
 - New players are coached through their first two turns, one step at a time, on the real controls,
   and a How to play card is always at hand.
+- The phone lobby asks you to turn your phone sideways, where the game plays best.
 - Phones suggest research when you have none running.
 
 ### Performance

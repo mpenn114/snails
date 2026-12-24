@@ -77,13 +77,13 @@ export function generateTerrain(
       // From `sky` up every cell is the same open air, so the column is filled in one go.
       const top = field.openAbove ? Math.max(h, field.openAbove(x, z)) : Infinity;
       const sky = Math.min(ny, Math.max(0, Math.ceil((top + band) / cs)));
-      for (let y = 0; y < sky; y++) {
+      const cut = field.carve && (field.carves?.(x, z) ?? true);
+      for (let y = 0, i = grid.index(x, 0, z); y < sky; y++, i += nx) {
         let v = y * cs - h;
         // The clamp below makes these no-ops once saturated, so their cost is skipped.
         if (field.add && v > -band) v = Math.min(v, field.add(x, y, z, h));
-        if (field.carve && v < band) v = Math.max(v, field.carve(x, y, z, h, v));
-        const i = grid.index(x, y, z);
-        grid.data[i] = Math.max(-band, Math.min(band, v));
+        if (cut && v < band) v = Math.max(v, field.carve!(x, y, z, h, v));
+        grid.data[i] = v > band ? band : v < -band ? -band : v;
         // Material is laid out from the pre-cave surface height so strata ignore caves.
         grid.materials[i] =
           field.material?.(x, y, z, h) ?? materialForCell(noise, strata, x, y, z, h);

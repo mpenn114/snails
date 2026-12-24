@@ -131,8 +131,8 @@ describe('the picture on screen over whole matches', () => {
       );
       expect(after.frames).toBeGreaterThan(1000);
       // The aim is under 3%; this guards what is reached today while keeping the camera calm.
-      expect(after.share).toBeLessThan(0.07);
-      expect(after.share).toBeLessThan(before.share / 2);
+      expect(after.share).toBeLessThan(0.05);
+      expect(after.share).toBeLessThan(before.share * 0.6);
     }, 240_000);
   }
 });

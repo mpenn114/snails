@@ -43,6 +43,8 @@ export interface StyleField {
    * that cannot exceed it may return any value at or below it.
    */
   carve?(x: number, y: number, z: number, h: number, v: number): number;
+  /** Optional shortcut: false when {@link carve} changes nothing anywhere in column (x, z). */
+  carves?(x: number, z: number): boolean;
   /**
    * Optional shortcut for open sky: the height (m) above which {@link add} stays at least a clamp
    * band away (4 cells) and {@link material} no longer changes with `y`. With the surface height
