@@ -26,6 +26,7 @@ The Christmas edition: nearly everything has been rebuilt after two rounds of pl
 - Snails climb everything except sheer walls. Ground that is too steep is striped near your snail,
   and a puff shows when it cannot climb.
 - Far smoother movement: no more getting stuck, trembling, or spinning after your turn.
+- Point the stick and your snail turns and crawls that way.
 - Bigger maps, and snails start in open spots with a clear view.
 - Highlands rebuilt with terraces, ramps and open starting spots.
 
@@ -34,6 +35,7 @@ The Christmas edition: nearly everything has been rebuilt after two rounds of pl
 - Direct hits count: three Pebble Toss hits beat a fresh snail, and its blast
   is wider. Conker Splitter also hurts on its
   first impact.
+- Scouting Mist now does something: see rivals' ammo and research plans on your phone.
 - New weapons and hazards, including the Boom Radish: plant it, then run.
 - Mines and beetles act in the same turn, with countdowns anyone can read.
 - Shell Bash and other shoves always clear a nearby ledge, without launching snails across the map.
@@ -53,10 +55,14 @@ The Christmas edition: nearly everything has been rebuilt after two rounds of pl
 
 - Title screen, and solo play against the computer with keyboard, mouse or gamepad.
 - Solo trials, a daily challenge, achievements and hats to unlock.
+- Six players, on every screen from the lobby to the awards.
+- New players are coached through their first two turns, one step at a time, on the real controls,
+  and a How to play card is always at hand.
 - Phones suggest research when you have none running.
 
 ### Performance
 
+- Medium quality is much lighter to draw and looks almost the same.
 - Graphics adapt to the machine, with a Quality setting (P on the TV) and a speed display (F3).
 - Much faster map loading and rematches, with a proper loading screen.
 
