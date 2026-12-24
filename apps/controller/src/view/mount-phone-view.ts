@@ -71,6 +71,7 @@ function addQualityToggles(handle: PhoneViewHandle, after: HTMLElement): HTMLBut
   });
   handle.setQuality(chosen);
   const times = button();
+  times.classList.add('frame-times');
   let on = false;
   const paint = (): void => void (times.textContent = `Frame times: ${on ? 'on' : 'off'}`);
   paint();

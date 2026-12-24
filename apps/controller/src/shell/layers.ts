@@ -64,6 +64,8 @@ ${row('.a11y-btn:not(.a11y-help)', 'ui:text-size', 'Accessibility')}
 ${row('.a11y-help', 'ui:help', 'How to play')}
 ${row('button[aria-label=Mute]', 'ui:sound', 'Sound: on')}
 ${row('button[aria-label=Unmute]', 'ui:sound-off', 'Sound: off')}
+/* The join and lobby screens leave room for one row only, so the developer toggle waits. */
+body:has(.join) ${DRAWER} .frame-times{display:none}
 body:has(.join) ${DRAWER}{position:absolute;top:calc(env(safe-area-inset-top) + 8px);left:${SIDE_L};right:${SIDE_R};display:flex;flex-direction:row;flex-wrap:wrap;gap:6px;justify-content:flex-end;align-items:center}
 @media (max-height:480px){
   #${SLOT_LEFT},#${SLOT_ACTIONS}{top:calc(env(safe-area-inset-top) + 10px)}
