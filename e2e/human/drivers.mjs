@@ -71,7 +71,10 @@ export function soloDriver(page, yawOf) {
     },
     /** Moving the mouse turns (dyaw) and raises (dpitch) the aim, in radians. */
     async aimBy(dyaw, dpitch) {
+      // The aim follows relative movement: recentre with a button held, or it is undone.
+      await page.mouse.down({ button: 'middle' });
       await page.mouse.move(320, 180);
+      await page.mouse.up({ button: 'middle' });
       await page.mouse.move(320 - clamp(dyaw / MOUSE, 300), 180 - clamp(dpitch / MOUSE, 150), {
         steps: 3,
       });
