@@ -227,7 +227,9 @@ Wired in core and server:
 - Scouting Mist (`seeOpponentResearch`) and Oracle (`seeAll`): the snapshot team entries carry the
   public `flags` of completed techs; the privacy filter keeps opponents' `research` for viewers
   with either flag. This includes their Calcium, and the private research events stay hidden
-  (the next snapshot carries the state).
+  (the next snapshot carries the state). A phone's `inventory` message lists only its own teams
+  unless it has one of these flags; with it, the research screen shows a scouting report (each
+  rival's limited ammo, current and next tech).
 - Flags read by clients only (no client UI yet): `fullAimPreview`, `seeCrates`.
 
 Not implemented (data only, TODO): Burrow (`burrow` ability, once per match, resurface up to 10 m
