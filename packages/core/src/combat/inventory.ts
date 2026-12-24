@@ -14,16 +14,20 @@ export type WeaponAvailability = 'ok' | 'NO_AMMO' | 'WEAPON_LOCKED';
  * Builds a team's starting inventory: every finite weapon gets its `ammo` (or the `loadout`
  * override for that id); infinite weapons are not counted. Tech-gated weapons start with no
  * stock (the tech's `unlockWeapon` grants it) unless a `loadout` entry says otherwise.
+ * `extra` adds uses to the weapons that start with two or more, for long many-team matches.
  */
 export function initialInventory(
   weapons: readonly StockedWeapon[],
   loadout: Readonly<Record<string, number>> = {},
+  extra = 0,
 ): Record<string, number> {
   const inv: Record<string, number> = {};
   for (const w of weapons) {
     const override = loadout[w.id];
     if (override !== undefined) inv[w.id] = Math.max(0, Math.floor(override));
-    else if (w.ammo !== 'infinite' && w.requiresTech === undefined) inv[w.id] = w.ammo;
+    else if (w.ammo !== 'infinite' && w.requiresTech === undefined) {
+      inv[w.id] = w.ammo >= 2 ? w.ammo + extra : w.ammo;
+    }
   }
   return inv;
 }

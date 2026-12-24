@@ -116,6 +116,12 @@ generic valuation from their stat modifiers.
 | Veteran | 1.2 degrees, 4% | 500 | about 85% | Always considers movement (20 candidate scripts). |
 | Mastermind | 0.3 degrees, 1% | 1500 | 100% | Two-turn lookahead (own shot then predicted replies). |
 
+In a match, Rookie and Regular additionally play each shot out in a copy of the match before
+firing it (`cpu/novice.ts`), so their hit rate is what players see, splash and melee included: about
+30% and 45% of shooting turns. Their first shot at a new target usually misses visibly. In its
+first three rounds Rookie never hits the same snail twice running, and in its first two it never
+knocks one off a ledge or kills it outright.
+
 The hit rates are asserted (with slack) in `packages/ai/src/cpu/planner.test.ts`. In 20-match
 `pnpm sim:ai` runs (opportunist mirror): Mastermind beat Rookie 20-0, Veteran beat Regular 18-2 and
 Mastermind beat Veteran 15-5. Sample counts also limit accuracy: with too few samples the solver

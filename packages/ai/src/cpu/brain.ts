@@ -15,6 +15,7 @@ import { predictImpact } from '../solver/predict.js';
 import type { SolverAim } from '../solver/index.js';
 import { inHill, marchToHill, preferClearing } from './hill.js';
 import { humanAim } from './accuracy.js';
+import { noviceAim } from './novice.js';
 import { CASUAL_PROFILE, DIFFICULTY_PROFILES, type DifficultyProfile } from './difficulty.js';
 import { planPostShotRetreat } from './retreat.js';
 import { shoveApproaches } from './shove.js';
@@ -270,6 +271,13 @@ function wobble(rng: Rng): number {
   return Math.min(2, Math.max(-2, gauss(rng)));
 }
 
+/** `aim` with the hand's own unsteadiness. */
+function wobbled(aim: SolverAim, diff: DifficultyProfile, rng: Rng): SolverAim {
+  const angle = aim.angle + wobble(rng) * diff.aimNoise.angle;
+  const facing = aim.facing + wobble(rng) * diff.aimNoise.angle;
+  return { angle, facing, power: aim.power * (1 + wobble(rng) * diff.aimNoise.power) };
+}
+
 /** Shot commands (aim then fire) for `cand` starting at `tick`, with aim noise per difficulty. */
 function shotCommands(
   snailId: string,
@@ -279,11 +287,8 @@ function shotCommands(
   rng: Rng,
 ): PlannedCommand[] {
   let { angle, power, facing } = cand.aim;
-  if (!cand.melee) {
-    angle += wobble(rng) * diff.aimNoise.angle;
-    facing += wobble(rng) * diff.aimNoise.angle;
-    power *= 1 + wobble(rng) * diff.aimNoise.power;
-  }
+  // A novice's wobble was already applied where its shot was checked.
+  if (!cand.melee && !diff.novice) ({ angle, power, facing } = wobbled(cand.aim, diff, rng));
   power = cand.plant ? 0 : Math.min(1, Math.max(0.02, power));
   const out: PlannedCommand[] = [];
   const aim = (at: number, a: number, p: number): void => {
@@ -315,8 +320,14 @@ function imperfect(
   const snails = livingSnails(match.sim.state);
   const me = snails.find((s) => s.id === snailId);
   const target = snails.find((s) => s.id === pick.targetId);
-  if (pick.melee || !me || !target) return pick;
   const memory = options.memory ?? new Map();
+  if (diff.novice) {
+    if (pick.plant) return pick;
+    const aim = pick.melee ? pick.aim : wobbled(pick.aim, diff, rng);
+    const shot = { match, snailId, pick, aim };
+    return { ...pick, aim: noviceAim(shot, diff.novice, memory, rng) };
+  }
+  if (pick.melee || !me || !target) return pick;
   const weapon = match.weapons.list().find((w) => w.id === pick.weaponId)!;
   const { state } = match.sim;
   const lands = (a: SolverAim): boolean => {
