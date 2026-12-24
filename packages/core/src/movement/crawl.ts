@@ -20,6 +20,13 @@ const LEDGE_REACH = 0.3;
 const FULL_SPEED_NY = 0.85;
 /** Speed share left on the steepest surface. */
 const STEEP_SPEED = 0.4;
+/** Surface-normal heights that count as near sheer, and as ground to stand on. */
+const PERCH_NY = 0.5;
+const WALKABLE_NY = 0.7;
+/** How far below (m) that ground is looked for. */
+const PERCH_HEIGHT = 1.5;
+/** Speed (m/s) away from the face. */
+const PERCH_PUSH = 1.8;
 /** A step dropping further than this (m) is a fall, not a snap to the ground below. */
 const FALL_STEP = 0.2;
 
@@ -194,6 +201,20 @@ function stepOrSlide(
   const speed = Math.hypot(slide.x, slide.z);
   if (speed < 0.3) return null;
   return clear(surfaceStep(ctx, p, scale(slide, 1 / speed), ds * speed, cfg));
+}
+
+/**
+ * For a snail left clinging to the foot of a near-sheer face with walkable ground just below:
+ * the rounded corner there would otherwise hold it up in the air. Returns the velocity that drops it
+ * clear of the face, or null.
+ */
+export function perchedAtFoot(ctx: SimContext, p: Vec3, cfg: MovementConfig): Vec3 | null {
+  const n = ctx.terrain.normal(p);
+  const flat = unit({ x: n.x, y: 0, z: n.z });
+  if (!flat || n.y >= PERCH_NY) return null;
+  const rest = dropToRest(ctx.terrain, add(p, scale(flat, 0.3)), cfg.radius, PERCH_HEIGHT);
+  const clear = rest && p.y - rest.y > FALL_STEP && ctx.terrain.normal(rest).y > WALKABLE_NY;
+  return clear ? scale(flat, PERCH_PUSH) : null;
 }
 
 /** Puts a resting snail back on the ground, or reports that there is none under it. */

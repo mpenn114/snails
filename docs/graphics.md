@@ -253,3 +253,8 @@ The rung is remembered per machine. Quality (Auto, Low, Medium, High) is in the 
 the phone's settings. Frame times: press P or F3 on the TV, or use the phone's settings button.
 Integrated graphics start on Medium.
 
+Medium and Low cache the shadow map: only ground and props cast, redrawn when the ground is
+remeshed or an object goes, and twice a second. Snails keep their contact shadow. Medium draws
+straight to the canvas (multisampled, no post passes). `e2e/breakdown.mjs` prints where a frame's
+draws and triangles go.
+
