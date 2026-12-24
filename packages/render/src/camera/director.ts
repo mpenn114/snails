@@ -345,11 +345,9 @@ export class Director {
     const found = shots.findSnail(s, id);
     this.turnStart = found ? { ...found.snail.position } : null;
     if (!found) return;
-    // A new round opens on the whole garden.
-    // A full table keeps the turn moving: one opening overview, then quick introductions.
+    // Only the match opens on the whole garden: later on the player's clock is already running.
     const crowd = s.teams.length >= 4;
-    const round = this.turns % Math.max(1, s.teams.length) === 0;
-    if (round && (!crowd || this.turns === 0)) this.queue.push(this.make('establish', {}));
+    if (this.turns === 0) this.queue.push(this.make('establish', {}));
     const intro = this.make('intro', { snailId: found.snail.id });
     if (crowd) intro.dur = CROWD_INTRO;
     this.queue.push(intro);

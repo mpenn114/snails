@@ -54,6 +54,15 @@ describe('Director', () => {
     expect(run(d, snap(), 2.4).kind).toBe('follow');
   });
 
+  it('goes straight to the snail when a later round starts', () => {
+    const d = new Director();
+    const turn = (activeSnailId: string) => snap({ turn: { activeSnailId } } as never);
+    run(d, turn('a'), 6);
+    run(d, turn('b'), 4);
+    expect(run(d, turn('a'), 0).kind).toBe('intro');
+    expect(run(d, turn('a'), 2.4).kind).toBe('follow');
+  });
+
   it('keeps the camera on one side of the line of fire for a whole flight', () => {
     const d = new Director();
     run(d, snap(), 6);
