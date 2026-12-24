@@ -1,7 +1,7 @@
 # Snails
 
 A turn-based 3D artillery game in the spirit of Worms, starring snails. A host computer renders
-the battlefield on a big screen; players join from their Android phones over the local network
+the battlefield on a big screen; up to six players join from their phones over the local network
 and play their turns from the phone. Shells matter: upgrades change a snail's shell, teams are
 told apart by shell colour, and cracks show as health drops. A research layer unlocks new
 weapons, armour and mobility. CPU players can fill empty seats.
@@ -11,13 +11,14 @@ weapons, armour and mobility. CPU players can fill empty seats.
 1. Download the installer for your OS from the [GitHub Releases](https://github.com/mpenn114/snails/releases) page: `.exe` (Windows), `.dmg` (macOS) or `.AppImage` (Linux).
 2. Install and launch it. The builds are unsigned, so Windows SmartScreen and macOS Gatekeeper warn on first launch; see [docs/troubleshooting.md](docs/troubleshooting.md#installing-an-unsigned-build) for the workarounds and for help if something goes wrong. Allow network access when the firewall asks.
 3. Put the host window on the TV. Each player scans the QR code with their phone camera (phones on the same Wi-Fi as the host, no app needed).
-4. Pick a name and team, tap Ready, and play.
+4. Pick a name and team, turn the phone sideways, tap Ready, and play. No phones? Choose **Play on this computer** or **Trials**.
 
 ## Development
 
 ```sh
 pnpm install
 pnpm dev     # server + display + controller
+pnpm build && pnpm --filter @snails/server start   # the game as players get it, TV at :3000/display/
 pnpm test    # also: pnpm lint, pnpm typecheck, pnpm build, pnpm ci
 ```
 
