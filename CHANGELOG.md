@@ -65,7 +65,8 @@ The Christmas edition: nearly everything has been rebuilt after two rounds of pl
 
 ### Performance
 
-- Medium quality is much lighter to draw and looks almost the same.
+- Medium quality draws less than half as much each frame and looks almost the same.
+- Slopes and cliffs no longer show dark dashes.
 - Graphics adapt to the machine, with a Quality setting (P on the TV) and a speed display (F3).
 - Much faster map loading and rematches, with a proper loading screen.
 
