@@ -232,11 +232,12 @@ export function createMatch(options: MatchOptions): MatchSetup {
       .list()
       .filter((t) => t.capstone)
       .map((t) => t.id);
+  const weapons = content.weapons;
   const sim = new Simulation({
     state,
     terrain: grid,
     rng,
-    weapons: content.weapons,
+    weapons,
     technologies: content.technologies,
   });
   const turnConfig = {
@@ -262,5 +263,5 @@ export function createMatch(options: MatchOptions): MatchSetup {
   if (settings.hazards === 'on') placeHazards(state, grid, settings.demo);
   faceEnemies(state.teams, grid);
   startTurn(state, turnConfig, () => undefined, { rng: rng.wind, config: windConfig });
-  return { sim, weapons: content.weapons, content, turnConfig };
+  return { sim, weapons, content, turnConfig };
 }
