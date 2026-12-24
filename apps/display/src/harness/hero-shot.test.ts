@@ -1,9 +1,7 @@
 import { createMatch, FIXED_DT, type GameSnapshot, type TerrainStyle } from '@snails/core';
-import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { harnessMatchOptions } from '../../../../apps/display/src/harness/fake-server.js';
-import { poseToPosition } from './camera-pose.js';
-import { cleanView, footing, HERO_OUTLINE, heroShot } from './hero-shot.js';
+import { harnessMatchOptions } from './fake-server';
+import { cleanView, footing, HERO_OUTLINE, heroShot, poseToPosition } from '@snails/render';
 
 const LENS = { fov: 50, aspect: 16 / 9 };
 
@@ -29,19 +27,23 @@ describe.each<TerrainStyle>(['canyon', 'island', 'highlands'])(
         );
         expect((off * 180) / Math.PI).toBeGreaterThanOrEqual(25);
         expect((off * 180) / Math.PI).toBeLessThanOrEqual(50);
-        const cam = new THREE.PerspectiveCamera(LENS.fov, LENS.aspect);
-        cam.position.copy(eye as THREE.Vector3);
-        cam.lookAt(shot.pose.target.x, shot.pose.target.y, shot.pose.target.z);
-        cam.updateMatrixWorld();
+        // Unit vectors of the camera: forward to the target, and up in the picture.
+        const t = shot.pose.target;
+        const d = shot.pose.distance;
+        const f = { x: (t.x - eye.x) / d, y: (t.y - eye.y) / d, z: (t.z - eye.z) / d };
+        const flat = Math.hypot(f.x, f.z);
+        const up = { x: (-f.x * f.y) / flat, y: flat, z: (-f.z * f.y) / flat };
+        const dot = (a: typeof f, b: typeof f): number => a.x * b.x + a.y * b.y + a.z * b.z;
+        const half = Math.tan((LENS.fov * Math.PI) / 360);
         // Height on screen of the drawn outline, -1 bottom to 1 top.
-        const ys = HERO_OUTLINE.map(
-          ([along, up]) =>
-            new THREE.Vector3(
-              feet.x + Math.cos(shot.facing) * along,
-              feet.y + up,
-              feet.z - Math.sin(shot.facing) * along,
-            ).project(cam).y,
-        );
+        const ys = HERO_OUTLINE.map(([along, lift]) => {
+          const p = {
+            x: feet.x + Math.cos(shot.facing) * along - eye.x,
+            y: feet.y + lift - eye.y,
+            z: feet.z - Math.sin(shot.facing) * along - eye.z,
+          };
+          return dot(p, up) / dot(p, f) / half;
+        });
         const share = (Math.max(...ys) - Math.min(...ys)) / 2;
         expect(share).toBeGreaterThanOrEqual(0.4);
         expect(share).toBeLessThanOrEqual(0.55);
