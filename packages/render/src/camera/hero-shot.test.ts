@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { harnessMatchOptions } from '../../../../apps/display/src/harness/fake-server.js';
 import { poseToPosition } from './camera-pose.js';
-import { cleanView, HERO_HEIGHT, heroShot } from './hero-shot.js';
+import { cleanView, footing, HERO_OUTLINE, heroShot } from './hero-shot.js';
 
 const LENS = { fov: 50, aspect: 16 / 9 };
 
@@ -21,6 +21,7 @@ describe.each<TerrainStyle>(['canyon', 'island', 'highlands'])(
       for (const hero of all) {
         const others = all.filter((n) => n !== hero).map((n) => n.position);
         const shot = heroShot(hero, others, LENS, sdf);
+        const feet = footing(hero.position, sdf);
         const eye = poseToPosition(shot.pose);
         const toEye = Math.atan2(-(eye.z - hero.position.z), eye.x - hero.position.x);
         const off = Math.abs(
@@ -32,17 +33,22 @@ describe.each<TerrainStyle>(['canyon', 'island', 'highlands'])(
         cam.position.copy(eye as THREE.Vector3);
         cam.lookAt(shot.pose.target.x, shot.pose.target.y, shot.pose.target.z);
         cam.updateMatrixWorld();
-        // Height on screen, -1 bottom to 1 top.
-        const y = (lift: number): number =>
-          new THREE.Vector3(hero.position.x, hero.position.y + lift, hero.position.z).project(cam)
-            .y;
-        const share = (y(HERO_HEIGHT) - y(0)) / 2;
+        // Height on screen of the drawn outline, -1 bottom to 1 top.
+        const ys = HERO_OUTLINE.map(
+          ([along, up]) =>
+            new THREE.Vector3(
+              feet.x + Math.cos(shot.facing) * along,
+              feet.y + up,
+              feet.z - Math.sin(shot.facing) * along,
+            ).project(cam).y,
+        );
+        const share = (Math.max(...ys) - Math.min(...ys)) / 2;
         expect(share).toBeGreaterThanOrEqual(0.4);
         expect(share).toBeLessThanOrEqual(0.55);
         // Below the title (top third) and clear of the bottom edge.
-        expect(y(HERO_HEIGHT)).toBeLessThan(0.4);
-        expect(y(0)).toBeGreaterThan(-0.9);
-        expect(cleanView(shot.pose, hero.position, shot.facing, others, sdf)).toBe(true);
+        expect(Math.max(...ys)).toBeLessThan(0.4);
+        expect(Math.min(...ys)).toBeGreaterThan(-0.9);
+        expect(cleanView(shot.pose, feet, shot.facing, others, sdf)).toBe(true);
       }
     });
   },

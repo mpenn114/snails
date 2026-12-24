@@ -6,7 +6,7 @@ import type { Lens } from './shot-math.js';
 /** Drawn height and reach of a snail, feet to eye tips and centre to nose (m). */
 export const HERO_HEIGHT = 1.74;
 /** Share of the frame height the winner fills. */
-export const HERO_SHARE = 0.47;
+export const HERO_SHARE = 0.39;
 /** The winner's middle sits this far below the middle of the frame, under the title. */
 const DROP = 0.1;
 /** Camera angles off the winner's nose, best first: a front three-quarter on either side. */
@@ -39,6 +39,14 @@ function open(a: Point3, b: Point3, upTo: number, sdf: SdfSampler): boolean {
   }
   return true;
 }
+
+/** The drawn outline, as metres ahead of the centre and above the ground. */
+export const HERO_OUTLINE = [
+  [1.1, 0],
+  [-1.2, 0],
+  [0.7, HERO_HEIGHT],
+  [-0.5, 1.5],
+] as const;
 
 /** Eyes, shell and flank of a snail shown facing `facing`. */
 export function heroPoints(feet: Point3, facing: number): Point3[] {
@@ -78,6 +86,14 @@ function blocks(eye: Point3, feet: Point3, other: Point3): boolean {
   return Math.hypot(other.x - eye.x - dx * t, other.z - eye.z - dz * t) < 1.2;
 }
 
+/** Where the snail is drawn standing: the ground under its (higher) collision centre. */
+export function footing(at: Point3, sdf: SdfSampler | undefined): Point3 {
+  for (let down = 0; sdf && down <= 1.5; down += 0.05) {
+    if (sdf(at.x, at.y - down, at.z) < 0) return { x: at.x, y: at.y - down, z: at.z };
+  }
+  return { ...at };
+}
+
 /** Picks the winner's portrait: as it stands if either side is clear, else it turns round. */
 export function heroShot(
   hero: Snail,
@@ -85,7 +101,7 @@ export function heroShot(
   lens: Lens,
   sdf: SdfSampler | undefined,
 ): HeroShot {
-  const feet = hero.position;
+  const feet = footing(hero.position, sdf);
   const shot = (facing: number, pose: CameraPose): HeroShot => ({ snailId: hero.id, facing, pose });
   for (const turn of TURNS) {
     const facing = hero.facing + (turn * Math.PI) / 8;

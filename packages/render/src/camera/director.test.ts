@@ -163,3 +163,13 @@ describe('the turn intro on a phone', () => {
     expect(run(touched, snap(), 0).kind).toBe('follow');
   });
 });
+
+describe('the victory portrait', () => {
+  it('is taken at once and held without moving', () => {
+    const d = new Director();
+    d.celebrate([snap().teams[0]!.snails[0]!.id]);
+    const first = run(d, snap(), 0.1);
+    expect(first.kind).toBe('victory');
+    expect(run(d, snap(), 4).pose).toEqual(first.pose);
+  });
+});
