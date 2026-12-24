@@ -27,7 +27,7 @@ The Christmas edition: nearly everything has been rebuilt after two rounds of pl
   and a puff shows when it cannot climb.
 - Far smoother movement: no more getting stuck, trembling, or spinning after your turn.
 - Point the stick and your snail turns and crawls that way.
-- Bigger maps, and snails start in open spots with a clear view.
+- Bigger maps. Snails start in open spots, facing somewhere they can see.
 - Highlands rebuilt with terraces, ramps and open starting spots.
 
 ### Weapons and matches

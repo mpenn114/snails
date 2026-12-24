@@ -30,6 +30,7 @@ const trackSockets = () => {
   Object.assign(window.WebSocket, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 });
 };
 
+const phones = [];
 try {
   const started = await startServer();
   server = started.server;
@@ -51,7 +52,6 @@ try {
     )
   ).trim();
 
-  const phones = [];
   for (const [i, team, name] of [
     [0, 'A', 'Ann'],
     [1, 'B', 'Bob'],
@@ -165,6 +165,18 @@ try {
   step('PASS');
 } catch (e) {
   console.error(`[e2e] FAIL: ${e.message}`);
+  if (process.env.E2E_SHOTS)
+    for (const [i, p] of phones.entries()) {
+      console.error(
+        `[e2e] ${p.name}: ${p.frames
+          .slice(-12)
+          .map((m) => m.type + (m.reason ?? m.code ?? m.message ?? ''))
+          .join(' ')}`,
+      );
+      await p.page
+        .screenshot({ path: `${process.env.E2E_SHOTS}/reconnect-fail-${process.pid}-${i + 1}.png` })
+        .catch(() => {});
+    }
   process.exitCode = 1;
 } finally {
   await browser?.close();
