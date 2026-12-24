@@ -88,7 +88,7 @@ export const CONTROLLER_MENU_CSS = `
 .lobby .settings label{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0;font-weight:700}
 .lobby .settings input:not([type=checkbox]){width:6em;min-height:44px;text-align:center}
 .lobby .settings select{max-width:60%}
-.lobby .dock{position:sticky;bottom:0;z-index:3;margin-top:auto;padding:8px 0 max(12px,env(safe-area-inset-bottom));background:linear-gradient(0deg,#1b2b3a 80%,transparent)}
+.lobby .dock{position:sticky;bottom:0;z-index:3;margin-top:auto;padding:8px 8px max(12px,env(safe-area-inset-bottom));border-radius:18px 18px 0 0;background:#1b2b3a;box-shadow:0 -6px 14px rgba(0,0,0,.35)}
 body:has(.join.lobby) .shell-battery{display:none!important}
 @media (max-height:480px){.lobby .dock{padding-top:4px;padding-bottom:max(6px,env(safe-area-inset-bottom))}.lobby .dock button{min-height:48px;font-size:var(--snl-text-m)}}
 .dock-row{display:flex;gap:10px}
@@ -98,13 +98,40 @@ body:has(.join.lobby) .shell-battery{display:none!important}
 .dock-row button[hidden]{display:none}
 @media (orientation:landscape) and (max-height:560px){
   .join:not(.lobby){flex-direction:row;align-items:center;gap:24px}
-  .join:not(.lobby)>.m-logo{width:44%}
+  .join:not(.lobby)>.m-logo{width:40%;flex:none}
+  .join:not(.lobby)>.field{flex:1 1 0;width:auto;min-width:0}
+  .join:not(.lobby) .field input{width:100%;min-width:0}
   .join:not(.lobby) .m-logo .snl-logo{width:100%}
   .join:not(.lobby)>.status{position:absolute;bottom:4px;left:0;right:0;max-width:none}
   .join.lobby{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row dense;align-content:start;align-items:start;column-gap:12px}
   .join.lobby>*{max-width:none;min-width:0}
   .lobby-top,.lobby .dock{grid-column:1/-1}
-  .lobby-top .brand{width:150px}
+  /* The tall team card fills the right side; only the flexible row takes up its spare height. */
+  .join.lobby{grid-template-rows:auto auto auto auto 1fr}
+  .join.lobby .mine{grid-column:2;grid-row:2/span 4}
+  .join.lobby .cpu-panel,.join.lobby .quick,.join.lobby .settings{grid-column:1/-1}
+  .join.lobby .presets{grid-template-columns:repeat(3,1fr)}
+  /* One slim header beside the toolbar and one slim dock, so the settings get the height. */
+  .join.lobby{padding-top:0;row-gap:8px}
+  .lobby-top{position:sticky;top:0;z-index:3;height:calc(env(safe-area-inset-top) + 64px);box-sizing:border-box;margin:0 -14px;padding:env(safe-area-inset-top) 296px 0 14px;justify-content:flex-start;gap:10px;background:#2f2650;box-shadow:0 4px 10px rgba(0,0,0,.3)}
+  .lobby-top .brand{width:78px;flex:none}
+  .roompill{flex-direction:row;align-items:center;gap:8px;min-width:0}
+  .roompill .room{font-size:var(--snl-text-l);padding:2px 4px 2px 10px}
+  .roompill a{font-size:var(--snl-text-xs);line-height:1.1}
+  .join.lobby .dock{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;column-gap:10px;padding:6px 8px max(6px,env(safe-area-inset-bottom))}
+  .join.lobby .dock .pace,.join.lobby .dock .status{grid-column:1;margin:0;min-height:0;text-align:left;font-size:var(--snl-text-xs);line-height:1.25}
+  .join.lobby .dock-row{grid-column:2;grid-row:1/span 2;align-items:center}
+  .join.lobby .dock-row button{flex:none;min-height:48px;padding:6px 18px;font-size:var(--snl-text-m);white-space:nowrap}
+}
+@media (orientation:landscape) and (max-width:720px){.join.lobby .snailnames input,.join.lobby .teamname{padding-left:8px;padding-right:6px}}
+/* The keyboard is up: name, code and Join must all fit in what is left. */
+@media (orientation:landscape) and (max-height:300px){
+  .join:not(.lobby){justify-content:flex-start;padding:6px 14px}
+  .join:not(.lobby)>.m-logo,.join:not(.lobby) .field h2{display:none}
+  .join:not(.lobby) .field{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:10px}
+  .join:not(.lobby) .field button{grid-column:1/-1;min-height:48px}
+  .join:not(.lobby) #name,.join:not(.lobby) #room{min-height:48px}
+  body:has(.join:not(.lobby)) .a11y-btn{display:none!important}
 }
 @media (max-width:380px){.snailnames{grid-template-columns:1fr}.join{gap:10px}.lobby .colours .pick{width:40px;min-width:40px;min-height:40px}}
 @media (prefers-reduced-motion:reduce){.join button{transition:none}.join .field,.team-line .m-dot,.lobby .roster li{animation:none}}
