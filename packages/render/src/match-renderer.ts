@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { VictoryStage } from './camera/victory-stage.js';
 import { SdfGrid } from '@snails/core';
 import type { GameSnapshot, SimEvent, TerrainStyle } from '@snails/core';
 import { createPrewarm, type LoadTask, type Prewarm } from './prewarm.js';
@@ -127,6 +128,7 @@ interface Built {
 
 /** Composes view, terrain, snails, effects and camera, driven purely by data. */
 export class MatchRenderer {
+  private stage: VictoryStage | null = null;
   private built: Built | null = null;
   private size: { w: number; h: number } | null = null;
   private tier: QualityTier | null = null;
@@ -307,6 +309,7 @@ export class MatchRenderer {
     b.view.loop.setTimeScale((dt) => b.cinema.warp.advance(dt));
     add((dt, s, real = dt) => {
       b.cinema.update(real);
+      this.stage?.update(b.rig, this.snailLayer, b.props);
       const scene = /^(intro|establish|chase|replay)$/.test(b.rig.shotName ?? '');
       if (this.snailLayer) this.snailLayer.quiet = scene || b.cinema.replaying;
       b.rig.update(real, s);
@@ -366,7 +369,6 @@ export class MatchRenderer {
 
   /** Fans events out to the terrain replica and explosion effects. */
   handleEvents(events: readonly SimEvent[]): void {
-    // Before the carve: ends a replay the match has moved past and remembers the ground.
     this.built?.cinema.before(events);
     const live = this.buffer.getState()?.snapshot ?? null;
     this.built?.rig.director?.events(events, live);
@@ -393,10 +395,7 @@ export class MatchRenderer {
     this.built?.cinema.stop();
     this.built?.rig.setMode('follow');
     this.built?.rig.director?.celebrate(snailIds);
-    for (const id of snailIds) {
-      const mesh = this.snailLayer?.get(id);
-      if (mesh) mesh.unlabelled = true;
-    }
+    this.stage = new VictoryStage(snailIds, this.facing);
   }
 
   /** Share of the frame height a bottom bar covers; shots sit above it. */
@@ -468,6 +467,7 @@ export class MatchRenderer {
   private teardown(): void {
     const b = this.built;
     this.built = null;
+    this.stage = this.stage?.end() ?? null;
     this.buffer.reset();
     if (!b) return;
     for (const r of b.removers) r();

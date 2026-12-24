@@ -29,6 +29,15 @@ function record(tally: MatchTally): Achievement[] {
   return result.fresh;
 }
 
+/** Longest a pop-up earned at the end of a match waits for the awards screen (ms). */
+const HOLD_MS = 20000;
+
+/** Shows a pop-up once the awards screen is up, or after {@link HOLD_MS} if it never is. */
+function afterAwards(show: () => void, waited = 0): void {
+  if (waited >= HOLD_MS || document.querySelector('.victory:not([hidden]) .awards')) return show();
+  setTimeout(() => afterAwards(show, waited + 250), 250);
+}
+
 function toast(stack: HTMLElement, a: Achievement): void {
   const el = document.createElement('div');
   el.className = 'pf-toast';
@@ -85,7 +94,10 @@ export function mountProfile(
       if (tally && !done) {
         last = tally;
         done = tally.ended;
-        record(last).forEach((a) => toast(stack, a));
+        const fresh = record(last);
+        const show = (): void => fresh.forEach((a) => toast(stack, a));
+        if (tally.ended) afterAwards(show);
+        else show();
       } else if (m.type === 'trialState' && m.status === 'won') {
         record(emptyTally()).forEach((a) => toast(stack, a));
       }

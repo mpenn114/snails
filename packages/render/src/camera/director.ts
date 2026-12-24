@@ -1,5 +1,7 @@
 import type { GameSnapshot, SimEvent } from '@snails/core';
 import type { CameraPose, Point3 } from './camera-pose.js';
+import { portraitOf, type HeroShot } from './hero-shot.js';
+import { TURN } from './shot-turns.js';
 import * as shots from './director-shots.js';
 import type { ShotContext } from './director-shots.js';
 import { keepAboveWater, sideYaw } from './shot-math.js';
@@ -63,20 +65,6 @@ interface Held {
   snailId?: string;
 }
 
-/** How far each shot may swing its yaw to find a clear view (chase and aim keep their side). */
-const TURN: Partial<Record<ShotKind, number>> = {
-  aim: 0.4,
-  chase: 0.4,
-  follow: 0.8,
-  replay: 0.8,
-  impact: 0.8,
-  intro: Math.PI,
-  reaction: Math.PI,
-  drown: Math.PI,
-  crate: Math.PI,
-  victory: Math.PI,
-};
-
 const SMOOTH: Record<ShotKind, number> = {
   follow: 0.5,
   establish: 0.8,
@@ -98,6 +86,7 @@ export class Director {
   private queue: Held[] = [];
   private aimPath: readonly Point3[] | null = null;
   private winners: string[] | null = null;
+  private hero: HeroShot | null = null;
   private side = 1;
   private axis: { from: Point3; to: Point3 } | null = null;
   private activeId: string | null = null;
@@ -147,6 +136,7 @@ export class Director {
   /** Switches to the heroic victory shot of these snails. */
   celebrate(snailIds: readonly string[]): void {
     this.winners = [...snailIds];
+    this.hero = null;
     this.held = null;
     this.queue = [];
   }
@@ -487,13 +477,16 @@ export class Director {
 
   private victory(s: GameSnapshot, ctx: ShotContext): CameraPose | null {
     if (!this.winners) return null;
-    const winners = this.winners.flatMap((id) => {
-      const f = shots.findSnail(s, id);
-      // The ids are the living winners; a lagging snapshot's flags do not overrule them.
-      return f ? [f.snail] : [];
-    });
-    if (winners.length === 0) return shots.widePose(s, this.clock * 0.1, ctx, 0.3);
-    const swing = this.still ? 0 : Math.sin(this.clock * 0.25) * 0.35;
-    return shots.victoryPose(winners, swing, ctx);
+    // Chosen once and held: the picture is a portrait, not a fly-round.
+    if (!this.hero) {
+      this.hero = portraitOf(s, this.winners, ctx.lens, ctx.sdf);
+      if (!this.hero) return shots.widePose(s, this.clock * 0.1, ctx, 0.3);
+    }
+    return this.hero.pose;
+  }
+
+  /** The winner on show and the way it is turned to face the camera (null before the portrait). */
+  get portrait(): HeroShot | null {
+    return this.winners ? this.hero : null;
   }
 }

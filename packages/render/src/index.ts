@@ -21,6 +21,7 @@ export * from './terrain/terrain-shader.js';
 export * from './terrain/rebuild-scheduler.js';
 export * from './camera/damping.js';
 export * from './camera/camera-pose.js';
+export * from './camera/hero-shot.js';
 export * from './camera/follow-tracker.js';
 export * from './camera/camera-rig.js';
 export * from './camera/director.js';

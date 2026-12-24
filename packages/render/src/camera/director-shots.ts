@@ -270,28 +270,6 @@ export function widePose(
   return fit;
 }
 
-/** Low heroic view of the winners from in front of the hero, with sky above for the title card. */
-export function victoryPose(
-  winners: readonly Snail[],
-  swing: number,
-  ctx: ShotContext,
-): CameraPose {
-  const hero = winners[0] as Snail;
-  const near = winners.filter(
-    (w) => Math.hypot(w.position.x - hero.position.x, w.position.z - hero.position.z) < 9,
-  );
-  const points = near.flatMap((w) => [headOf(w.position, 1.4), headOf(w.position, 0)]);
-  const pose = fitPoints(points, {
-    yaw: -hero.facing + 0.35 + swing,
-    pitch: 0.1,
-    lens: ctx.lens,
-    minDistance: 7.5,
-    maxDistance: 13,
-    margin: 0.55,
-  });
-  return pose;
-}
-
 /** The closest living snail to a spot, other than `except`. */
 export function nearestSnail(s: GameSnapshot, at: Point3, except?: string): Point3 | null {
   const gap = (p: Point3): number => Math.hypot(p.x - at.x, p.z - at.z);

@@ -1,3 +1,5 @@
+import type { TerrainStyle } from '@snails/core';
+import type { MoodName } from '@snails/render';
 import { createMatch, FIXED_DT, type GameSnapshot } from '@snails/core';
 import type { MatchRenderer } from '@snails/render';
 import { harnessMatchOptions } from './fake-server';
@@ -27,7 +29,10 @@ function holdTimers(): void {
 
 function build(d: DemoDeps): Scene {
   const teams = Number(new URLSearchParams(location.search).get('teams') ?? 4);
-  const options = harnessMatchOptions({ seed: 7, teams });
+  const query = new URLSearchParams(location.search);
+  const style = (query.get('style') ?? 'island') as TerrainStyle;
+  const mood = (query.get('mood') ?? undefined) as MoodName | undefined;
+  const options = harnessMatchOptions({ seed: 7, teams, style });
   const sim = createMatch(options).sim;
   for (let i = 0; i < 150; i++) sim.step(FIXED_DT);
   const s = sim.snapshot();
@@ -39,7 +44,12 @@ function build(d: DemoDeps): Scene {
     turnNumber: 9,
     timeRemaining: 23,
   };
-  d.renderer.init({ grid: sim.terrain, waterLevel: s.terrain.waterLevel });
+  d.renderer.init({
+    grid: sim.terrain,
+    waterLevel: s.terrain.waterLevel,
+    mapStyle: style,
+    ...(mood ? { mood } : {}),
+  });
   d.broadcast.start({
     suddenDeathRound: 4,
     roster: {
@@ -95,9 +105,15 @@ function combat(d: DemoDeps, { s, model }: Scene): void {
 
 function victory(d: DemoDeps, { s, model }: Scene, awards: boolean): void {
   demoWounds(s);
+  // `?winner=n` picks the winning team, to check its colour in the victory shot.
+  const won = s.teams[Number(new URLSearchParams(location.search).get('winner') ?? 0)]!;
+  const mate = won.snails[1];
+  if (mate) Object.assign(mate, { alive: false, health: 0 });
+  d.renderer.pushSnapshot(s);
   d.broadcast.update(model());
   d.broadcast.events(demoHistory(s));
-  d.broadcast.update(model({ winner: { name: s.teams[0]!.name, colour: s.teams[0]!.colour } }));
+  d.broadcast.update(model({ winner: { name: won.name, colour: won.colour } }));
+  d.renderer.celebrate(won.snails.filter((n) => n.alive).map((n) => n.id));
   if (awards) d.broadcast.skip();
 }
 

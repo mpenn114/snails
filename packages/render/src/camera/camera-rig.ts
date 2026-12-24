@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { CinematicShot, FreeCameraInput } from './rig-inputs.js';
 import { looseProps } from './loose-props';
 import type { GameSnapshot } from '@snails/core';
 import type { FrameUpdater, RenderState } from '../render-loop.js';
@@ -18,6 +19,7 @@ import {
 import {
   eyePose,
   pullOutOfRock,
+  liftOutOfRock,
   resolveOcclusion,
   type OcclusionOptions,
   type SdfSampler,
@@ -32,24 +34,7 @@ import { judgeView, ViewSolver, type Occluder } from './viewpoint.js';
 /** Camera behaviour. */
 export type CameraMode = 'follow' | 'free' | 'cinematic' | 'eye';
 
-/** Scripted shot for cinematic mode. */
-export type CinematicShot =
-  | { kind: 'orbit'; center: Point3; distance: number; pitch: number; rate: number }
-  | {
-      kind: 'overview';
-      rate: number;
-      /** Horizontal span (m) to fit; default: the bounds. */ extent?: number;
-    };
-
-/** Input deltas for free mode (already scaled by the caller: radians, metres, log-zoom). */
-export interface FreeCameraInput {
-  /** x = yaw delta, y = pitch delta (radians). */
-  orbitDelta?: { x: number; y: number };
-  /** x = right, y = forward along the ground (metres). */
-  panDelta?: { x: number; y: number };
-  /** Positive zooms out; distance is scaled by exp(zoomDelta). */
-  zoomDelta?: number;
-}
+export type { CinematicShot, FreeCameraInput };
 
 /** Rig configuration; every field is optional. */
 export interface CameraRigOptions {
@@ -112,11 +97,6 @@ const MAX_SPEED = { tx: 30, ty: 18, tz: 30, yaw: 2.2, pitch: 0.9, dist: 30 };
 
 type Axis = 'tx' | 'ty' | 'tz' | 'yaw' | 'pitch' | 'dist';
 const AXES: readonly Axis[] = ['tx', 'ty', 'tz', 'yaw', 'pitch', 'dist'];
-
-/** A framed centre can fall inside a hill; lifts it out or the camera collapses onto it. */
-function liftOutOfRock(target: Point3, sdf: SdfSampler): void {
-  for (let i = 0; i < 24 && sdf(target.x, target.y, target.z) < 0.7; i++) target.y += 0.5;
-}
 
 /** Follow, free and cinematic camera with damped smoothing; free input via `applyInput`. */
 export class CameraRig {
@@ -286,7 +266,11 @@ export class CameraRig {
     this.shake.update(dt);
     this.applyPunch(dt);
     this.applyToCamera();
-    const live = this.currentMode === 'follow' && this.directed !== null && !this.walking;
+    const live =
+      this.currentMode === 'follow' &&
+      this.directed !== null &&
+      !this.walking &&
+      this.shotKind !== 'victory';
     this.watch.check(this.camera.position, this.pose().target, live, dt);
   }
 
@@ -360,6 +344,12 @@ export class CameraRig {
     this.directed = frame.smooth;
     const walked = this.walkPose(dt, frame.kind, snapshot);
     if (walked) return walked;
+    // The winner's portrait is already placed and checked: cut to it and hold it.
+    if (frame.kind === 'victory') {
+      if (this.shotKind !== 'victory') this.needsSnap = true;
+      this.shotKind = frame.kind;
+      return frame.pose;
+    }
     if (frame.cut) this.needsSnap = true;
     const tall = 2 * Math.tan(THREE.MathUtils.degToRad(this.baseFov) / 2) * frame.pose.distance;
     frame.pose.target.y += (frame.headroom - this.bottomInset) * tall;
@@ -379,13 +369,13 @@ export class CameraRig {
       ...(maxScale ? { maxScale } : {}),
       ...(frame.kind === 'impact' ? { maxPitch: 0.87 } : {}),
       // Portraits want sky or distance behind them, not a wall.
-      open: ['victory', 'intro', 'reaction'].includes(frame.kind),
+      open: ['intro', 'reaction'].includes(frame.kind),
     };
     const turn = frame.turn > 0 ? frame.turn : Math.PI;
     const pose = this.solver.solve(frame.kind, frame.pose, query, turn, dt).pose;
     this.shotKind = frame.kind;
     this.enclosedFlag = !judgeView(pose, query).valid;
-    this.watch.aim(pose, { ...query, open: frame.kind === 'victory' });
+    this.watch.aim(pose, query);
     return pose;
   }
 

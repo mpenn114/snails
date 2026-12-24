@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createMatch, type MatchSettingsInput, type Snail, type Vec3 } from '@snails/core';
 import type { CameraPose } from './camera-pose.js';
+import { heroShot } from './hero-shot.js';
 import * as shots from './director-shots.js';
 import { judgeView, offsetPose, pickOffset, type ViewQuery } from './viewpoint.js';
 
@@ -62,7 +63,7 @@ function kinds(a: Snail, b: Snail, ctx: shots.ShotContext) {
       ? { chase: [shots.chasePose(mid, to, to, axis, 1, ctx), [mid, shots.headOf(to, 0.5)]] }
       : {}),
     impact: [shots.impactPose(to, 3, [to], 0, ctx), [shots.headOf(to, 0.8)]],
-    victory: [shots.victoryPose([a], 0, ctx), body(from)],
+    victory: [heroShot(a, [], ctx.lens, ctx.sdf).pose, body(from)],
   } as const;
 }
 
