@@ -95,8 +95,8 @@ export class SnailLayer {
   private readonly calm: boolean;
   private readonly shots = new ShotTracker();
   private readonly steep = new SteepHintFade();
-  /** True while a replay is on screen: climbing advice is only for live steering. */
-  replaying = false;
+  /** True during intros, chases and replays: climbing advice is only for live steering. */
+  quiet = false;
 
   constructor(opts: SnailLayerOptions = {}) {
     this.assets = new SnailAssets(opts.tier ? { tier: opts.tier } : {});
@@ -256,7 +256,7 @@ export class SnailLayer {
     this.debris.advance(dt);
     // Not while its player looks out of it: aiming needs a clear picture, not climbing advice.
     const steered = views.find((v) => v.isActive && v.alive && !v.bare);
-    this.steep.update(dt, steered, this.replaying || this.threats.length > 0);
+    this.steep.update(dt, steered, this.quiet || this.threats.length > 0);
     this.syncFlowers(views);
     this.declutterDirty = true;
     this.declutter();

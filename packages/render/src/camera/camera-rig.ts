@@ -80,6 +80,8 @@ export interface CameraRigOptions {
   occlusion?: OcclusionOptions;
   /** Movement shots use the calm {@link WalkCamera} (phones). */
   walkFollow?: boolean;
+  /** Short turn intro for phones (see the director). */
+  introSeconds?: number;
   /** Shot used when entering cinematic mode. */
   shot?: CinematicShot;
   /** Multiplies every smoothing time (reduced motion slows pans); default 1. */
