@@ -35,10 +35,13 @@ describe('replay', () => {
   it('detects a tampered command', () => {
     const { replay } = record(7);
     const copy = JSON.parse(JSON.stringify(replay)) as Replay;
-    const idx = copy.commands.findIndex((c) => c.command.type === 'aim');
-    expect(idx).toBeGreaterThanOrEqual(0);
-    const cmd = copy.commands[idx]?.command as unknown as { power: number };
-    cmd.power = cmd.power > 0.5 ? cmd.power - 0.3 : cmd.power + 0.3;
+    // Every aim is altered: with snails far apart, any one shot may miss either way.
+    const aims = copy.commands.filter((c) => c.command.type === 'aim');
+    expect(aims.length).toBeGreaterThan(0);
+    for (const { command } of aims) {
+      const cmd = command as unknown as { power: number };
+      cmd.power = cmd.power > 0.5 ? cmd.power - 0.3 : cmd.power + 0.3;
+    }
     const result = playReplay(copy);
     expect(result.matches).toBe(false);
     expect(result.actualChecksum).not.toBe(result.expectedChecksum);
