@@ -217,6 +217,8 @@ export interface SnailMotion {
   speed?: number;
   /** Seconds spent pushing without getting anywhere. */
   push?: number;
+  /** Where the last crawl step started, to notice a step straight back to it. */
+  from?: Vec3;
   /** Seconds held back at a deadly edge. */
   edge?: number;
   /** Pulling up over a ledge or out of a hole. */
