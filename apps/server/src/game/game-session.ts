@@ -9,6 +9,7 @@ import {
   type WeaponLaunchSpec,
   getAim,
   weaponAvailability,
+  paceForTeams,
 } from '@snails/core';
 import {
   encodeEventBatch,
@@ -84,6 +85,8 @@ export interface SessionCallbacks {
 /** Options for {@link GameSession}. */
 export interface GameSessionOptions extends SessionCallbacks {
   settings: MatchSettingsInput;
+  /** Index of the team that moves first (default 0). */
+  firstTeam?: number;
   teams: SessionTeam[];
   terrain?: Partial<TerrainParams>;
   weapons?: WeaponDefinition[];
@@ -146,7 +149,8 @@ export class GameSession {
 
   /** @throws Error if the terrain cannot host all snails. */
   constructor(private readonly opts: GameSessionOptions) {
-    this.settings = MatchSettings.parse(opts.settings);
+    // The same pacing the lobby shows, so turn timers and warnings match the sim.
+    this.settings = paceForTeams(MatchSettings.parse(opts.settings), opts.teams.length);
     this.clock = opts.clock ?? realClock;
     this.snapshotEvery = Math.max(1, Math.round(1 / (FIXED_DT * (opts.snapshotHz ?? 20))));
     this.maxSteps = Math.max(1, opts.maxStepsPerFrame ?? 8);
@@ -166,6 +170,7 @@ export class GameSession {
       opts.trial?.create(content) ??
       createMatch({
         seed: this.settings.seed,
+        firstTeam: opts.firstTeam ?? 0,
         terrain: this.terrainParams,
         settings: this.settings,
         winds: content.winds.list(),

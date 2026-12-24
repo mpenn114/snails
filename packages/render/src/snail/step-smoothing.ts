@@ -5,13 +5,13 @@
 import type { TiltVec } from './terrain-tilt.js';
 
 /** Fastest a grounded snail is drawn moving of its own accord (m/s). */
-const CRAWL_LIMIT = 3;
+const CRAWL_LIMIT = 2.2;
 /** Speed at which the drawn snail catches up (m/s). */
-const CATCH_UP = 1;
+const CATCH_UP = 0.8;
 /** A move further than this (m) in one frame is a teleport and is shown as one. */
 const TELEPORT = 1;
 
-/** Keeps each drawn snail's short lag behind sudden steps. */
+/** Remembers how far each snail is drawn behind its simulated place. */
 export class StepSmoother {
   private readonly last = new Map<string, { at: TiltVec; lag: TiltVec }>();
 

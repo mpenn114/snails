@@ -16,7 +16,6 @@ import { registerResearch } from '../research/research-system.js';
 import { registerCrates } from '../crate/crate-system.js';
 import { moveCommandHandler, movementSystem } from '../movement/movement.js';
 import { snailSeparationSystem } from '../movement/snail-collision.js';
-import { facingToward } from '../entities/snail.js';
 import { RngStreams } from '../rng-streams.js';
 import { registerObjects } from '../objects/object-system.js';
 import { placeHazards } from '../objects/placement.js';
@@ -49,6 +48,7 @@ import {
 import { initHill, registerHill } from '../rules/hill.js';
 import { registerLingeringEffects } from './lingering.js';
 import { Simulation } from './simulation.js';
+import { faceEnemies } from './start-facing.js';
 import { DEFAULT_WIND_CONFIG, midFlightWindSystem, type WindConfig } from './wind.js';
 
 /** One team in {@link MatchOptions}; snail ids are `<teamId>:<index>`. */
@@ -96,6 +96,8 @@ export interface MatchOptions {
   settings?: MatchSettingsInput;
   /** Wind definitions the `wind` setting picks from (`base:<preset>`); without them it is ignored. */
   winds?: readonly WindDefinition[];
+  /** Index of the team that takes the first turn (default 0). */
+  firstTeam?: number;
 }
 
 /** Result of {@link createMatch}. */
@@ -127,16 +129,6 @@ function buildTeams(teams: MatchTeamOptions[], points: Vec3[], s: MatchSettings)
       return { id: `${t.id}:${i}`, name, position, maxHealth: s.startingHealth };
     }),
   }));
-}
-
-function faceEnemies(sim: Simulation): void {
-  for (const team of sim.state.teams) {
-    const enemies = sim.state.teams.filter((t) => t.id !== team.id).flatMap((t) => t.snails);
-    if (enemies.length === 0) continue;
-    const cx = enemies.reduce((a, e) => a + e.position.x, 0) / enemies.length;
-    const cz = enemies.reduce((a, e) => a + e.position.z, 0) / enemies.length;
-    for (const s of team.snails) s.facing = facingToward(s.position, { x: cx, y: 0, z: cz });
-  }
 }
 
 /** Weapons demo stock: 99 of every weapon, overridden by the `startingLoadout` setting. */
@@ -202,6 +194,12 @@ function spawnPoints(
   return points;
 }
 
+/** Gives every team an empty research state (Research Race needs one even with research off). */
+function openResearch(state: MatchSetup['sim']['state'], settings: MatchSettings): void {
+  state.research = settings.research === 'off' ? 'on' : settings.research;
+  for (const team of state.teams) team.research = emptyTeamResearch();
+}
+
 /**
  * Builds a ready-to-run match: generates terrain from the `terrain` RNG stream, places snails
  * on spawn points (facing the enemy centroid), registers handlers and systems in order
@@ -219,16 +217,14 @@ export function createMatch(options: MatchOptions): MatchSetup {
   const points = spawnPoints(options, grid, descriptor, total, rng);
   const state = createInitialState({
     seed: options.seed,
+    firstTeam: options.firstTeam ?? 0,
     teams: buildTeams(options.teams, points, settings),
     terrain: descriptor,
   });
   const loadout = { ...demoLoadout(options.weapons, settings), ...options.loadout };
   for (const team of state.teams) team.inventory = initialInventory(options.weapons, loadout);
   const race = settings.mode === 'researchRace';
-  if (settings.research !== 'off' || race) {
-    state.research = settings.research === 'off' ? 'on' : settings.research;
-    for (const team of state.teams) team.research = emptyTeamResearch();
-  }
+  if (settings.research !== 'off' || race) openResearch(state, settings);
   if (settings.demo) for (const team of state.teams) team.researched = gatedTechs(options.weapons);
   const content = buildMatchContent(options);
   if (race)
@@ -265,7 +261,7 @@ export function createMatch(options: MatchOptions): MatchSetup {
   registerResearch(sim, content);
   if (settings.mode === 'kingOfTheHill') registerHill(sim);
   if (settings.hazards === 'on') placeHazards(state, grid, settings.demo);
-  faceEnemies(sim);
+  faceEnemies(state.teams, grid);
   startTurn(state, turnConfig, () => undefined, { rng: rng.wind, config: windConfig });
   return { sim, weapons, content, turnConfig };
 }

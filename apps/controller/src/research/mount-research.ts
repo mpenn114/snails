@@ -2,6 +2,7 @@ import type { TechnologyDefinition } from '@snails/core';
 import { findMyTeam, findMyTeams } from '../controls/my-turn';
 import type { ControllerClient } from '../net/client';
 import { createNudge, nudgePicks } from './nudge';
+import { createScout, renderScoutReport, type RivalReport } from './scout-report';
 import { actingTeam, createHoldReveal } from './hold-reveal';
 import type { HoldReveal } from './hold-reveal';
 import { buildResearchModel } from './research-model';
@@ -83,6 +84,7 @@ export function mountResearch(
   const actions = researchActions(client, view, () => render());
   const paint = createPainter(dom, actions, view, who);
   const reminder = createReminder(parent, dom, actions.queue, who, picksOf(store, techs));
+  const scout = createScout(client, store.entry, techName(techs), () => render());
   const render = (): void => {
     const id = team();
     const on = store.setting !== 'off' && id !== null;
@@ -95,7 +97,7 @@ export function mountResearch(
       shown && id !== null
         ? buildResearchModel({ setting: store.setting, entry: store.entry(id), techs })
         : null;
-    paint(model, shown);
+    paint(model, shown, shown ? scout.report(id) : null);
   };
   function setOpen(v: boolean): void {
     open = v;
@@ -122,6 +124,7 @@ export function mountResearch(
     offs();
     offHold();
     reminder.dispose();
+    scout.dispose();
     dom.dispose();
   };
 }
@@ -135,16 +138,22 @@ function createPainter(
   actions: ViewActions,
   view: ViewState,
   who: Who,
-): (model: ResearchModel | null, shown: boolean) => void {
+): (model: ResearchModel | null, shown: boolean, rivals: RivalReport[] | null) => void {
   let drawn = '';
-  return (model, shown) => {
-    const key = JSON.stringify([model, shown, view, who.hotSeat]);
+  let unfolded = false;
+  return (model, shown, rivals) => {
+    const key = JSON.stringify([model, shown, view, who.hotSeat, rivals]);
     if (key === drawn) return;
     drawn = key;
     const calc = dom.screen.querySelector('.rs-calc');
     if (calc) calc.textContent = shown ? 'Research' : 'Research (private)';
     if (model) renderResearch(dom.screen, model, actions, view);
     else clearResearch(dom.screen);
+    dom.screen.querySelector('.rs-scout')?.remove();
+    if (model && rivals) {
+      const card = renderScoutReport(rivals, unfolded, (open) => (unfolded = open));
+      dom.screen.querySelector('.rs-queue')?.after(card);
+    }
     if (who.hotSeat && dom.holdBtn.parentElement !== dom.screen) dom.screen.append(dom.holdBtn);
   };
 }

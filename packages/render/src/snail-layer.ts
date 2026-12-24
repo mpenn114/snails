@@ -251,7 +251,8 @@ export class SnailLayer {
       this.debris.forget(id);
     }
     this.debris.advance(dt);
-    hintSteepGround(views.find((v) => v.isActive && v.alive));
+    // Not while its player looks out of it: aiming needs a clear picture, not climbing advice.
+    hintSteepGround(views.find((v) => v.isActive && v.alive && !v.bare));
     this.syncFlowers(views);
     this.declutterDirty = true;
     this.declutter();

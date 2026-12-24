@@ -48,16 +48,27 @@ function viewerHas(snap: Snapshot, viewerTeams: readonly string[], wanted: strin
   );
 }
 
+/** Whether one of the viewer's teams has researched a way to see rivals' plans. */
+export function seesRivals(snap: Snapshot, viewerTeams: readonly string[]): boolean {
+  return viewerHas(snap, viewerTeams, SEES_RESEARCH);
+}
+
 /**
  * Removes private research data a viewer may not see. `viewerTeams` is the set of teams the
  * recipient controls: empty for a display, one team for a controller, several for a hot-seat phone.
- * `screen` marks the TV, which shows what every team is researching.
+ * `screen` marks the TV, which shows what every team is researching. `scout` marks a controller
+ * whose team has Scouting Mist: only those phones (and the TV) hear rivals' weapon stock.
  */
 export function filterMessage(
   msg: ServerMessage,
   viewerTeams: readonly string[],
   screen = false,
+  scout = false,
 ): ServerMessage {
+  if (msg.type === 'inventory')
+    return screen || scout
+      ? msg
+      : { ...msg, teams: msg.teams.filter((t) => viewerTeams.includes(t.teamId)) };
   if (msg.type === 'snapshot') return filterSnapshot(msg, viewerTeams, screen);
   if (msg.type === 'eventBatch') {
     if (!msg.events.some(isHiddenFrom(viewerTeams))) return msg;
@@ -75,7 +86,7 @@ export function filterSnapshot(
   const { nextWind, ...rest } = snap;
   const out: Snapshot = nextWind && viewerHas(snap, viewerTeams, SEES_NEXT_WIND) ? snap : rest;
   if (!out.teams) return out;
-  const scout = viewerHas(snap, viewerTeams, SEES_RESEARCH);
+  const scout = seesRivals(snap, viewerTeams);
   return {
     ...out,
     teams: out.teams.map((t) => {

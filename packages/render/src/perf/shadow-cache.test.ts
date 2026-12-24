@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { CACHED_REFRESH_FRAMES, createShadowSchedule } from './shadow-cache.js';
+import { CACHED_REFRESH_FRAMES, MIN_REDRAW_FRAMES, createShadowSchedule } from './shadow-cache.js';
 
 function setup(staticShadows: boolean) {
   const roots = {
@@ -33,7 +33,10 @@ describe('shadow schedule', () => {
     for (let i = 1; i < CACHED_REFRESH_FRAMES; i++) expect(frame()).toBe(false);
     expect(frame()).toBe(true);
     roots.terrain.add(new THREE.Mesh(new THREE.BoxGeometry()));
-    expect(frame()).toBe(true);
+    // Not at once: a stream of remeshed chunks must not redraw the map every frame.
+    let waited = 0;
+    while (!frame()) waited++;
+    expect(waited).toBe(MIN_REDRAW_FRAMES - 1);
     expect(frame()).toBe(false);
   });
 

@@ -1,7 +1,9 @@
 import type * as THREE from 'three';
 
 /** With cached shadows the map is also redrawn this often, for props that fall or are removed. */
-export const CACHED_REFRESH_FRAMES = 30;
+export const CACHED_REFRESH_FRAMES = 60;
+/** Ground remeshes (craters, detail levels) redraw it no more often than this. */
+export const MIN_REDRAW_FRAMES = 15;
 
 /** Changes whenever ground is remeshed or a prop or object appears or goes. */
 export function staticSignature(terrain: THREE.Object3D, effects: THREE.Object3D): number {
@@ -41,7 +43,8 @@ export function createShadowSchedule(
   shadowMap: { autoUpdate: boolean; needsUpdate: boolean },
 ): (every: number) => void {
   let frame = 0;
-  let signature = -1;
+  let drawn = -1;
+  let at = 0;
   return (every) => {
     if (!view.quality.shadows) return;
     shadowMap.autoUpdate = false;
@@ -49,9 +52,16 @@ export function createShadowSchedule(
     let due: boolean;
     if (view.quality.staticShadows) {
       const next = staticSignature(terrain, effects);
-      due = next !== signature || frame % (CACHED_REFRESH_FRAMES * every) === 0;
-      signature = next;
-      if (due) dropMovingCasters(entities, effects);
+      const since = frame - at;
+      due =
+        drawn === -1 ||
+        since >= CACHED_REFRESH_FRAMES * every ||
+        (next !== drawn && since >= MIN_REDRAW_FRAMES * every);
+      if (due) {
+        drawn = next;
+        at = frame;
+        dropMovingCasters(entities, effects);
+      }
     } else due = frame % every === 0;
     if (due) shadowMap.needsUpdate = true;
     frame++;

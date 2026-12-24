@@ -122,7 +122,7 @@ const CRATE_INTERVAL: Record<(typeof CRATE_SETTINGS)[number], number> = {
  * Keeps matches and waits short in big games: with more than two teams the standard turn time and
  * sudden death round are brought forward. Values the host changed from the standard are kept.
  */
-export function paceForTeams(s: MatchSettings, teams: number): MatchSettings {
+export function paceForTeams<S extends MatchSettings>(s: S, teams: number): S {
   const standard = DEFAULT_MATCH_SETTINGS;
   const quicker = teams >= 5 && s.turnTimeSeconds === standard.turnTimeSeconds;
   const early = s.suddenDeathRound !== null && s.suddenDeathRound === standard.suddenDeathRound;
