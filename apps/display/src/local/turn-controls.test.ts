@@ -55,4 +55,24 @@ describe('turn controls', () => {
     controls.press('shoot');
     expect(sent).toEqual([]);
   });
+
+  it('refuses a blocked shot out loud instead of sending it', () => {
+    const sent: ClientMessage[] = [];
+    let refused = 0;
+    const controls = createTurnControls({
+      send: (m) => sent.push(m),
+      now: () => 0,
+      every: () => () => {},
+      weapon: () => undefined,
+      blocked: () => true,
+      refused: () => refused++,
+    });
+    controls.setActive(true);
+    controls.press('aimMode');
+    controls.press('shoot');
+    controls.press('fire');
+    controls.release('fire');
+    expect(refused).toBe(2);
+    expect(sent.filter((m) => m.type === 'fire')).toEqual([]);
+  });
 });

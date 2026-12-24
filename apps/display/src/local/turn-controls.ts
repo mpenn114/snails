@@ -31,6 +31,10 @@ export interface TurnDeps {
   facing?(): number | undefined;
   /** A shot left at this power. */
   fired?(power: number): void;
+  /** Whether rock at point blank stops the current shot. */
+  blocked?(): boolean;
+  /** A click or trigger pull was refused because the shot is blocked. */
+  refused?(): void;
 }
 
 /** Turns held actions and drags into protocol intents for one active turn. */
@@ -170,6 +174,7 @@ function flush(s: State, deps: TurnDeps, charging: boolean): void {
 function shoot(s: State, deps: TurnDeps): void {
   if (s.dirty || needsCharge(deps.weapon())) deps.send(aimIntent(s));
   s.dirty = false;
+  if (deps.blocked?.()) return deps.refused?.();
   deps.send({ type: 'fire' });
   deps.fired?.(s.level);
 }
@@ -183,7 +188,8 @@ function held(s: State, plus: Action, minus: Action): number {
 function act(s: State, deps: TurnDeps, charge: FireCharge, a: Action): void {
   if (a === 'fire') {
     flush(s, deps, false);
-    charge.press();
+    if (deps.blocked?.()) deps.refused?.();
+    else charge.press();
   }
   if (a === 'cancel') charge.cancel();
   if (a === 'aimMode') s.aiming = !s.aiming;

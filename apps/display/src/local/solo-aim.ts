@@ -1,4 +1,4 @@
-import type { GameSnapshot } from '@snails/core';
+import { shotBlocked, type GameSnapshot, type SightedWeapon } from '@snails/core';
 import { decodeSnapshot, type ServerMessage } from '@snails/protocol';
 import {
   collectOccluders,
@@ -26,6 +26,8 @@ export interface SoloAim {
   facing(): number | undefined;
   /** Looks along this aim; null gives the camera back. */
   look(aim: SoloAimState | null): void;
+  /** Whether rock at point blank would stop this shot (the server refuses it). */
+  blocked(aim: SoloAimState & { power: number }, weapon: SightedWeapon): boolean;
   dispose(): void;
 }
 
@@ -39,6 +41,18 @@ const mapperFor = (m: Started): WireSnapshotMapper =>
     terrain: m.terrain,
     initialMaxHealth: m.settings.startingHealth,
   });
+
+function isBlocked(
+  snapshot: GameSnapshot | null,
+  renderer: MatchRenderer | undefined,
+  aim: SoloAimState & { power: number },
+  weapon: SightedWeapon,
+): boolean {
+  const me = activeSnail(snapshot);
+  const grid = renderer?.terrainReplica?.grid;
+  if (!me || !grid || !snapshot) return false;
+  return shotBlocked(grid, me.position, aim.facing ?? me.facing, aim, weapon, snapshot.wind);
+}
 
 /** @param renderer the TV's renderer; without one the camera is left alone */
 export function createSoloAim(match: Started, renderer?: MatchRenderer): SoloAim {
@@ -90,6 +104,7 @@ export function createSoloAim(match: Started, renderer?: MatchRenderer): SoloAim
         { others, props: props ?? [], ...(grid ? { isSolid: (p) => grid.isSolid(p) } : {}) },
       );
     },
+    blocked: (aim, weapon) => isBlocked(snapshot, renderer, aim, weapon),
     dispose: () => {
       eyes.set(null);
       renderer?.facing.set(null);

@@ -25,4 +25,11 @@ describe('local control HUD', () => {
     expect(hudMarkup(state({ mine: false }))).not.toContain('lh-weapons');
     expect(hudMarkup(state({ power: 0.5 }))).toContain('50%');
   });
+
+  it('says when the shot is blocked, with a red crosshair', () => {
+    const html = hudMarkup(state({ aiming: true, blocked: true }));
+    expect(html).toContain('lh-cross blocked');
+    expect(html).toContain('aim higher or move');
+    expect(hudMarkup(state({ aiming: true }))).not.toContain('blocked');
+  });
 });
