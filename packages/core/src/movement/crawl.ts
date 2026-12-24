@@ -259,6 +259,14 @@ export function crawl(
     }
   }
   if (next && !motion.climbing) {
+    // A step back to where the last one began is a ping-pong on a crease: stand still instead.
+    const back = motion.from;
+    const undo = back && Math.hypot(next.x - back.x, next.y - back.y, next.z - back.z) < ds * 0.9;
+    motion.from = from;
+    if (undo) {
+      motion.push = (motion.push ?? 0) + ctx.dt;
+      return settle(ctx, snail, cfg) ? 'moved' : 'fell';
+    }
     snail.position = next;
     const gained = Math.hypot(next.x - from.x, next.z - from.z) + Math.abs(next.y - from.y);
     motion.push = gained > ds * 0.35 ? 0 : (motion.push ?? 0) + ctx.dt;
