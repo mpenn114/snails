@@ -117,6 +117,9 @@ export const RESEARCH_CSS = `
   .rs-nudge>div .snl-icon{width:26px;height:26px;flex:none}
 }
 /* Never over the controls: it swallowed drags and the Fire tap. */
+/* Sideways: bottom left, under the radar and chips and clear of the waiting panel on the right. */
+@media (orientation:landscape) and (max-height:480px){.rs-nudge{left:calc(8px + env(safe-area-inset-left));right:auto;top:auto;bottom:calc(8px + env(safe-area-inset-bottom));transform:none;animation:none;width:min(320px,100vw - 340px);padding:2px 6px 6px}
+  .rs-nudge header button{height:28px}.rs-nudge>div{gap:4px}.rs-nudge>div button{flex-direction:column;justify-content:center;min-height:68px;padding:4px 2px;gap:2px}.rs-nudge>div .snl-icon{width:26px;height:26px}}
 body:has(.ctl.mine) .rs-nudge{display:none}
 @media (prefers-reduced-motion:reduce){.rs-open.idle,.rs-nudge{animation:none}}
 @media (prefers-reduced-motion:reduce){.rs-card.affordable .rs-orb{animation:none}.rs-detail{animation:none}}

@@ -94,6 +94,8 @@ export const CONTROLS_CSS = `
 .ctl-shell-time{position:absolute;top:-8px;right:-4px;min-width:32px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center;background:var(--snl-paper);color:var(--snl-ink);border:2.5px solid var(--snl-ink);font:900 var(--snl-text-m) var(--snl-font)}
 .ctl-shell-time:empty{display:none}
 .ctl.retreat .ctl-btn.ctl-shell{display:flex}
+/* A phone whose browser bar takes the height: the pills sit between the stick and Jump instead. */
+@media (orientation:landscape) and (max-height:330px){.ctl-pills{right:auto;left:calc(50% - 26px);transform:translateX(-50%);bottom:calc(8px + var(--safe-b))}.ctl-blocked{max-width:min(80vw,270px);padding:3px 8px}}
 .ctl.retreat .ctl-fire,.ctl.retreat .ctl-pills,.ctl.retreat .ctl-aim,.ctl.retreat .ctl-power,.ctl.retreat .ctl-nudge,.ctl.retreat .ctl-next{display:none}
 .ctl.retreat .ctl-aimbtn,.ctl.retreat .ctl-wbtn{opacity:.3;pointer-events:none}
 .ctl-gauge{position:absolute;width:134px;height:134px;right:calc(var(--cx) - 67px);bottom:calc(var(--cy) - 67px);pointer-events:none;display:none}
