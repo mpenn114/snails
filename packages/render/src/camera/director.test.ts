@@ -151,3 +151,15 @@ describe('aiming without the aid', () => {
     expect(poseFor(18, true)).not.toEqual(poseFor(40, true));
   });
 });
+
+describe('the turn intro on a phone', () => {
+  it('lasts about a second and ends the moment a control is touched', () => {
+    const d = new Director({ introSeconds: 1 });
+    expect(run(d, snap(), 0).kind).toBe('intro');
+    expect(run(d, snap(), 1.2).kind).toBe('follow');
+    const touched = new Director({ introSeconds: 1 });
+    run(touched, snap(), 0.2);
+    touched.skipIntro();
+    expect(run(touched, snap(), 0).kind).toBe('follow');
+  });
+});

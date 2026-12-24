@@ -16,6 +16,7 @@ const CSS = `
 .pf-toast b{display:block;font-size:1.35vw}.pf-toast .medal{width:3.6vw;height:3.6vw}
 @keyframes pf-in{from{transform:translateX(120%)}}
 @media (prefers-reduced-motion:reduce){.pf-toast{animation:none}}
+body:has(.victory:not([hidden]) .title) .pf-toasts{top:auto;bottom:2vh}
 .lobby .team .hat.gold{filter:drop-shadow(0 0 .35vw #ffd76a) drop-shadow(0 0 .15vw #ffd76a)}
 .title-links{position:absolute;right:1.2vw;top:1.2vh;display:flex;gap:.6vw;z-index:2}
 .title-links button{font-family:var(--snl-font);font-weight:800;font-size:1vw;color:var(--snl-paper);background:rgba(36,27,56,.85);border:.15vw solid rgba(var(--snl-paper-rgb),.25);border-radius:2vw;padding:.6vh 1.1vw;cursor:pointer}

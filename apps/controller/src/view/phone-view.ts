@@ -51,6 +51,8 @@ const PHONE_RIG_OPTIONS = {
   occlusion: { escapeDistance: 4.5 },
   // Moving: behind and above, turning lazily, going up and over walls.
   walkFollow: true,
+  // The turn clock is running: a glance at the snail, not a show.
+  introSeconds: 1,
 } as const;
 
 /** Subset of the WebGL renderer touched when scaling resolution. */
@@ -99,6 +101,10 @@ export class PhoneView {
   private notice: HTMLElement | null = null;
   private disposed = false;
   private readonly onResize = (): void => this.resize();
+  private readonly onTouch = (e: Event): void => {
+    const on = e.target instanceof Element ? e.target : null;
+    if (on?.closest('.ctl-stick, .ctl-jump, .ctl-aimbtn')) this.renderer?.skipIntro();
+  };
   private readonly onVisibility = (): void => this.setHidden(document.hidden);
   /** bfcache: a persisted page freezes (hide) and later thaws (show); otherwise tear down. */
   private readonly onPageHide = (e: PageTransitionEvent): void => {
@@ -142,6 +148,7 @@ export class PhoneView {
     this.renderer.setTier(this.perf.settings.tier);
     this.extras = new PhoneExtras(this.renderer, container);
     window.addEventListener('resize', this.onResize);
+    document.addEventListener('pointerdown', this.onTouch, true);
     window.addEventListener('orientationchange', this.onResize);
     document.addEventListener('visibilitychange', this.onVisibility);
     window.addEventListener('pagehide', this.onPageHide);
@@ -316,6 +323,7 @@ export class PhoneView {
     this.disposed = true;
     this.perf.dispose();
     window.removeEventListener('resize', this.onResize);
+    document.removeEventListener('pointerdown', this.onTouch, true);
     window.removeEventListener('orientationchange', this.onResize);
     document.removeEventListener('visibilitychange', this.onVisibility);
     window.removeEventListener('pagehide', this.onPageHide);

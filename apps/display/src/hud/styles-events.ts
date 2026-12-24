@@ -15,7 +15,7 @@ export const HUD_EVENT_CSS = `
 .callout small{display:block;font-size:1vw;font-weight:900;letter-spacing:.2em;text-transform:uppercase;opacity:.75}
 .callout b{display:block;font-size:2.4vw;font-weight:900;text-transform:uppercase}
 @keyframes co-in{0%{opacity:0;transform:translateX(-12vw)}10%{opacity:1;transform:translateX(.6vw)}14%,85%{opacity:1;transform:none}100%{opacity:0;transform:translateX(-6vw)}}
-.say{position:absolute;left:35vw;right:3vw;bottom:19vh;text-align:center}
+.say{position:absolute;left:35vw;right:3vw;bottom:calc(var(--cards,17vh) + 1.6vh);text-align:center}
 .say span{display:inline-block;max-width:58vw;font-size:2.4vw;animation:say-life 4.2s both}
 @keyframes say-life{0%{opacity:0;transform:scale(.6) translateY(2vw)}8%{opacity:1;transform:scale(1.06)}12%,88%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-1vw)}}
 .feed{position:absolute;right:3vw;top:16vh;display:flex;flex-direction:column;align-items:flex-end;gap:.55vw}

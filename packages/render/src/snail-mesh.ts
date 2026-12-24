@@ -62,6 +62,8 @@ export class SnailMesh {
   private readonly labels: LabelStack;
   private readonly marker: ActiveMarker;
   private ghost = false;
+  /** Set for the winners on the victory card: no health bar or name tag over them. */
+  unlabelled = false;
   private readonly performer: Performer;
   private readonly assets: SnailAssets;
   /** Team id of the last applied view (used to fan team-wide reactions out). */
@@ -379,7 +381,7 @@ export class SnailMesh {
     }
     this.contactShadow.rotation.y = v.facing;
     this.contactShadow.visible = v.alive && v.grounded !== false && v.bare !== true;
-    const tagged = v.alive && v.bare !== true;
+    const tagged = v.alive && v.bare !== true && !this.unlabelled;
     this.barGroup.visible = tagged;
     this.nameTag.visible = tagged && v.isActive;
     this.marker.set(tagged && v.isActive, v.colour);

@@ -27,7 +27,10 @@ export function createMatchRig(
     shot: { kind: 'overview', rate: 0.05, extent: Math.max(ws.x, ws.z) * 0.8 },
     bounds: { min: { x: -20, y: 0, z: -20 }, max: { x: ws.x + 20, y: ws.y + 40, z: ws.z + 20 } },
     sdf: (x, y, z) => grid.sampleLinear({ x, y, z }),
-    director: new Director({ reducedMotion: wantsStillCamera(extra) }),
+    director: new Director({
+      reducedMotion: wantsStillCamera(extra),
+      ...(extra.introSeconds ? { introSeconds: extra.introSeconds } : {}),
+    }),
     ...(wantsStillCamera(extra) ? { shakeScale: 0 } : {}),
     ...extra,
   });
