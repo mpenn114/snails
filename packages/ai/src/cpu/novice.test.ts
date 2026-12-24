@@ -6,6 +6,7 @@ import type { AimMemory } from './accuracy.js';
 import { noviceAim, tryShot } from './novice.js';
 import { planWeaponShots } from './weapon-plan.js';
 import { PERSONALITY_PROFILES } from './personalities.js';
+import { DEFAULT_WEIGHTS } from '../targeting/weights.js';
 
 const { registries } = loadContentPacks([basePack]);
 
@@ -28,7 +29,7 @@ function opening() {
   const snailId = state.turn.activeSnailId!;
   const shots = planWeaponShots(match, state.turn.activeTeamId!, {
     samples: 400,
-    weights: PERSONALITY_PROFILES.aggressive,
+    weights: DEFAULT_WEIGHTS,
     profile: PERSONALITY_PROFILES.aggressive,
   });
   const me = livingSnails(state).find((s) => s.id === snailId)!;
