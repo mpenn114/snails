@@ -42,7 +42,9 @@ const CSS = `.ctl-coach{position:fixed;z-index:7;left:50%;bottom:calc(10px + env
 @keyframes ctl-glow{to{outline-offset:10px;outline-color:#fff1a8}}
 @keyframes ctl-nod{50%{transform:translateY(-8px)}}
 @keyframes ctl-swipe{0%,100%{transform:translateX(-26px)}50%{transform:translateX(26px)}}
-@media (orientation:portrait){.ctl-coach{left:10px;transform:none;bottom:calc(304px + env(safe-area-inset-bottom));max-width:min(260px,100vw - 110px)}}`;
+@media (orientation:portrait){.ctl-coach{left:10px;transform:none;bottom:calc(304px + env(safe-area-inset-bottom));max-width:min(260px,100vw - 110px)}}
+@media (orientation:portrait) and (max-height:700px){.ctl-coach{bottom:calc(266px + env(safe-area-inset-bottom));padding:6px 10px 2px;gap:0}.ctl-coach b{font-size:var(--snl-text-m)}.ctl-coach i{display:none}}
+@media (max-height:480px){.ctl-coach{max-width:210px;padding:6px 10px 0;gap:0}.ctl-coach b{font-size:var(--snl-text-m)}.ctl-coach i{display:none}}`;
 
 const ARROW = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2h8v10h5l-9 10-9-10h5z" fill="#ffd23e" stroke="#2b2438" stroke-width="2" stroke-linejoin="round"/></svg>`;
 

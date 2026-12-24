@@ -5,6 +5,9 @@ import { whenLoaded } from '../view/load-gate';
 import { deriveView, initialSpectate, reduceSpectate } from './spectate-model';
 import { SLOT_LEFT, SLOT_TOP } from '../shell/layers';
 import { mountReactions } from './reactions';
+import { waitTips } from './wait-tips';
+import { inkOn } from '../shell/team-ink';
+import { safeStorage } from '../platform/ios';
 import { SPECTATE_CSS } from './spectate.css';
 import type { SpectateState, SpectateView } from './spectate-model';
 
@@ -41,6 +44,7 @@ function paintWait(card: HTMLElement, v: SpectateView): void {
       li.className = `${t.active ? 'active' : ''} ${t.mine ? 'mine' : ''}`;
       li.style.setProperty('--c', t.colour);
       li.innerHTML = '<i aria-hidden="true"></i><span></span>';
+      li.style.setProperty('--on', inkOn(t.colour));
       (li.querySelector('i') as HTMLElement).textContent = teamGlyphForColour(t.colour) ?? '';
       (li.querySelector('span') as HTMLElement).textContent = t.mine ? 'You' : t.name;
       return li;
@@ -52,6 +56,7 @@ function paint(q: (sel: string) => HTMLElement, v: SpectateView, maxHp: number):
   const banner = q('.spec-banner');
   banner.style.display = v.kind === 'waiting' || v.kind === 'myTurn' ? '' : 'none';
   banner.style.setProperty('--c', v.colour ?? '#888');
+  banner.style.setProperty('--on', inkOn(v.colour ?? '#888888'));
   const glyph = teamGlyphForColour(v.colour);
   q('.spec-glyph').textContent = glyph ?? '';
   q('.spec-glyph').style.display = glyph ? '' : 'none';
@@ -105,6 +110,7 @@ export function mountSpectate(
   root.innerHTML = HTML;
   parent.append(style, root);
   const q = adoptParts(root);
+  const tips = waitTips(q('.spec-wait'), safeStorage() ?? null);
   const offReactions = playerId ? mountReactions(q('.spec-wait'), client, playerId) : null;
   let state: SpectateState = initialSpectate(playerId);
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -126,6 +132,7 @@ export function mountSpectate(
     const view = deriveView(state);
     maxHp = Math.max(maxHp, ...view.mySnails.map((n) => n.hp ?? 0));
     paint(q, view, maxHp);
+    tips(view.kind === 'waiting');
   };
   const offs = [
     client.on('lobbyState', apply),

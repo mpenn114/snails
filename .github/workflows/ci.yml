@@ -21,6 +21,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm check-limits
       - run: pnpm test:coverage
+      # Speed limits, timed without coverage tracking.
+      - run: pnpm test:speed
       - run: pnpm build
       # AI regression gate (docs/ai.md): reuses the build above, so no sim:ai rebuild.
       - run: pnpm sim:ai:run --gate

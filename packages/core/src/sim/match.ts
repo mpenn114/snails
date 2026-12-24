@@ -109,11 +109,17 @@ export interface MatchSetup {
   turnConfig: TurnConfig;
 }
 
-/** Minimum horizontal spacing (m) between spawn points. */
-const SPAWN_SPACING = 4;
 /** More than two teams means more turns each: the stocked weapons get extra uses. */
 const bigGameStock = (teams: number): number => (teams > 2 ? 2 : 0);
 
+/** Bounds (m) of the horizontal spacing asked for between spawn points; crowding shrinks it. */
+const SPAWN_SPACING = { min: 4, max: 12 };
+
+/** Spread snails out over the map, so that nobody starts next to an enemy. */
+function spawnSpacing(grid: SdfGrid, total: number): number {
+  const width = Math.sqrt(grid.nx * grid.nz) * grid.cellSize;
+  return Math.min(SPAWN_SPACING.max, Math.max(SPAWN_SPACING.min, (0.8 * width) / Math.sqrt(total)));
+}
 /** Uses of every weapon in the Weapons demo. */
 const DEMO_STOCK = 99;
 
@@ -181,6 +187,7 @@ function spawnPoints(
   descriptor: TerrainDescriptor,
   total: number,
   rng: RngStreams,
+  demo: boolean,
 ): Vec3[] {
   const points = options.spawns
     ? options.spawns.map((s) => spawnOn(grid, s))
@@ -189,7 +196,8 @@ function spawnPoints(
         descriptor,
         total,
         rng.terrain,
-        SPAWN_SPACING,
+        // The demo arena is for trying weapons out: targets stay close.
+        demo ? SPAWN_SPACING.min : spawnSpacing(grid, total),
         // Open sky and room behind, for the player's eye and the camera; dropped if too few.
         (p) => hasOpenView(grid, p),
       );
@@ -217,7 +225,7 @@ export function createMatch(options: MatchOptions): MatchSetup {
   const { grid, descriptor } =
     options.arena ?? generateMatchTerrain(config, rng.terrain, settings.demo);
   const total = options.teams.reduce((n, t) => n + namesOf(t, settings).length, 0);
-  const points = spawnPoints(options, grid, descriptor, total, rng);
+  const points = spawnPoints(options, grid, descriptor, total, rng, settings.demo);
   const state = createInitialState({
     seed: options.seed,
     firstTeam: options.firstTeam ?? 0,
