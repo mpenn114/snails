@@ -71,7 +71,7 @@ export const DIFFICULTY_PROFILES: Readonly<Record<Difficulty, DifficultyProfile>
       [20, 0.36],
       [35, 0.24],
     ],
-    novice: { hit: 0.47, fresh: 0.7, gentleRounds: 0, noLedgeRounds: 0 },
+    novice: { hit: 0.43, fresh: 0.7, gentleRounds: 0, noLedgeRounds: 0 },
     lookahead: false,
   },
   veteran: {
