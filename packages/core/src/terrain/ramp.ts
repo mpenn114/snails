@@ -29,8 +29,10 @@ export const RAMP_CLEARANCE = 1.7;
 const SHOULDER = 2.5;
 
 const smooth = (a: number, b: number, v: number): number => {
-  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
-  return t * t * (3 - 2 * t);
+  // Early returns, not Math.min/max: this is hot, above all under test coverage.
+  const t = (v - a) / (b - a);
+  if (t <= 0) return 0;
+  return t >= 1 ? 1 : t * t * (3 - 2 * t);
 };
 
 /** Cell box (inclusive) a ramp can touch, clipped to a grid whose cell (0, 0) sits at world cell (ox, oz). */
@@ -76,10 +78,10 @@ export function applyRamp(g: SdfGrid, r: RampSpec, ox = 0, oz = 0): void {
       const top = r.sy + (r.ey - r.sy) * t;
       const mat = top < r.waterLevel + 1.2 ? MATERIAL_SAND : MATERIAL_SOIL;
       const yMax = Math.min(g.ny - 2, Math.ceil((top + RAMP_CLEARANCE) / cs));
-      for (let y = 0; y <= yMax; y++) {
-        const i = g.index(x, y, z);
+      for (let y = 0, i = g.index(x, 0, z); y <= yMax; y++, i += g.nx) {
         const old = g.data[i] as number;
-        const target = Math.max(-band, Math.min(band, y * cs - top));
+        const d = y * cs - top;
+        const target = d > band ? band : d < -band ? -band : d;
         const v = old + (target - old) * w;
         if (old >= 0 && v < 0) g.materials[i] = mat;
         g.data[i] = v;
