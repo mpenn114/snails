@@ -4,7 +4,8 @@ import { react, tried, under } from './drivers.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Walk first when the nearest enemy is further than this (m). */
-const FAR = 18;
+const FAR = Number(process.env.HUMAN_FAR ?? 18);
+const AIM_TRIES = Number(process.env.HUMAN_AIM_TRIES ?? 6);
 
 /** A frame for a person to look at, when HUMAN_SHOTS names a folder. */
 async function snap(driver, name) {
@@ -30,7 +31,7 @@ async function aimAt(driver, world, id, yaw, deg, metrics) {
   const read = async () => `${(await facing()).toFixed(3)}:${await driver.angle()}`;
   let sign = 1;
   await driver.takeAim();
-  for (let i = 0; i < 6 && (await driver.myTurn()); i++) {
+  for (let i = 0; i < AIM_TRIES && (await driver.myTurn()); i++) {
     const turn = wrap(yaw - (await facing()));
     const lift = ((deg - (await driver.angle())) * Math.PI) / 180;
     if (Math.abs(turn) < 0.09 && Math.abs(lift) < 0.07) return;
@@ -60,6 +61,29 @@ async function approach(driver, world, id, target, metrics) {
   return moved() < 0.4;
 }
 
+/** What a person does when told the shot is blocked: aim higher, try another snail, walk. */
+async function unblock(driver, world, id, target, metrics) {
+  const me = () => world.update().snail(id).position;
+  const stillBlocked = async () => (await sleep(800), driver.blocked());
+  const lift = async (at) => {
+    for (const deg of [30, 45]) {
+      await aimAt(driver, world, id, bearing(me(), at), deg, metrics);
+      if (!(await stillBlocked())) return true;
+    }
+    return false;
+  };
+  metrics.blockedShots++;
+  if (await lift(target.position)) return console.log('[human] unblocked by aiming higher');
+  const other = world
+    .living()
+    .find((s) => s.id !== target.id && world.teamOf.get(s.id) !== world.teamOf.get(id));
+  if (other && (await lift(other.position))) return console.log('[human] unblocked: new target');
+  await approach(driver, world, id, target, metrics);
+  if (await lift(target.position)) return console.log('[human] unblocked by walking');
+  metrics.blockedTurns = (metrics.blockedTurns ?? 0) + 1;
+  console.log('[human] turn ends blocked');
+}
+
 /** Plays the current turn for snail `id`, ranging from where the last shot fell. */
 export async function playTurn(driver, world, ranging, id, metrics) {
   const me = () => world.update().snail(id);
@@ -81,8 +105,8 @@ export async function playTurn(driver, world, ranging, id, metrics) {
   await aimAt(driver, world, id, aim.yaw + gauss(profile.facing), deg, metrics);
   await react();
   await driver.powerTo(Math.min(1, Math.max(0.1, aim.power + gauss(profile.power))));
+  if (await driver.blocked?.()) await unblock(driver, world, id, target, metrics);
   metrics.aimDistance = flatDistance(from, at);
-  if (blocked) metrics.blockedShots++;
   await snap(driver, `${world.turns}-aim`);
   const turn = world.turns;
   world.impact = null;

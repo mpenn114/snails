@@ -90,14 +90,16 @@ export function soloDriver(page, yawOf) {
 }
 
 async function centre(page, sel) {
-  const box = await page.locator(sel).last().boundingBox({ timeout: 3000 });
+  const box = await page.locator(sel).last().boundingBox({ timeout: 30000 });
   return box ? { x: box.x + box.width / 2, y: box.y + box.height / 2, box } : null;
 }
 
 async function drag(page, from, dx, dy, holdMs = 0) {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  await page.mouse.move(from.x + dx, from.y + dy, { steps: 6 });
+  await page.mouse.move(from.x + dx, from.y + dy, {
+    steps: Number(process.env.HUMAN_DRAG_STEPS ?? 6),
+  });
   await sleep(holdMs);
   await page.mouse.up();
 }
@@ -114,6 +116,39 @@ const tap = async (page, sel) => {
 /** What is under a thumb, to tell a broken bot from a broken game. */
 export const under = (page, x, y) =>
   page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.className?.toString(), [x, y]);
+
+/** What a person does on a phone besides walking and shooting. */
+function phoneExtras(page, stopAiming) {
+  return {
+    blocked: async () => (await count(page, '.ctl.blocked')) > 0,
+    /** Opens the arsenal and takes another weapon that does damage, when there is one. */
+    async pickWeapon() {
+      await stopAiming();
+      await tap(page, '.ctl-wbtn');
+      const tiles = page.locator('.ctl-sheet.open .ctl-tile:not([disabled])', {
+        hasText: 'Damage',
+      });
+      const found = await tiles.count();
+      let name = null;
+      if (found > 0) {
+        const tile = tiles.nth(Math.floor(Math.random() * found));
+        name = await tile.locator('.ctl-name').textContent();
+        await tile.click({ timeout: 30000 }).catch(() => (name = null));
+      }
+      if ((await count(page, '.ctl-sheet.open')) > 0) await tap(page, '.ctl-sheet.open .ctl-close');
+      return name;
+    },
+    /** Takes the first suggested research if the card is up. */
+    async research() {
+      const pick = page.locator('.rs-nudge button[data-tech]').first();
+      if (!(await pick.isVisible().catch(() => false))) return false;
+      return pick.click({ timeout: 5000 }).then(
+        () => true,
+        () => false,
+      );
+    },
+  };
+}
 
 /** Thumbs on a phone. `sent` is that phone's outgoing messages (its own aim read-out). */
 export function phoneDriver(page, sent) {
@@ -165,5 +200,6 @@ export function phoneDriver(page, sent) {
     },
     fire: () => tap(page, PHONE.fire),
     nextTarget: () => tap(page, PHONE.next),
+    ...phoneExtras(page, () => setAimMode(false)),
   };
 }
