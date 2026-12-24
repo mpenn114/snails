@@ -4,7 +4,8 @@ import { react, tried, under } from './drivers.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Walk first when the nearest enemy is further than this (m). */
-const FAR = 18;
+const FAR = Number(process.env.HUMAN_FAR ?? 18);
+const AIM_TRIES = Number(process.env.HUMAN_AIM_TRIES ?? 6);
 
 /** A frame for a person to look at, when HUMAN_SHOTS names a folder. */
 async function snap(driver, name) {
@@ -30,7 +31,7 @@ async function aimAt(driver, world, id, yaw, deg, metrics) {
   const read = async () => `${(await facing()).toFixed(3)}:${await driver.angle()}`;
   let sign = 1;
   await driver.takeAim();
-  for (let i = 0; i < 6 && (await driver.myTurn()); i++) {
+  for (let i = 0; i < AIM_TRIES && (await driver.myTurn()); i++) {
     const turn = wrap(yaw - (await facing()));
     const lift = ((deg - (await driver.angle())) * Math.PI) / 180;
     if (Math.abs(turn) < 0.09 && Math.abs(lift) < 0.07) return;

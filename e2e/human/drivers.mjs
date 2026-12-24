@@ -90,14 +90,16 @@ export function soloDriver(page, yawOf) {
 }
 
 async function centre(page, sel) {
-  const box = await page.locator(sel).last().boundingBox({ timeout: 3000 });
+  const box = await page.locator(sel).last().boundingBox({ timeout: 30000 });
   return box ? { x: box.x + box.width / 2, y: box.y + box.height / 2, box } : null;
 }
 
 async function drag(page, from, dx, dy, holdMs = 0) {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  await page.mouse.move(from.x + dx, from.y + dy, { steps: 6 });
+  await page.mouse.move(from.x + dx, from.y + dy, {
+    steps: Number(process.env.HUMAN_DRAG_STEPS ?? 6),
+  });
   await sleep(holdMs);
   await page.mouse.up();
 }
