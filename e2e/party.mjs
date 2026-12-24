@@ -67,11 +67,59 @@ async function join_(browser, base, code, name) {
 
 const count = (frames, type) => frames.filter((m) => m.type === type).length;
 
+/** One TV and one phone picture per round, noting a TV that has stopped changing. */
+async function roundPictures(tv, active, label, round, pictures) {
+  await shot(tv, `${label}-r${round}-tv`);
+  if (shots) {
+    const hash = readFileSync(join(shots, `${label}-r${round}-tv.png`)).toString('base64');
+    if (hash === pictures.last) log(`FROZEN TV? round ${round} looks exactly like the last`);
+    pictures.last = hash;
+  }
+  await shot(active.page, `${label}-r${round}-phone`);
+}
+
+/** Says what the active phone did in a turn that fired nothing. */
+async function reportNoShot(active, since, label, done) {
+  log(`turn ${done}: no shot`);
+  const state = await active.page.evaluate(() => document.querySelector('.ctl')?.className);
+  const sent = active.frames.sent
+    .filter((m) => m._at >= since)
+    .map((m) => `${m.type}@${((m._at - since) / 1000).toFixed(1)}`);
+  log(`turn ${done}: controls "${state}", sent ${sent.slice(0, 40).join(' ')}`);
+  await shot(active.page, `${label}-noshot-${done}`);
+}
+
+/** The active player's turn, while the others take any research offered. */
+async function botTurn({ phones, world, label, metrics, ranging }, active, done) {
+  const before = metrics.shots.bot;
+  if (Math.random() < 0.35) {
+    const name = await active.driver.pickWeapon().catch(() => null);
+    if (name) log(`turn ${done}: takes ${name}`);
+  }
+  metrics.botTurns++;
+  const since = Date.now();
+  await playTurn(active.driver, world, ranging, world.turn.snailId, metrics).catch((e) =>
+    log(`turn ${done}: bot: ${e.message.split('\n').slice(0, 4).join(' | ')}`),
+  );
+  for (const p of phones) {
+    if (p !== active && (await p.driver.research())) log(`${p.name} takes a suggested research`);
+  }
+  if (metrics.shots.bot === before) await reportNoShot(active, since, label, done);
+}
+
+/** Only the active phone may show the controls. */
+async function checkOwner({ phones, world }, active, done) {
+  for (const p of phones) {
+    if (p !== active && world.update().turns === done && (await p.driver.myTurn()))
+      log(`WRONG OWNER: ${p.name} has controls on ${active.name}'s turn ${done}`);
+  }
+}
+
 async function playMatch(tv, phones, world, audit, label, metrics) {
-  const ranging = createRanging();
+  const game = { phones, world, label, metrics, ranging: createRanging() };
+  const pictures = { last: '' };
   let done = 0;
   let round = 0;
-  let lastPicture = '';
   let last = Date.now();
   const deadline = Date.now() + 55 * 60000;
   while (!world.update().ended && Date.now() < deadline) {
@@ -105,46 +153,12 @@ async function playMatch(tv, phones, world, audit, label, metrics) {
       }
       continue;
     }
-    for (const p of phones) {
-      if (p !== active && world.update().turns === done && (await p.driver.myTurn()))
-        log(`WRONG OWNER: ${p.name} has controls on ${active.name}'s turn ${done}`);
-    }
+    await checkOwner(game, active, done);
     if (newRound !== round) {
       round = newRound;
-      await shot(tv, `${label}-r${round}-tv`);
-      if (shots) {
-        const hash = readFileSync(join(shots, `${label}-r${round}-tv.png`)).toString('base64');
-        if (hash === lastPicture) log(`FROZEN TV? round ${round} looks exactly like the last`);
-        lastPicture = hash;
-      }
-      await shot(active.page, `${label}-r${round}-phone`);
+      await roundPictures(tv, active, label, round, pictures);
     }
-    const before = metrics.shots.bot;
-    if (Math.random() < 0.35) {
-      const name = await active.driver.pickWeapon().catch(() => null);
-      if (name) log(`turn ${done}: takes ${name}`);
-    }
-    metrics.botTurns++;
-    const turnStarted = Date.now();
-    await playTurn(active.driver, world, ranging, world.turn.snailId, metrics).catch((e) =>
-      log(`turn ${done}: bot: ${e.message.split('\n').slice(0, 4).join(' | ')}`),
-    );
-    for (const p of phones) {
-      if (p !== active && (await p.driver.research())) log(`${p.name} takes a suggested research`);
-    }
-    if (metrics.shots.bot === before) {
-      log(`turn ${done}: no shot`);
-      const state = await active.page.evaluate(() => document.querySelector('.ctl')?.className);
-      const since = turnStarted;
-      const last = active.frames.sent
-        .filter((m) => m._at >= since)
-        .map(
-          (m) =>
-            `${m.type}${m.direction ? `:${m.direction}` : ''}@${((m._at - since) / 1000).toFixed(1)}`,
-        );
-      log(`turn ${done}: controls "${state}", sent ${last.slice(0, 40).join(' ')}`);
-      await shot(active.page, `${label}-noshot-${done}`);
-    }
+    await botTurn(game, active, done);
   }
   audit();
   log(
@@ -163,6 +177,25 @@ async function endScreens(tv, phones, label) {
   await shot(tv, `${label}-end-tv`);
   await tv.setViewportSize({ width: 640, height: 360 });
   for (const p of phones) await shot(p.page, `${label}-end-${p.name}`);
+}
+
+/** Back in the lobby, Ready must be on top (not under the match controls) and work. */
+async function readyAgain(p) {
+  await p.page.waitForSelector(PHONE.ready, { timeout: 60000 }).catch(() => {});
+  await sleep(1500);
+  const top = await p.page.evaluate(() => {
+    const ready = document.querySelector('.lobby button.ready');
+    if (!ready) return 'no Ready button';
+    ready.scrollIntoView({ block: 'nearest' });
+    const r = ready.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return ready.contains(hit) ? 'ok' : `covered by ${hit?.className}`;
+  });
+  if (top !== 'ok') {
+    log(`READY NOT TAPPABLE on ${p.name}: ${top}`);
+    await shot(p.page, `lobby-again-${p.name}`);
+  }
+  await p.page.click(PHONE.ready, slow).catch(() => log(`${p.name} could not press Ready`));
 }
 
 const { server, base } = await startServer();
@@ -208,17 +241,17 @@ try {
   log(`RESULT ${JSON.stringify(row)}`);
   if (world.ended) {
     await endScreens(tv, phones, 'm1');
+    // PARTY_AFTER=rematch takes the one-tap path; otherwise back through the lobby.
+    const after = process.env.PARTY_AFTER === 'rematch' ? 'rematch' : 'lobby';
+    log(`after the awards: ${after}`);
     await host.page
-      .click('.again [data-again="lobby"]', slow)
-      .catch((e) => log(`NO LOBBY BUTTON: ${e.message.split('\n')[0]}`));
-    for (const p of phones) {
-      await p.page.click(PHONE.ready, slow).catch(async () => {
-        log(`${p.name} did not return to the lobby`);
-        await shot(p.page, `lobby-again-${p.name}`);
-      });
+      .click(`.again [data-again="${after}"]`, slow)
+      .catch((e) => log(`NO ${after} BUTTON: ${e.message.split('\n')[0]}`));
+    if (after === 'lobby') {
+      for (const p of phones) await readyAgain(p);
+      await shot(tv, 'lobby-again-tv');
+      await host.page.click(PHONE.start, slow);
     }
-    await shot(tv, 'lobby-again-tv');
-    await host.page.click(PHONE.start, slow);
     await until('second match', () => count(host.frames, 'matchStarted') === 2, 180000);
     await until(
       'second match turn',
