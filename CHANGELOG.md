@@ -59,6 +59,7 @@ The Christmas edition: nearly everything has been rebuilt after two rounds of pl
 - Six players, on every screen from the lobby to the awards.
 - New players are coached through their first two turns, one step at a time, on the real controls,
   and a How to play card is always at hand.
+- The phone lobby asks you to turn your phone sideways, where the game plays best.
 - Phones suggest research when you have none running.
 
 ### Performance
