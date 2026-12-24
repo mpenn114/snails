@@ -115,7 +115,9 @@ try {
   await page.click('.lh-modal [data-act="quit"]');
   await page.waitForSelector('.solo-btn', { state: 'visible', timeout: 30000 });
   await until('the room is empty again', () => {
-    const last = frames.filter((m) => m.type === 'lobbyState').at(-1);
+    // Only what the TV's own (first) connection was told: the leaving player's connection can
+    // deliver an older state after the TV's newer one.
+    const last = frames.filter((m) => m.type === 'lobbyState' && m._socket === 0).at(-1);
     return last?.phase === 'lobby' && !last.players.some((p) => p.role === 'controller' && !p.cpu);
   });
   step('back on the title screen');

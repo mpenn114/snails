@@ -7,9 +7,9 @@ spirit of Worms. The battle plays out on your TV, and everyone's phone is their 
 
 ## Play
 
-1. **Install.** Download Snails for Windows (`.exe`), macOS (`.dmg`) or Linux (`.AppImage`) from
-   [Releases](https://github.com/mpenn114/snails/releases) and open it on the computer connected to
-   your TV.
+1. **Install.** Go to the [latest release](https://github.com/mpenn114/snails/releases/latest), scroll
+   down to **Assets**, and download Snails for Windows (`.exe`), macOS (`.dmg`) or Linux
+   (`.AppImage`). Open it on the computer connected to your TV.
 2. **Allow it.** The app is not signed, so your computer may warn you the first time: on Windows,
    click **More info**, then **Run anyway**. If the firewall asks, allow access so that phones can join.
 3. **Join.** Put the phones on the same Wi-Fi and scan the QR code. There is nothing to install on them.

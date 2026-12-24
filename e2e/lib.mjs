@@ -33,7 +33,9 @@ export function watch(page, label, errors) {
   /** Intents this page sent (everything except keep-alives), for failure diagnostics. */
   const sent = [];
   Object.defineProperty(frames, 'sent', { value: sent });
+  let sockets = 0;
   page.on('websocket', (ws) => {
+    const socket = sockets++;
     ws.on('framesent', (f) => {
       try {
         const m = JSON.parse(String(f.payload));
@@ -47,7 +49,9 @@ export function watch(page, label, errors) {
       try {
         const m = JSON.parse(String(f.payload));
         if (m && typeof m.type === 'string')
-          frames.push(Object.defineProperty(m, '_at', { value: Date.now() }));
+          frames.push(
+            Object.defineProperties(m, { _at: { value: Date.now() }, _socket: { value: socket } }),
+          );
       } catch {
         /* binary or non-JSON */
       }
