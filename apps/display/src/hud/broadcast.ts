@@ -10,6 +10,7 @@ export function createBroadcast(
   renderer: MatchRenderer,
   root: HTMLElement,
   random: () => number = Math.random,
+  teamCount: () => number = () => 0,
 ): Presentation {
   injectHudStyles(document);
   const presentation = new Presentation(
@@ -26,7 +27,9 @@ export function createBroadcast(
       if (!camera) return;
       camera.updateMatrixWorld();
       // Solo play keeps a weapon bar along the bottom; compose the picture above it.
-      renderer.setBottomInset(document.body.classList.contains('local-play') ? 0.14 : 0);
+      // A full table's team cards reach further up the picture.
+      const cards = teamCount() >= 4 ? 0.1 : 0;
+      renderer.setBottomInset(document.body.classList.contains('local-play') ? 0.14 : cards);
       const m = camera.matrixWorld.elements;
       const forward = { x: -(m[8] ?? 0), z: -(m[10] ?? 1) };
       const probe = camera.position.clone();

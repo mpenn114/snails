@@ -189,7 +189,9 @@ function wireAiming(
     nextTarget: () => store.nextTarget(),
   });
   const show = (): void => {
-    root.classList.toggle('aiming', store.state.aimMode);
+    const { aimMode, blocked } = store.state;
+    root.classList.toggle('aiming', aimMode);
+    root.classList.toggle('blocked', aimMode && blocked);
     panel.paint();
   };
   const off = store.subscribe(show);

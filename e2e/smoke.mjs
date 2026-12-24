@@ -214,7 +214,7 @@ try {
   await pg.evaluate(() => {
     const track = document.querySelector('.ctl-power-track');
     const r = track.getBoundingClientRect();
-    const at = { pointerId: 8, bubbles: true, clientX: r.x, clientY: r.y + r.height * 0.4 };
+    const at = { pointerId: 8, bubbles: true, clientX: r.x, clientY: r.y + r.height * 0.7 };
     const slider = document.querySelector('.ctl-power');
     slider.dispatchEvent(new PointerEvent('pointerdown', at));
     slider.dispatchEvent(new PointerEvent('pointerup', at));

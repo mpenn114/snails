@@ -7,35 +7,57 @@ pushed tag `vX.Y.Z` as the release notes.
 
 ## [Unreleased]
 
-### Changed
+## [1.0.0] - 2026-12-25
 
-- Snail bodies get a wet sheen, speckle and warm translucency (tiered), every snail gets a soft contact shadow, lighting gains a cool fill/rim light against a stronger warm sun, and the High post chain adds a split-tone colour grade with a slightly stronger vignette.
-- Default turn time is now 45 s.
-- Aiming: drag sets direction only; press and hold Fire to charge power with a large gauge, then
-  release to shoot.
-- The tutorial no longer runs during your own turn; open it any time from the "?" button.
-- Team slots are assigned automatically on join; team and snail names are editable, with fun
-  defaults and a re-roll button.
-- Restyled join, lobby and TV lobby screens with a shared garden theme and logo.
-- Terrain generation links every sizeable standable region with ramps, causeways or tunnels, so
-  all parts of the map can be reached on foot; spawns and crates only land on connected ground.
+The Christmas edition: nearly everything has been rebuilt after two rounds of playtesting.
 
-### Added
+### Aiming
 
-- Camera avoids terrain between it and the snail (no more views from inside rock in tunnels) and a
-  new snail-eye camera mode on the phone's camera toggle.
-- Info (i) buttons on weapon tiles and tech cards explaining what each does.
-- Sounds for jumping, landing, crawling, crate landing and pickup, splashes, research, weapon
-  selection and button clicks.
-- Crate pickups show floating text on the TV and a toast on the collecting player's phone.
+- Aim through your snail's own eyes, with a crosshair and a power meter. Drag to look, set the
+  power, tap Fire. The view follows the shot and returns.
+- Shots go where the crosshair looks. A wall right in front of you turns it red and Fire refuses,
+  instead of blowing you up.
+- Research earns help: Eye Stalk Optics shows the first part of the arc, the Great Spiral Oracle
+  all of it.
+- The radar shows which way you are facing, and turns with your finger while you aim.
 
-### Fixed
+### Movement and maps
 
-- Crates granting unlimited-ammo weapons made them limited; crate weapons were unusable until
-  their tech was researched. Crate pickup range is more forgiving, and Supply and Utility crates
-  now give genuinely new items.
-- Phone lobby and match controls no longer overlap the corner buttons; long team names no longer
-  wrap over the wind readout.
+- Snails climb everything except sheer walls. Ground that is too steep is striped near your snail,
+  and a puff shows when it cannot climb.
+- Far smoother movement: no more getting stuck, trembling, or spinning after your turn.
+- Bigger maps, and snails start in open spots with a clear view.
+- Highlands rebuilt with terraces, ramps and open starting spots.
+
+### Weapons and matches
+
+- Direct hits count: three Pebble Toss hits beat a fresh snail, and its blast
+  is wider. Conker Splitter also hurts on its
+  first impact.
+- New weapons and hazards, including the Boom Radish: plant it, then run.
+- Mines and beetles act in the same turn, with countdowns anyone can read.
+- Shell Bash and other shoves always clear a nearby ledge, without launching snails across the map.
+- Sudden death starts at round 9, and the first turn waits until every screen has loaded.
+- Computer players miss like people do: closer with each shot.
+
+### On the TV
+
+- A camera director: turn intros, shots followed to their landing, reactions, slow-motion replays
+  and a hero shot for the winner.
+- New snails, hats, scenery, lighting, explosions, sounds, voices and music.
+- Quicker turns with four or more teams: about three seconds from one player to the next.
+- Each team's card shows what it is researching. Team colours stay clear through every shell upgrade.
+
+### Playing
+
+- Title screen, and solo play against the computer with keyboard, mouse or gamepad.
+- Solo trials, a daily challenge, achievements and hats to unlock.
+- Phones suggest research when you have none running.
+
+### Performance
+
+- Graphics adapt to the machine, with a Quality setting (P on the TV) and a speed display (F3).
+- Much faster map loading and rematches, with a proper loading screen.
 
 ## [0.1.0] - Unreleased
 

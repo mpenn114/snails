@@ -4,6 +4,8 @@ import * as THREE from 'three';
 export const MAX_TILT = (75 * Math.PI) / 180;
 /** Exponential damping rate (1/s) of the tilt; about 0.15 s to settle. */
 export const TILT_RATE = 9;
+/** Fastest the tilt turns (rad/s): a jump in the ground normal rolls over instead of flipping. */
+export const MAX_TILT_SPEED = 3.5;
 /** Radius (m) of the ring of extra samples around the foot. */
 export const TILT_SAMPLE_RADIUS = 0.3;
 
@@ -70,7 +72,10 @@ export function dampTilt(
   rate = TILT_RATE,
 ): THREE.Quaternion {
   if (dt <= 0) return current;
-  return current.slerp(target, 1 - Math.exp(-rate * dt));
+  const share = 1 - Math.exp(-rate * dt);
+  const angle = current.angleTo(target);
+  const cap = angle > 0 ? (MAX_TILT_SPEED * dt) / angle : 1;
+  return current.slerp(target, Math.min(share, cap));
 }
 
 /** The collision sphere radius the simulation rests snails with, in metres. */

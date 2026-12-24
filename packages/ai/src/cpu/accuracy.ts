@@ -32,7 +32,8 @@ export function chanceAt(curve: AccuracyCurve, range: number): number {
 /**
  * Turns a solved aim into what this player would actually do: either the good shot, or a
  * believable miss that goes long then short of the target, closing in turn by turn.
- * Updates `memory`; consumes two draws of `rng`.
+ * A miss that would fly into the sea or off the map is taken on the other side instead, or
+ * halved, so there is always a blast to learn from. Updates `memory`; consumes two draws of `rng`.
  */
 export function humanAim(
   aim: SolverAim,
@@ -41,6 +42,7 @@ export function humanAim(
   curve: AccuracyCurve,
   memory: AimMemory,
   rng: Rng,
+  lands: (aim: SolverAim) => boolean = () => true,
 ): SolverAim {
   const roll = rng.next();
   const coin = rng.next() < 0.5 ? 1 : -1;
@@ -50,7 +52,11 @@ export function humanAim(
   if (roll < chanceAt(curve, range) + PRACTICE * Math.min(PRACTICE_TRIES, seen.tries)) return aim;
   const miss = Math.max(LEAST_MISS, FIRST_MISS * CLOSING ** seen.tries);
   // Range grows with the square of power, so a relative range error is half as much in power.
-  let factor = 1 + (seen.side * miss) / (2 * range);
-  if (aim.power * factor > 1) factor = 1 - miss / (2 * range);
-  return { ...aim, power: Math.max(0.05, aim.power * factor) };
+  const off = (metres: number): SolverAim => {
+    let factor = 1 + metres / (2 * range);
+    if (aim.power * factor > 1) factor = 1 - Math.abs(metres) / (2 * range);
+    return { ...aim, power: Math.max(0.05, aim.power * factor) };
+  };
+  const side = seen.side * miss;
+  return [off(side), off(-side), off(side / 2), off(-side / 2)].find(lands) ?? aim;
 }

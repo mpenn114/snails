@@ -12,6 +12,8 @@ export interface AimState {
   lastPower: number | null;
   /** Camera zoom while aiming (1 is the default, more is closer). */
   zoom: number;
+  /** Rock at point blank is in the way: the shot would be refused. */
+  blocked: boolean;
   /** Counts presses of "next target"; the 3D view answers each one. */
   targetRequest: number;
 }
@@ -32,6 +34,8 @@ export interface AimStore {
   setAim(angle: number, power: number, facing?: number): void;
   /** Marks the power of the active snail's last shot. */
   setLastPower(power: number | null): void;
+  /** Marks whether rock right in front blocks the shot. */
+  setBlocked(blocked: boolean): void;
   /** Zooms the aim camera by a factor. */
   zoomBy(factor: number): void;
   /** Asks to turn to the next enemy. */
@@ -50,6 +54,7 @@ export function createAimStore(): AimStore {
     aim: null,
     zoom: 1,
     lastPower: null,
+    blocked: false,
     targetRequest: 0,
   };
   const listeners = new Set<(s: Readonly<AimState>) => void>();
@@ -70,7 +75,7 @@ export function createAimStore(): AimStore {
     },
     setMyTurn(myTurn) {
       if (myTurn) update({ myTurn });
-      else update({ myTurn, aimMode: false, aim: null });
+      else update({ myTurn, aimMode: false, aim: null, blocked: false });
     },
     setAimMode(on) {
       update({ aimMode: on && state.myTurn });
@@ -84,6 +89,9 @@ export function createAimStore(): AimStore {
     setAim(angle, power, facing) {
       const yaw = facing ?? state.aim?.facing;
       update({ aim: { angle, power, ...(yaw === undefined ? {} : { facing: yaw }) } });
+    },
+    setBlocked(blocked) {
+      update({ blocked });
     },
     zoomBy(factor) {
       if (!Number.isFinite(factor) || factor <= 0) return;
