@@ -252,7 +252,19 @@ function mountSkeleton(root: HTMLElement): HTMLElement {
   el.innerHTML = SKELETON;
   el.appendChild(document.createElement('style')).textContent = HOW_TO_CSS;
   root.appendChild(el);
+  foldHowTo(el);
   return el;
+}
+
+/** How to play starts folded away on a sideways phone, and opens again when it is upright. */
+function foldHowTo(el: HTMLElement): void {
+  const card = el.querySelector<HTMLDetailsElement>('.howto-card');
+  const sideways = el.ownerDocument.defaultView?.matchMedia?.(
+    '(orientation:landscape) and (max-height:560px)',
+  );
+  if (!card || !sideways) return;
+  card.open = !sideways.matches;
+  sideways.addEventListener('change', () => (card.open = !sideways.matches));
 }
 
 /**

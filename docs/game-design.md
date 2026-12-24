@@ -250,6 +250,7 @@ Both fall if the ground under them is carved away and are lost in water.
   Ensures every match ends. With more than two
   teams the standard round 9 comes one round earlier per extra team (never before 6), and the
   standard 45 s turn becomes 30 s from five teams; values the host changed are kept.
+- **Stock:** with more than two teams, weapons that start with two or more uses get two more.
 - **First turn:** which team moves first is drawn at random for every match.
 - **Draw:** If the last snails die simultaneously, the team that dealt the most damage to other
   teams that turn wins; on a tie, or if nobody dealt damage, a draw is declared.

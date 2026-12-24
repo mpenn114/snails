@@ -30,6 +30,7 @@ The Christmas edition: nearly everything has been rebuilt after two rounds of pl
 - Bigger maps. Snails start further apart, in open spots, facing somewhere they
   can see.
 - Highlands rebuilt with terraces, ramps and open starting spots.
+- Caverns opened up: wide ramps and chambers under the sky.
 
 ### Weapons and matches
 
@@ -60,14 +61,15 @@ The Christmas edition: nearly everything has been rebuilt after two rounds of pl
 - Six players, on every screen from the lobby to the awards.
 - New players are coached through their first two turns, one step at a time, on the real controls,
   and a How to play card is always at hand.
-- The phone lobby asks you to turn your phone sideways, where the game plays best.
+- The phone lobby asks you to turn your phone sideways, where the game plays best, and uses the
+  whole screen when you do.
 - Phones suggest research when you have none running.
 
 ### Performance
 
 - Medium quality draws less than half as much each frame and looks almost the same.
 - Slopes and cliffs no longer show dark dashes.
-- A rematch starts with less stutter.
+- A rematch starts with less stutter, and big explosions are lighter to draw.
 - Graphics adapt to the machine, with a Quality setting (P on the TV) and a speed display (F3).
 - Much faster map loading and rematches, with a proper loading screen.
 
