@@ -40,6 +40,7 @@ The Christmas edition: nearly everything has been rebuilt after two rounds of pl
 - Mines and beetles act in the same turn, with countdowns anyone can read.
 - Shell Bash and other shoves always clear a nearby ledge, without launching snails across the map.
 - Sudden death starts at round 9, sooner with more teams, and turns are 30 s from five teams up.
+- A random team goes first, and computer players fight for the hill in King of the Hill.
 - The first turn waits until every screen has loaded.
 - Computer players miss like people do: closer with each shot.
 
