@@ -5,7 +5,7 @@ import type { SolverAim } from '../solver/index.js';
 export type AccuracyCurve = readonly (readonly [number, number])[];
 
 /** What a CPU remembers between turns: how often it has already shot at each enemy. */
-export type AimMemory = Map<string, { tries: number; side: 1 | -1 }>;
+export type AimMemory = Map<string, { tries: number; side: 1 | -1; hit?: boolean }>;
 
 /** How far (m) a first miss lands from the target; later ones close in. */
 const FIRST_MISS = 7;

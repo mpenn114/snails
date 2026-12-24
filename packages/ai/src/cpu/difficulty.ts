@@ -1,4 +1,5 @@
 import type { AccuracyCurve } from './accuracy.js';
+import type { NoviceAim } from './novice.js';
 import type { Difficulty } from './types.js';
 
 /** How one difficulty level plays ([ai.md](../../../../docs/ai.md) "Difficulty levels"). */
@@ -25,6 +26,8 @@ export interface DifficultyProfile {
   wary: boolean;
   /** Chance of a good shot by range; other shots miss believably (see `accuracy.ts`). */
   accuracy: AccuracyCurve;
+  /** Lesser levels: a hit rate checked against the real outcome (replaces `accuracy`). */
+  novice?: NoviceAim;
   /** Two-turn lookahead: weigh the best enemy reply to each of the top shots. */
   lookahead: boolean;
 }
@@ -49,6 +52,7 @@ export const DIFFICULTY_PROFILES: Readonly<Record<Difficulty, DifficultyProfile>
       [20, 0.09],
       [35, 0.04],
     ],
+    novice: { hit: 0.36, fresh: 0.5, gentleRounds: 3, noLedgeRounds: 2 },
     lookahead: false,
   },
   regular: {
@@ -67,6 +71,7 @@ export const DIFFICULTY_PROFILES: Readonly<Record<Difficulty, DifficultyProfile>
       [20, 0.36],
       [35, 0.24],
     ],
+    novice: { hit: 0.47, fresh: 0.7, gentleRounds: 0, noLedgeRounds: 0 },
     lookahead: false,
   },
   veteran: {
@@ -110,6 +115,7 @@ export const DIFFICULTY_PROFILES: Readonly<Record<Difficulty, DifficultyProfile>
 /** A casual person with a crosshair and a power meter and no research: the balance yardstick. */
 export const CASUAL_PROFILE: DifficultyProfile = {
   ...DIFFICULTY_PROFILES.regular,
+  novice: undefined,
   accuracy: [
     [10, 0.55],
     [20, 0.35],

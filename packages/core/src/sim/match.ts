@@ -109,6 +109,9 @@ export interface MatchSetup {
   turnConfig: TurnConfig;
 }
 
+/** More than two teams means more turns each: the stocked weapons get extra uses. */
+const bigGameStock = (teams: number): number => (teams > 2 ? 2 : 0);
+
 /** Bounds (m) of the horizontal spacing asked for between spawn points; crowding shrinks it. */
 const SPAWN_SPACING = { min: 4, max: 12 };
 
@@ -236,7 +239,8 @@ export function createMatch(options: MatchOptions): MatchSetup {
     terrain: descriptor,
   });
   const loadout = { ...demoLoadout(options.weapons, settings), ...options.loadout };
-  for (const team of state.teams) team.inventory = initialInventory(options.weapons, loadout);
+  for (const team of state.teams)
+    team.inventory = initialInventory(options.weapons, loadout, bigGameStock(state.teams.length));
   const race = settings.mode === 'researchRace';
   if (settings.research !== 'off' || race) openResearch(state, settings);
   if (settings.demo) for (const team of state.teams) team.researched = gatedTechs(options.weapons);
