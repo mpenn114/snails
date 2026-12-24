@@ -71,7 +71,8 @@ body:has(.join) ${DRAWER}{position:absolute;top:calc(env(safe-area-inset-top) + 
 @media (max-height:700px){.hud-bars{display:grid!important;grid-template-columns:1fr 1fr}.hud-name{display:none}.spec-hp{display:none!important}}
 @media (max-height:300px){body:has(.join:not(.lobby)) ${DRAWER}{display:none!important}}
 @media (max-height:480px){
-  .ctl-next{left:calc(env(safe-area-inset-left) + 116px)!important}
+  /* Top right, so it clears the Blocked notice, the team chips and the coaching. */
+  .ctl-next{left:auto!important;bottom:auto!important;right:calc(env(safe-area-inset-right) + 88px);top:calc(env(safe-area-inset-top) + 70px)}
   #${SLOT_LEFT},#${SLOT_ACTIONS}{top:calc(env(safe-area-inset-top) + 10px)}
   #${SLOT_ACTIONS}{flex-direction:row-reverse}
   body:not(:has(.join)) ${DRAWER}{top:calc(env(safe-area-inset-top) + 68px);right:${SIDE_R};max-height:calc(100% - 80px)}
