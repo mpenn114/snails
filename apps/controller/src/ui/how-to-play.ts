@@ -19,7 +19,8 @@ export const HOW_TO_HTML = `<div class="howto">${PICTURES.map(
 /** Stylesheet of the three pictures. */
 export const HOW_TO_CSS = `.howto{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .howto figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;font-size:var(--snl-text-s);line-height:1.2}
-.howto svg{width:56px;height:56px}.howto b{display:block;font-size:var(--snl-text-m)}`;
+.howto svg{width:56px;height:56px}.howto b{display:block;font-size:var(--snl-text-m)}
+@media (max-height:480px){.howto svg{width:30px;height:30px}.howto figure{gap:0;font-size:var(--snl-text-xs)}.howto b{font-size:var(--snl-text-s)}}`;
 
 const CSS = `${HOW_TO_CSS}
 .howto-pop{position:absolute;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 72px);margin:auto;max-width:360px;padding:12px;

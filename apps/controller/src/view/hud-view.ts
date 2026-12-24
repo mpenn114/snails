@@ -1,5 +1,6 @@
 import type { GameSnapshot } from '@snails/core';
-import { iconSvg } from '@snails/render';
+import { iconSvg, teamGlyphForColour } from '@snails/render';
+import { inkOn } from '../shell/team-ink';
 import { windArrow } from './minimap';
 import type { TeamHealth } from './hud';
 import { BTN_CLASS, SLOT_LEFT, SLOT_RIGHT, SLOT_TOP } from '../shell/layers';
@@ -37,7 +38,8 @@ export class HudView {
     this.left = el(
       `position:absolute;top:${SAFE};left:max(8px, env(safe-area-inset-left));display:flex;flex-direction:column;gap:6px`,
     );
-    this.bars = el('display:flex;flex-direction:column;gap:3px;width:112px');
+    this.bars = el('display:flex;flex-direction:column;gap:3px;width:112px;max-width:100%');
+    this.bars.className = 'hud-bars';
     this.wind = el(
       'width:56px;height:56px;flex:none;order:2;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;' +
         'background:var(--snl-ink);color:var(--snl-paper);font:900 var(--snl-text-xs) var(--snl-font);box-shadow:0 4px 0 rgba(0,0,0,.3),0 6px 14px rgba(0,0,0,.3)',
@@ -119,24 +121,32 @@ export class HudView {
     this.wind.setAttribute('aria-label', `Wind strength ${wind.strength.toFixed(1)}`);
   }
 
+  /** A team's chip: its glyph, name and health on dark ink, so all colours read alike. */
   private bar(h: TeamHealth): HTMLElement {
     const d = this.root.ownerDocument;
-    const row = d.createElement('div');
-    row.style.cssText = `background:rgba(var(--snl-ink-rgb),.78);border-radius:999px;height:20px;position:relative;overflow:hidden;box-shadow:0 2px 0 rgba(0,0,0,.3);${h.active ? 'outline:2px solid var(--snl-paper);' : ''}`;
-    const fill = d.createElement('div');
-    fill.style.cssText = `background:${h.colour};height:100%;box-shadow:inset 0 -5px 0 rgba(0,0,0,.18),inset 0 3px 0 rgba(255,255,255,.25);width:${(h.fraction * 100).toFixed(1)}%`;
-    // Name truncates so long team names never wrap onto the wind line; HP stays visible.
-    const label = d.createElement('span');
-    label.style.cssText =
-      'position:absolute;inset:2px 7px auto;display:flex;gap:4px;white-space:nowrap;' +
-      'font-size:var(--snl-text-xs);line-height:1.35;font-weight:900';
-    const name = d.createElement('span');
-    name.style.cssText = 'overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0';
-    name.textContent = h.name;
-    const hp = d.createElement('span');
-    hp.textContent = String(h.hp);
-    label.append(name, hp);
-    row.append(fill, label);
+    const make = (tag: string, css: string, text = ''): HTMLElement => {
+      const e = d.createElement(tag);
+      e.style.cssText = css;
+      e.textContent = text;
+      return e;
+    };
+    const row = make(
+      'div',
+      `background:rgba(var(--snl-ink-rgb),.88);border-radius:999px;height:20px;position:relative;overflow:hidden;display:flex;align-items:center;gap:4px;padding:0 7px 0 2px;box-shadow:0 2px 0 rgba(0,0,0,.3);font-size:var(--snl-text-xs);font-weight:900;line-height:1;white-space:nowrap;${h.active ? 'outline:2px solid var(--snl-paper);' : ''}`,
+    );
+    const dot = make(
+      'span',
+      `width:16px;height:16px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;text-shadow:none;border:1px solid rgba(255,255,255,.6);background:${h.colour};color:${inkOn(h.colour)}`,
+      teamGlyphForColour(h.colour),
+    );
+    // Name truncates so long team names never wrap; health stays visible.
+    const name = make('span', 'overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0', h.name);
+    const fill = make(
+      'div',
+      `position:absolute;left:0;bottom:0;height:3px;background:${h.colour};box-shadow:0 -1px 0 rgba(255,255,255,.55);width:${(h.fraction * 100).toFixed(1)}%`,
+    );
+    name.className = 'hud-name';
+    row.append(dot, name, make('span', '', String(h.hp)), fill);
     return row;
   }
 }
