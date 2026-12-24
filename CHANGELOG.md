@@ -64,6 +64,7 @@ The Christmas edition: nearly everything has been rebuilt after two rounds of pl
 - The phone lobby asks you to turn your phone sideways, where the game plays best, and uses the
   whole screen when you do.
 - Phones suggest research when you have none running.
+- One tap for a rematch, and phones always come back to a clean lobby after a match.
 
 ### Performance
 
