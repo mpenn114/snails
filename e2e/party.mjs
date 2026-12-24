@@ -1,7 +1,7 @@
 // A whole evening's match, played by the human-like bot through the real controls on the default
 // settings: N phones join, play to the awards, return to the lobby and start again.
 // Usage: pnpm build && node e2e/party.mjs [phones]. E2E_SHOTS names a folder for screenshots.
-import { statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, devices, startServer, until, watch } from './lib.mjs';
 import { createRanging, createWorld } from './human/brain.mjs';
@@ -71,6 +71,7 @@ async function playMatch(tv, phones, world, audit, label, metrics) {
   const ranging = createRanging();
   let done = 0;
   let round = 0;
+  let lastPicture = '';
   let last = Date.now();
   const deadline = Date.now() + 55 * 60000;
   while (!world.update().ended && Date.now() < deadline) {
@@ -104,9 +105,18 @@ async function playMatch(tv, phones, world, audit, label, metrics) {
       }
       continue;
     }
+    for (const p of phones) {
+      if (p !== active && world.update().turns === done && (await p.driver.myTurn()))
+        log(`WRONG OWNER: ${p.name} has controls on ${active.name}'s turn ${done}`);
+    }
     if (newRound !== round) {
       round = newRound;
       await shot(tv, `${label}-r${round}-tv`);
+      if (shots) {
+        const hash = readFileSync(join(shots, `${label}-r${round}-tv.png`)).toString('base64');
+        if (hash === lastPicture) log(`FROZEN TV? round ${round} looks exactly like the last`);
+        lastPicture = hash;
+      }
       await shot(active.page, `${label}-r${round}-phone`);
     }
     const before = metrics.shots.bot;
