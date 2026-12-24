@@ -46,6 +46,11 @@ export function fitShadowFrustum(bounds: Bounds3, direction: THREE.Vector3): Sha
   };
 }
 
+/** How far shadow lookups move along the surface normal, metres, for a map `width` m across. */
+export function shadowNormalBias(width: number, mapSize: number): number {
+  return Math.max(0.05, (1.2 * width) / mapSize);
+}
+
 /** Lighting options. */
 export interface LightingOptions {
   tier: QualityTier;
@@ -114,7 +119,8 @@ export function createLighting(opts: LightingOptions): Lighting {
     // Soft, coloured shadows: never let the sun contribution drop to nothing.
     sun.shadow.intensity = 0.8;
     sun.shadow.bias = -0.0005;
-    sun.shadow.normalBias = 0.05;
+    // Scaled to the texel: a small map over the whole map otherwise stripes faceted slopes.
+    sun.shadow.normalBias = shadowNormalBias(frustum.right - frustum.left, size);
   }
   group.add(hemisphere, sun, sun.target, fill);
   const fog = new THREE.Fog(fogColor, frustum.far * 1.5, frustum.far * 4);
