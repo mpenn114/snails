@@ -110,11 +110,18 @@ async function playMatch(tv, phones, world, audit, label, metrics) {
       await shot(active.page, `${label}-r${round}-phone`);
     }
     const before = metrics.shots.bot;
+    if (Math.random() < 0.35) {
+      const name = await active.driver.pickWeapon().catch(() => null);
+      if (name) log(`turn ${done}: takes ${name}`);
+    }
     metrics.botTurns++;
     const turnStarted = Date.now();
     await playTurn(active.driver, world, ranging, world.turn.snailId, metrics).catch((e) =>
       log(`turn ${done}: bot: ${e.message.split('\n').slice(0, 4).join(' | ')}`),
     );
+    for (const p of phones) {
+      if (p !== active && (await p.driver.research())) log(`${p.name} takes a suggested research`);
+    }
     if (metrics.shots.bot === before) {
       log(`turn ${done}: no shot`);
       const state = await active.page.evaluate(() => document.querySelector('.ctl')?.className);
@@ -130,6 +137,9 @@ async function playMatch(tv, phones, world, audit, label, metrics) {
     }
   }
   audit();
+  log(
+    `blocked at first aim ${metrics.blockedShots}, turn ended blocked ${metrics.blockedTurns ?? 0}, of ${metrics.botTurns}`,
+  );
   if (!world.ended) log(`NOT FINISHED after ${done} turns`);
   return { ...summarise(label, metrics, world, 0), winner: world.ended?.winnerTeamId ?? null };
 }
@@ -167,8 +177,14 @@ try {
   const host = phones[0];
   await shot(tv, 'lobby-tv');
   // PARTY_TURN lengthens turns (and only that) on machines too slow for the default.
-  if (process.env.PARTY_TURN) {
-    await host.page.click(PHONE.settings, slow);
+  const { PARTY_MAP, PARTY_TURN, PARTY_SNAILS } = process.env;
+  if (PARTY_MAP || PARTY_TURN || PARTY_SNAILS) await host.page.click(PHONE.settings, slow);
+  if (PARTY_MAP) await host.page.selectOption(PHONE.map, PARTY_MAP, slow);
+  if (PARTY_SNAILS) {
+    await host.page.fill('.lobby .settings input.snails', PARTY_SNAILS, slow);
+    await host.page.press('.lobby .settings input.snails', 'Tab');
+  }
+  if (PARTY_TURN) {
     await host.page.fill('.lobby .settings input.turn', process.env.PARTY_TURN);
     await host.page.press('.lobby .settings input.turn', 'Tab');
     log(`turn length set to ${process.env.PARTY_TURN} s`);

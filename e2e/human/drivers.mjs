@@ -167,5 +167,32 @@ export function phoneDriver(page, sent) {
     },
     fire: () => tap(page, PHONE.fire),
     nextTarget: () => tap(page, PHONE.next),
+    blocked: async () => (await count(page, '.ctl.blocked')) > 0,
+    /** Opens the arsenal and takes another weapon that does damage, when there is one. */
+    async pickWeapon() {
+      await setAimMode(false);
+      await tap(page, '.ctl-wbtn');
+      const tiles = page.locator('.ctl-sheet.open .ctl-tile:not([disabled])', {
+        hasText: 'Damage',
+      });
+      const found = await tiles.count();
+      let name = null;
+      if (found > 0) {
+        const tile = tiles.nth(Math.floor(Math.random() * found));
+        name = await tile.locator('.ctl-name').textContent();
+        await tile.click({ timeout: 30000 }).catch(() => (name = null));
+      }
+      if ((await count(page, '.ctl-sheet.open')) > 0) await tap(page, '.ctl-sheet.open .ctl-close');
+      return name;
+    },
+    /** Takes the first suggested research if the card is up. */
+    async research() {
+      const pick = page.locator('.rs-nudge button[data-tech]').first();
+      if (!(await pick.isVisible().catch(() => false))) return false;
+      return pick.click({ timeout: 5000 }).then(
+        () => true,
+        () => false,
+      );
+    },
   };
 }

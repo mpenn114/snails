@@ -61,6 +61,29 @@ async function approach(driver, world, id, target, metrics) {
   return moved() < 0.4;
 }
 
+/** What a person does when told the shot is blocked: aim higher, try another snail, walk. */
+async function unblock(driver, world, id, target, metrics) {
+  const me = () => world.update().snail(id).position;
+  const stillBlocked = async () => (await sleep(800), driver.blocked());
+  const lift = async (at) => {
+    for (const deg of [30, 45]) {
+      await aimAt(driver, world, id, bearing(me(), at), deg, metrics);
+      if (!(await stillBlocked())) return true;
+    }
+    return false;
+  };
+  metrics.blockedShots++;
+  if (await lift(target.position)) return console.log('[human] unblocked by aiming higher');
+  const other = world
+    .living()
+    .find((s) => s.id !== target.id && world.teamOf.get(s.id) !== world.teamOf.get(id));
+  if (other && (await lift(other.position))) return console.log('[human] unblocked: new target');
+  await approach(driver, world, id, target, metrics);
+  if (await lift(target.position)) return console.log('[human] unblocked by walking');
+  metrics.blockedTurns = (metrics.blockedTurns ?? 0) + 1;
+  console.log('[human] turn ends blocked');
+}
+
 /** Plays the current turn for snail `id`, ranging from where the last shot fell. */
 export async function playTurn(driver, world, ranging, id, metrics) {
   const me = () => world.update().snail(id);
@@ -82,8 +105,8 @@ export async function playTurn(driver, world, ranging, id, metrics) {
   await aimAt(driver, world, id, aim.yaw + gauss(profile.facing), deg, metrics);
   await react();
   await driver.powerTo(Math.min(1, Math.max(0.1, aim.power + gauss(profile.power))));
+  if (await driver.blocked?.()) await unblock(driver, world, id, target, metrics);
   metrics.aimDistance = flatDistance(from, at);
-  if (blocked) metrics.blockedShots++;
   await snap(driver, `${world.turns}-aim`);
   const turn = world.turns;
   world.impact = null;
