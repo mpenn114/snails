@@ -52,4 +52,6 @@ export const SPECTATE_CSS = `
   background:radial-gradient(circle at 50% 35%,rgba(90,70,130,.97),rgba(var(--snl-ink-rgb),.98));pointer-events:auto;font-size:var(--snl-text-xl);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;font-weight:800;text-align:center}
 .spec-end.on{display:flex}
 .spec-end svg{width:120px;height:120px;color:#ffcf4d}
-.spec-end small{font-size:var(--snl-text-m);font-weight:400;opacity:.8}`;
+.spec-end small{font-size:var(--snl-text-m);font-weight:400;opacity:.8}
+/* Short screens: the host's rematch buttons take the bottom, so the title moves up beside the cup. */
+@media (max-height:480px){.spec-end{flex-direction:row;flex-wrap:wrap;align-content:center;padding-bottom:140px}.spec-end svg{width:64px;height:64px}.spec-end small{display:none}}`;

@@ -120,7 +120,7 @@ export function mountSpectate(
   const apply = (msg: ServerMessage): void => {
     const prev = state;
     state = reduceSpectate(state, msg);
-    if (prev.phase === 'ended' && state.phase === 'lobby') onBackToLobby();
+    if (prev.phase !== 'lobby' && state.phase === 'lobby') onBackToLobby();
     if (state.flashSeq !== prev.flashSeq) {
       // After any loading screen, so the banner is actually seen.
       whenLoaded(() => {
