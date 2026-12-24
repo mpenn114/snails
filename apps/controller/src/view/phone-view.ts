@@ -17,6 +17,7 @@ import { bindAimMode } from './aim-binding';
 import { AimView } from './aim-view';
 import type { InsetRenderer } from './landing-view';
 import { AIM_MIN_PITCH } from './camera-math';
+import { RematchWatch } from './rematch-watch';
 import type { MatchStarted } from './wire-types';
 import { BatterySaverState, watchBattery } from './battery-saver';
 import type { BatteryNavigator } from './battery-saver';
@@ -82,6 +83,8 @@ export class PhoneView {
   private mapper: WireSnapshotMapper | null = null;
   /** Identity of the match the renderer was built for (seed, terrain, demo flag). */
   private builtFor: string | null = null;
+  private started: MatchStarted | null = null;
+  private readonly rematch = new RematchWatch();
   private overlay: MatchOverlay | null = null;
   private extras: PhoneExtras | null = null;
   private playerId: string | null = null;
@@ -178,7 +181,9 @@ export class PhoneView {
   onMessage(msg: ServerMessage): void {
     const r = this.renderer;
     if (!r) return;
+    this.noticeRematch(msg);
     if (msg.type === 'matchStarted') {
+      this.started = msg;
       // A reconnect re-sends matchStarted for the same match: keep the built scene (rebuilding
       // the terrain freezes the phone for seconds); the terrainHistory that follows brings it
       // up to date (re-applying carves is idempotent and in-order replay converges).
@@ -223,6 +228,15 @@ export class PhoneView {
     } else if (msg.type === 'aimPreview') {
       this.overlay?.aimPreview(msg.snailId, msg.angle);
     }
+  }
+
+  /** A rematch on the same map must not play on the last match's craters and fallen snails. */
+  private noticeRematch(msg: ServerMessage): void {
+    if (this.rematch.isStale(msg) && this.builtFor !== null && this.started) {
+      this.builtFor = null;
+      this.onMessage(this.started);
+    }
+    if (this.rematch.ends(msg)) this.builtFor = null;
   }
 
   /** The local player started/stopped aiming: the camera sits over the shoulder while true. */
